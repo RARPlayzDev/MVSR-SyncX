@@ -1,5 +1,47 @@
 import { CAMPX_ENDPOINTS, campxGet, pick } from './lib/campx.js';
 
+// Adaptive normalizer for the my-secondary-attendance payload.
+// CampX returns per-subject attendance; we accept several known layouts.
+function normalizeSecondary(raw) {
+  const body = raw && raw.data && !Array.isArray(raw.data) && typeof raw.data === 'object' ? raw.data : raw;
+  const subjects = [];
+  let totalHeld = 0, totalAttended = 0;
+
+  const list = Array.isArray(body)
+    ? body
+    : Array.isArray(body?.subjects) ? body.subjects
+    : Array.isArray(body?.attendance) ? body.attendance
+    : Array.isArray(body?.subjectAttendance) ? body.subjectAttendance
+    : Array.isArray(body?.details) ? body.details
+    : [];
+
+  // Object-of-objects layout: { "CS301": { held: .., attended: .. }, ... }
+  if (!list.length && body && typeof body === 'object') {
+    for (const [key, val] of Object.entries(body)) {
+      if (val && typeof val === 'object' && (val.held != null || val.attended != null || val.totalClasses != null)) {
+        list.push({ subjectCode: key, ...val });
+      }
+    }
+  }
+
+  for (const s of list) {
+    if (!s || typeof s !== 'object') continue;
+    const held = parseFloat(pick(s, ['held', 'totalClasses', 'classesConducted', 'totalHeld', 'total'], 0)) || 0;
+    const attended = parseFloat(pick(s, ['attended', 'classesAttended', 'totalAttended', 'present', 'attendedCount'], 0)) || 0;
+    totalHeld += held;
+    totalAttended += attended;
+    subjects.push({
+      code: pick(s, ['subjectCode', 'subject_code', 'code', 'courseCode'], ''),
+      subject: pick(s, ['subjectName', 'subject', 'name', 'courseName', 'courseTitle'], 'Unknown Subject'),
+      held,
+      attended,
+      percentage: held > 0 ? (attended / held) * 100 : 0,
+      history: Array.isArray(s.history) ? s.history : (Array.isArray(s.attendanceDetails) ? s.attendanceDetails : [])
+    });
+  }
+  return { subjects, totalHeld, totalAttended };
+}
+
 export default async function(req, res) {
   res.setHeader('Access-Control-Allow-Credentials', true);
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -11,63 +53,58 @@ export default async function(req, res) {
   if (!token) return res.status(401).json({ error: 'No CampX session token provided' });
 
   try {
-    const raw = await campxGet(CAMPX_ENDPOINTS.allSemesterAttendance, token, {
-      timeout: 40000,
-      retries: 2
-    });
+    // 1. All-semester selector → { currentSemNo, semNos }
+    const selector = await campxGet(CAMPX_ENDPOINTS.allSemesterAttendance, token, { timeout: 40000, retries: 1 });
+    const currentSemNo = selector?.currentSemNo ?? selector?.data?.currentSemNo ?? null;
+    const semNos = (selector?.semNos || selector?.data?.semNos || [currentSemNo].filter(Boolean));
 
-    // Normalize nested payload into a flat per-semester list
-    const body = raw?.data && !Array.isArray(raw) ? raw.data : raw;
-
-    let semesters = [];
-    if (Array.isArray(body)) {
-      semesters = body;
-    } else if (body && Array.isArray(body.semesters)) {
-      semesters = body.semesters;
-    } else if (body && Array.isArray(body.attendance)) {
-      semesters = body.attendance;
+    // 2. Resolve classroomId: query param → student profile
+    let classroomId = req.query.classroomId || null;
+    if (!classroomId) {
+      try {
+        const prof = await campxGet(CAMPX_ENDPOINTS.myProfile, token, { timeout: 30000, retries: 1 });
+        classroomId = prof?.student?.classroomId ?? prof?.classroomId ?? prof?.data?.student?.classroomId ?? null;
+      } catch { /* best effort */ }
     }
 
-    const subjects = [];
+    // 3. Real per-subject data lives in my-secondary-attendance
     const semWise = [];
-    let totalHeld = 0;
-    let totalAttended = 0;
+    const allSubjects = [];
+    let totalHeld = 0, totalAttended = 0;
 
-    for (const sem of semesters) {
-      const semName = pick(sem, ['semesterName', 'semester', 'semNo', 'semesterNo'], '');
-      const semSubjects = (Array.isArray(sem.subjects) ? sem.subjects : [])
-        .map(rawSub => {
-          const held = parseFloat(pick(rawSub, ['held', 'totalClasses', 'classesConducted', 'totalHeld'], 0)) || 0;
-          const attended = parseFloat(pick(rawSub, ['attended', 'classesAttended', 'totalAttended', 'present'], 0)) || 0;
-          const subject = {
-            code: pick(rawSub, ['subjectCode', 'subject_code', 'code'], ''),
-            subject: pick(rawSub, ['subjectName', 'subject', 'name'], 'Unknown Subject'),
-            held,
-            attended,
-            percentage: held > 0 ? (attended / held) * 100 : 0,
-            history: Array.isArray(rawSub.history) ? rawSub.history : []
-          };
-          totalHeld += held;
-          totalAttended += attended;
-          return subject;
-        });
-      subjects.push(...semSubjects);
-      semWise.push({ semester: semName, subjects: semSubjects });
+    if (classroomId && semNos.length) {
+      const results = await Promise.allSettled(
+        semNos.map(semNo => campxGet(
+          `${CAMPX_ENDPOINTS.secondaryAttendance}?classroomId=${classroomId}&semNo=${semNo}`,
+          token, { timeout: 40000, retries: 1 }
+        ))
+      );
+      results.forEach((r, i) => {
+        if (r.status !== 'fulfilled') return;
+        const { subjects, totalHeld: h, totalAttended: a } = normalizeSecondary(r.value);
+        totalHeld += h;
+        totalAttended += a;
+        allSubjects.push(...subjects);
+        semWise.push({ semester: semNos[i], subjects });
+      });
+    } else if (!classroomId) {
+      // Fallback: try all-semester payload itself in case it carries subjects
+      const { subjects, totalHeld: h, totalAttended: a } = normalizeSecondary(selector);
+      totalHeld += h; totalAttended += a;
+      allSubjects.push(...subjects);
+      semWise.push({ semester: currentSemNo, subjects });
     }
-
-    // Optionally accept overall fields if server provides them directly
-    const overallPct = pick(raw, ['overallPercentage', 'percentage'], null);
 
     return res.status(200).json({
       success: true,
       data: {
+        currentSemNo,
         overall: {
-          percentage: overallPct != null ? parseFloat(overallPct) :
-            (totalHeld > 0 ? (totalAttended / totalHeld) * 100 : 0),
+          percentage: totalHeld > 0 ? (totalAttended / totalHeld) * 100 : 0,
           held: totalHeld,
           attended: totalAttended
         },
-        subjects,
+        subjects: allSubjects,
         semWise
       }
     });

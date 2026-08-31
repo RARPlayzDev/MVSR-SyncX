@@ -122,42 +122,58 @@ async function main() {
   results.push(await probe('my-profile', `${API}/student-api/students/my-profile`, token));
   results.push(await probe('my-profile (site route)', `${SITE}/mvsr/student-workspace/my-profile`, token));
   results.push(await probe('my-all-semester-attendance', `${API}/student-api/student-attendance/my-all-semester-attendance`, token));
+
+  // Extract classroomId / semNo from whichever source has them (profile is richest)
+  const prof = results.find(r => r.label === 'my-profile' && r.status === 200);
+  const student = prof?.data?.student || {};
+  classroomId = student.classroomId ?? classroomId;
+  semNo = student.semNo ?? semNo;
+  console.log(`  Profile → classroomId: ${classroomId}  semNo: ${semNo}  class: ${student.classroom?.name || '?'}\n`);
+
   if (classroomId) {
-    results.push(await probe('my-secondary-attendance', `${API}/student-api/student-attendance/my-secondary-attendance`, token, { classroomId, semNo: semNo ?? 3 }));
+    results.push(await probe('my-secondary-attendance', `${API}/student-api/student-attendance/my-secondary-attendance`, token, { classroomId, semNo: semNo ?? 1 }));
   }
 
   // ---- 3. Candidate discovery battery ----------------------------------
-  const candidates = [
-    ['my-timetable', `${API}/student-api/students/my-timetable`],
-    ['timetable/my', `${API}/student-api/timetable/my`],
-    ['timetables/my', `${API}/student-api/timetables/my`],
-    ['my-class-timetable', `${API}/student-api/students/my-class-timetable`],
-    ['my-subjects', `${API}/student-api/students/my-subjects`],
-    ['my-courses', `${API}/student-api/students/my-courses`],
-    ['my-semester', `${API}/student-api/students/my-semester`],
-    ['my-classroom', `${API}/student-api/students/my-classroom`],
-    ['my-classrooms', `${API}/student-api/students/my-classrooms`],
-    ['my-exams', `${API}/student-api/students/my-exams`],
-    ['my-exam-schedule', `${API}/student-api/students/my-exam-schedule`],
-    ['exams/my-schedule', `${API}/student-api/exams/my-schedule`],
-    ['my-marks', `${API}/student-api/students/my-marks`],
-    ['marks/my', `${API}/student-api/marks/my`],
-    ['my-internal-marks', `${API}/student-api/students/my-internal-marks`],
-    ['my-results', `${API}/student-api/students/my-results`],
-    ['my-grades', `${API}/student-api/students/my-grades`],
-    ['my-cgpa', `${API}/student-api/students/my-cgpa`],
-    ['my-announcements', `${API}/student-api/students/my-announcements`],
-    ['my-notices', `${API}/student-api/students/my-notices`],
-    ['my-circulars', `${API}/student-api/students/my-circulars`],
-    ['my-holidays', `${API}/student-api/students/my-holidays`],
-    ['my-almanac', `${API}/student-api/students/my-almanac`],
-    ['my-calendar', `${API}/student-api/students/my-calendar`],
-    ['my-library-books', `${API}/student-api/students/my-library-books`],
-    ['my-leaves', `${API}/student-api/students/my-leaves`],
-    ['my-assignments', `${API}/student-api/students/my-assignments`],
-    ['dropdowns/semesters', `${API}/student-api/dropdowns/semesters`],
-    ['dropdowns/courses', `${API}/student-api/dropdowns/courses`],
-  ];
+  // With auth working, 404 = wrong guess; 200/400/405 = found something.
+  const P = `${API}/student-api`;
+  const candidates = [];
+  const add = (label, url) => candidates.push([label, url]);
+
+  // Timetable guesses
+  for (const base of ['timetable', 'timetables', 'student-timetable', 'class-timetable', 'classroom-timetable', 'students/timetable']) {
+    for (const tail of ['', '/my', '/my-timetable', '/my-class-timetable', '/my-classroom', '/current', '/student']) {
+      if (tail === '' && !base.endsWith('timetable')) continue;
+      add(`${base}${tail}`, `${P}/${base}${tail}`);
+    }
+  }
+  // Exam guesses
+  for (const base of ['exam', 'exams', 'student-exam', 'exam-schedule', 'exam-registration', 'exam-notification', 'exam-timetable', 'marks', 'student-marks', 'marks-card', 'results', 'student-result', 'grades']) {
+    for (const tail of ['', '/my', '/my-exams', '/my-schedule', '/my-marks', '/my-results', '/my-grades', '/student']) {
+      add(`${base}${tail}`, `${P}/${base}${tail}`);
+    }
+  }
+  // Classroom/subject/dashboard guesses
+  for (const base of ['classroom', 'classrooms', 'student-classroom', 'subject', 'subjects', 'student-subject', 'course', 'courses', 'student-course', 'dashboard', 'home', 'workspace', 'student-dashboard', 'calendar', 'calendars', 'almanac', 'almanacs', 'holiday', 'holidays', 'notice', 'notices', 'circular', 'circulars', 'announcement', 'announcements', 'assignment', 'assignments', 'library', 'leaves', 'gatepass', 'hostel', 'faculty', 'student-faculty', 'feedback', 'student-feedback']) {
+    for (const tail of ['', '/my', '/my-all', '/all', '/current']) {
+      add(`${base}${tail}`, `${P}/${base}${tail}`);
+    }
+  }
+  // Known-good patterns with params style
+  add('students/my-attendance', `${P}/students/my-attendance`);
+  add('student-attendance/my-attendance', `${P}/student-attendance/my-attendance`);
+  add('student-attendance/my-semester-attendance', `${P}/student-attendance/my-semester-attendance`);
+  add('student-attendance/my-subject-attendance', `${P}/student-attendance/my-subject-attendance`);
+  add('student-attendance/my-daily-attendance', `${P}/student-attendance/my-daily-attendance`);
+  add('student-attendance/my-attendance-dates', `${P}/student-attendance/my-attendance-dates`);
+  add('student-attendance/my-monthly-attendance', `${P}/student-attendance/my-monthly-attendance`);
+  add('students/my-classrooms', `${P}/students/my-classrooms`);
+  add('students/my-classroom-details', `${P}/students/my-classroom-details`);
+  add('students/my-courses-enrolled', `${P}/students/my-courses-enrolled`);
+  add('students/my-exam-registration', `${P}/students/my-exam-registration`);
+  add('dropdowns/my-semesters', `${P}/dropdowns/my-semesters`);
+  add('student-attendance/dropdowns/semesters', `${P}/student-attendance/dropdowns/semesters`);
+
   for (const [label, url] of candidates) {
     results.push(await probe(label, url, token));
     await sleep(150);

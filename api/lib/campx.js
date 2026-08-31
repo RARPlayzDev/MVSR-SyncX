@@ -10,8 +10,43 @@
    • Resilient JSON fetching with proper error mapping
    ============================================================ */
 import axios from 'axios';
+import crypto from 'node:crypto';
 
 export const CAMPX_BASE = 'https://api.campx.in';
+export const CAMPX_SITE = 'https://mvsr.campx.in';
+export const CAMPX_TENANT = 'mvsr';
+
+// Constants extracted from the official CampX web app bundle
+const CLIENT_ID = 'efa4ddab-3031-4370-ad77-46557d4f0890';
+const CLIENT_SECRET = '9KubLTSkNJMStC+Q3MhXUHPCfgbkkEb4ssyib0jfaMs=';
+
+// x-campx-client = base64url({clientId, iat}) . base64url(HMAC-SHA256(part, secret))
+function clientHeader() {
+  const part = Buffer.from(JSON.stringify({ clientId: CLIENT_ID, iat: Math.floor(Date.now() / 1000) }))
+    .toString('base64url');
+  const sig = crypto.createHmac('sha256', CLIENT_SECRET).update(part).digest('base64url');
+  return `${part}.${sig}`;
+}
+
+// Exact header set the official web app sends (verified by live probing)
+function authHeaders(token, extra = {}) {
+  const h = {
+    'x-tenant-id': CAMPX_TENANT,
+    'x-institution-code': CAMPX_TENANT,
+    'x-platform-id': 'campx',
+    'x-campx-client': clientHeader(),
+    Accept: 'application/json, text/plain, */*',
+    Origin: CAMPX_SITE,
+    Referer: `${CAMPX_SITE}/`,
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+    ...extra
+  };
+  if (token) {
+    h.campx_session_key = token;
+    h.Cookie = `campx_session_key=${token}`;
+  }
+  return h;
+}
 
 export const CAMPX_ENDPOINTS = {
   login: `${CAMPX_BASE}/auth-server/auth-v2/login`,
@@ -69,31 +104,41 @@ export function extractToken(payload, fallback) {
 }
 
 // Normalize a raw CampX profile object into a stable { name, roll, section, ... }
+// CampX v2 shape: { student: { fullName, rollNo, classroom: { name }, classroomId }, admission: {...} }
 export function normalizeProfile(raw, fallbackRoll) {
   if (!raw || typeof raw !== 'object') {
     return { name: 'Student', roll: fallbackRoll || '', section: 'N/A' };
   }
+  if (raw.student) {
+    raw = { ...raw.student, admission: raw.admission, photoUrl: raw.student.photo };
+  }
 
-  const name = raw.name || raw.studentName || raw.fullName || raw.displayName || 'Student';
-  const roll = raw.rollNumber || raw.rollNo || raw.roll_no || raw.enrollmentNumber || raw.studentCode || fallbackRoll || '';
+  const name = raw.fullName || raw.name || raw.studentName || raw.displayName || 'Student';
+  const roll = raw.rollNo || raw.rollNumber || raw.roll_no || raw.enrollmentNumber || raw.studentCode || fallbackRoll || '';
 
-  // section may be nested
+  // section may be nested (CampX: classroom: { name: "CSE-A" })
   let section;
-  if (raw.section && typeof raw.section === 'object') section = raw.section.name || raw.section.code;
-  else section = raw.section || raw.batch || raw.className || raw.classNameValue || 'N/A';
+  if (raw.classroom && typeof raw.classroom === 'object') section = raw.classroom.name || raw.classroom.section;
+  else if (raw.section && typeof raw.section === 'object') section = raw.section.name || raw.section.code;
+  else section = raw.section || raw.batch || raw.className || 'N/A';
 
-  const branch = raw.branch || raw.department || raw.branchName || '';
+  const admission = raw.admission || {};
+  const branch = raw.branchName || raw.branch || raw.department || admission.program?.branchName || '';
 
   return {
     name,
     roll,
     section: section || 'N/A',
     branch,
-    email: raw.email || raw.studentEmail || '',
-    phone: raw.mobile || raw.phoneNumber || raw.mobileNo || '',
-    fatherName: raw.fatherName || raw.father_name || '',
-    address: raw.address || '',
-    classRoomId: raw.classroomId || raw.classRoomId || raw.classId || null
+    semNo: raw.semNo ?? admission.semNo ?? null,
+    year: admission.year ?? null,
+    email: raw.email || admission.email || raw.studentEmail || '',
+    phone: raw.mobile || admission.mobile || raw.phoneNumber || raw.mobileNo || '',
+    dob: admission.personalDetails?.dob || null,
+    fatherName: admission.guardianDetails?.fatherName || raw.fatherName || raw.father_name || '',
+    photo: raw.photoUrl || raw.photo || admission.photo || '',
+    address: admission.personalDetails?.permanentAddress?.line1 || raw.address || '',
+    classRoomId: raw.classroomId ?? raw.classRoomId ?? raw.classId ?? null
   };
 }
 
@@ -141,16 +186,7 @@ export async function campxGet(url, token, { timeout = 30000, retries = 1, heade
       const timer = setTimeout(() => controller.abort(), timeout);
       try {
         const resp = await axios.get(url, {
-          headers: {
-            // CampX authenticates via a custom session header (verified from
-            // the real web app bundle), NOT an Authorization Bearer header.
-            campx_session_key: token,
-            Accept: 'application/json, text/plain, */*',
-            Origin: 'https://mvsr.campx.in',
-            Referer: 'https://mvsr.campx.in/',
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-            ...headers
-          },
+          headers: authHeaders(token, headers),
           signal: controller.signal,
           validateStatus: (s) => s >= 200 && s < 400
         });
@@ -183,13 +219,7 @@ export async function campxLogin(username, password) {
       const timer = setTimeout(() => controller.abort(), 25000);
       try {
         const resp = await axios.post(CAMPX_ENDPOINTS.login, body, {
-          headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json, text/plain, */*',
-            Origin: 'https://mvsr.campx.in',
-            Referer: 'https://mvsr.campx.in/',
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-          },
+          headers: authHeaders(null, { 'Content-Type': 'application/json' }),
           signal: controller.signal,
           validateStatus: (s) => s >= 200 && s < 400
         });
