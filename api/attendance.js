@@ -3,7 +3,11 @@ import { CAMPX_ENDPOINTS, campxGet, pick } from './lib/campx.js';
 // Adaptive normalizer for the my-secondary-attendance payload.
 // CampX returns per-subject attendance; we accept several known layouts.
 function normalizeSecondary(raw) {
-  const body = raw && raw.data && !Array.isArray(raw.data) && typeof raw.data === 'object' ? raw.data : raw;
+  // Unwrap the CampX response wrapper — handles both { data: {...} } and { data: [...] }
+  let body = raw;
+  if (raw && raw.data && typeof raw.data === 'object') {
+    body = raw.data;
+  }
   const subjects = [];
   let totalHeld = 0, totalAttended = 0;
 
@@ -13,6 +17,9 @@ function normalizeSecondary(raw) {
     : Array.isArray(body?.attendance) ? body.attendance
     : Array.isArray(body?.subjectAttendance) ? body.subjectAttendance
     : Array.isArray(body?.details) ? body.details
+    : Array.isArray(body?.data) ? body.data // nested data array
+    : Array.isArray(body?.records) ? body.records
+    : Array.isArray(body?.classAttendance) ? body.classAttendance
     : [];
 
   // Object-of-objects layout: { "CS301": { held: .., attended: .. }, ... }
@@ -76,12 +83,20 @@ export default async function(req, res) {
       const results = await Promise.allSettled(
         semNos.map(semNo => campxGet(
           `${CAMPX_ENDPOINTS.secondaryAttendance}?classroomId=${classroomId}&semNo=${semNo}`,
-          token, { timeout: 25000, retries: 0 }
+          token, { timeout: 25000, retries: 1 }
         ))
       );
+      const errors = [];
       results.forEach((r, i) => {
-        if (r.status !== 'fulfilled') return;
+        if (r.status !== 'fulfilled') {
+          console.error(`[attendance] semNo=${semNos[i]} failed:`, r.reason?.message || r.reason);
+          errors.push({ semNo: semNos[i], error: r.reason?.message || String(r.reason) });
+          return;
+        }
         const { subjects, totalHeld: h, totalAttended: a } = normalizeSecondary(r.value);
+        if (!subjects.length) {
+          console.warn(`[attendance] semNo=${semNos[i]} normalized to 0 subjects. Raw keys:`, Object.keys(r.value || {}));
+        }
         totalHeld += h;
         totalAttended += a;
         allSubjects.push(...subjects);
@@ -105,7 +120,13 @@ export default async function(req, res) {
           attended: totalAttended
         },
         subjects: allSubjects,
-        semWise
+        semWise,
+        _debug: {
+          classroomId,
+          semNos,
+          subjectCount: allSubjects.length,
+          errors: typeof errors !== 'undefined' ? errors : []
+        }
       }
     });
   } catch (error) {

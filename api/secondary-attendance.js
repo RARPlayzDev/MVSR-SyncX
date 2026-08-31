@@ -19,8 +19,11 @@ export default async function(req, res) {
     const raw = await campxGet(url, token, { timeout: 40000, retries: 2 });
 
     // Normalize nested payload into a flat subject list with optional history
-    const body = raw?.data && !Array.isArray(raw) ? raw.data : raw;
-    const subjects = (Array.isArray(body) ? body : Array.isArray(body?.subjects) ? body.subjects : [])
+    let body = raw;
+    if (raw && raw.data && typeof raw.data === 'object') {
+      body = raw.data;
+    }
+    const subjects = (Array.isArray(body) ? body : Array.isArray(body?.subjects) ? body.subjects : Array.isArray(body?.data) ? body.data : Array.isArray(body?.attendance) ? body.attendance : Array.isArray(body?.records) ? body.records : [])
       .map(rawSub => {
         const held = parseFloat(pick(rawSub, ['held', 'totalClasses', 'classesConducted', 'totalHeld'], 0)) || 0;
         const attended = parseFloat(pick(rawSub, ['attended', 'classesAttended', 'totalAttended', 'present'], 0)) || 0;
