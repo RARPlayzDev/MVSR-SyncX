@@ -22,13 +22,34 @@ export const CAMPX_ENDPOINTS = {
   secondaryAttendance: `${CAMPX_BASE}/student-api/student-attendance/my-secondary-attendance`,
 };
 
-// Various shapes used by the CampX app in the wild
-const LOGIN_PAYLOAD_SHAPES = [
-  { usernameOrEmail: null, password: null, isMobile: false },
-  { username: null, password: null },
-  { loginId: null, password: null },
-  { userId: null, password: null },
-];
+// Verified against the real CampX web app bundle (mvsr.campx.in):
+// body = { ...formValues, ...deviceInformation, loginId, loginType: "USER" }
+// deviceInformation fields are required by the auth DTO.
+function buildLoginPayloads(username, password) {
+  return [
+    {
+      username,
+      password,
+      loginId: username,
+      loginType: 'USER',
+      deviceType: 'browser',
+      clientName: 'Chrome',
+      os: 'Windows',
+      osVersion: '10',
+      latitude: null,
+      longitude: null,
+      tokenType: 'WEB'
+    },
+    // Fallbacks in case the DTO changes (kept cheap — only tried on 400)
+    {
+      username,
+      password,
+      loginId: username,
+      loginType: 'USER',
+      tokenType: 'WEB'
+    }
+  ];
+}
 
 // Token extraction from common response layouts
 export function extractToken(payload, fallback) {
@@ -42,6 +63,7 @@ export function extractToken(payload, fallback) {
     if (payload.authToken) return payload.authToken;
     if (payload.data) return extractToken(payload.data, fallback);
     if (payload.result) return extractToken(payload.result, fallback);
+    if (payload.session) return extractToken(payload.session, fallback); // CampX v2: { session: { token } }
   }
   return fallback;
 }
@@ -122,7 +144,9 @@ export async function campxGet(url, token, { timeout = 30000, retries = 1, heade
           headers: {
             Authorization: `Bearer ${token}`,
             Accept: 'application/json, text/plain, */*',
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+            Origin: 'https://mvsr.campx.in',
+            Referer: 'https://mvsr.campx.in/',
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
             ...headers
           },
           signal: controller.signal,
@@ -148,22 +172,22 @@ export async function campxGet(url, token, { timeout = 30000, retries = 1, heade
   throw e;
 }
 
-// Adaptive login — tries candidate payloads until the server accepts one
+// Adaptive login — sends the exact payload the real CampX web app sends
 export async function campxLogin(username, password) {
   let lastError = null;
-  for (const shape of LOGIN_PAYLOAD_SHAPES) {
-    const body = { ...shape };
-    if ('usernameOrEmail' in shape) { body.usernameOrEmail = username; body.password = password; body.isMobile = false; }
-    else if ('username' in shape) { body.username = username; body.password = password; }
-    else if ('loginId' in shape) { body.loginId = username; body.password = password; }
-    else if ('userId' in shape) { body.userId = username; body.password = password; }
-
+  for (const body of buildLoginPayloads(username, password)) {
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 25000);
       try {
         const resp = await axios.post(CAMPX_ENDPOINTS.login, body, {
-          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/plain, */*',
+            Origin: 'https://mvsr.campx.in',
+            Referer: 'https://mvsr.campx.in/',
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+          },
           signal: controller.signal,
           validateStatus: (s) => s >= 200 && s < 400
         });
@@ -176,9 +200,9 @@ export async function campxLogin(username, password) {
       lastError = err;
       const status = err?.response?.status;
       const msg = err?.response?.data?.message || '';
-      if (status === 401 && /payload/i.test(msg)) continue;      // try next shape
-      if (status === 400 && /payload/i.test(msg)) continue;      // try next shape
-      if (status === 401) throw new Error('Invalid credentials. Check your Roll Number and Password.');
+      // 400 "Invalid request payload" => DTO rejected this shape; try next
+      if (status === 400 && /payload|property/i.test(msg)) continue;
+      if (status === 401) throw new Error(/credential/i.test(msg) ? 'Invalid credentials. Check your Roll Number and Password.' : 'Invalid credentials. Check your Roll Number and Password.');
       if (err.code === 'ECONNABORTED' || err.name === 'AbortError') {
         throw new Error('Timeout: CampX server is taking too long to respond.');
       }
