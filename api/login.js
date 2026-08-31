@@ -1,0 +1,114 @@
+import { createClient } from '@supabase/supabase-js';
+import { campxLogin, normalizeProfile, extractClassroom, CAMPX_ENDPOINTS, campxGet } from './lib/campx.js';
+
+const supabase = createClient(
+  process.env.VITE_SUPABASE_URL,
+  process.env.VITE_SUPABASE_ANON_KEY
+);
+
+export default async function(req, res) {
+  res.setHeader('Access-Control-Allow-Credentials', true);
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
+
+  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+
+  const { username, password } = req.body || {};
+  if (!username || !password) return res.status(400).json({ error: 'Username and password required' });
+
+  // 0. START PARALLEL DATABASE CHECKS IMMEDIATELY
+  const dbCheckPromise = Promise.all([
+    supabase.from('app_settings').select('whitelist_enabled').eq('id', 'global').single(),
+    supabase.from('users_access').select('*').eq('roll_number', username).single()
+  ]);
+
+  try {
+    // 1. CampX JSON Login
+    const { token, raw } = await campxLogin(username, password);
+
+    // 2. Fetch workspace context (classroom resolution)
+    let workspaceInfo = null;
+    let classRoomId = null;
+    try {
+      const ws = await campxGet(CAMPX_ENDPOINTS.workspaces, token, { timeout: 20000 });
+      workspaceInfo = ws;
+      const classroom = extractClassroom(ws);
+      if (classroom) classRoomId = classroom.classroomId || classroom.classRoomId || classroom.classId || classroom.id;
+    } catch (wsErr) {
+      // Non-fatal: fall back to profile-only context
+      console.warn('[campx] Could not fetch workspaces:', wsErr.message);
+    }
+
+    // 3. Fetch my-profile for rich profile info (best-effort)
+    let profileRaw = null;
+    try {
+      const profileRes = await campxGet(CAMPX_ENDPOINTS.myProfile, token, { timeout: 20000 });
+      profileRaw = profileRes.data || profileRes;
+    } catch (profErr) {
+      console.warn('[campx] Could not fetch profile:', profErr.message);
+    }
+    const profile = normalizeProfile(profileRaw, username);
+    if (!profile.classRoomId && classRoomId) profile.classRoomId = classRoomId;
+
+    // 4. Access control (parallel supabase checks)
+    const succeeded = profile.name && profile.roll;
+    if (succeeded) {
+      try {
+        const [settingsRes, userAccessRes] = await dbCheckPromise;
+        const settings = settingsRes.data;
+        const userAccess = userAccessRes.data;
+
+        if (userAccess?.status === 'banned') {
+          return res.status(403).json({
+            error: 'BAN HAMMER SERVED 🔨',
+            tip: 'You have been served with the ban hammer! Contact the admin to remove your ban.'
+          });
+        }
+
+        if (userAccess?.timeout_until && new Date(userAccess.timeout_until) > new Date()) {
+          return res.status(403).json({
+            error: 'TIMED OUT ⏰',
+            tip: 'You have been timed-out for 24 hours. See you after 24hr or contact admin if this is a mistake.'
+          });
+        }
+
+        if (settings?.whitelist_enabled && (!userAccess || userAccess.status !== 'allowed')) {
+          return res.status(403).json({
+            error: 'RANGE RESTRICTED 🛡️',
+            tip: 'You are currently not in the active range pool or you are restricted. Contact the admin to allow your roll number.'
+          });
+        }
+
+        // Auto-register/update user info (no passwords stored)
+        await supabase.from('users_access').upsert({
+          roll_number: profile.roll || username,
+          name: profile.name,
+          section: profile.section,
+          last_login: new Date().toISOString()
+        }, { onConflict: 'roll_number' });
+      } catch (dbErr) {
+        // Non-fatal: don't lock everyone out if Supabase is briefly unavailable
+        console.error('DB Access Control Error:', dbErr.message);
+      }
+    }
+
+    // 5. Return in the same shape the frontend expects
+    return res.status(200).json({
+      success: true,
+      token,
+      profile,
+      workspaceInfo,
+      classRoomId
+    });
+  } catch (error) {
+    console.error('Login Proxy Error:', error.message);
+    if (error.message && /timeout/i.test(error.message)) {
+      return res.status(504).json({ error: 'Timeout: CampX server is taking too long to respond.' });
+    }
+    return res.status(401).json({
+      error: error.message || 'Login failed',
+      tip: 'Ensure your Roll Number and Password are correct or check if CampX is down.'
+    });
+  }
+}

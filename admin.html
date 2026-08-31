@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MVSR Sync Admin — Console</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="./admin.css">
+</head>
+<body>
+    <aside class="admin-side">
+        <div class="admin-brand"><i class="fa-solid fa-bolt"></i> MVSR Admin</div>
+        <nav id="admin-nav">
+            <a class="admin-link active" data-table="classes"><i class="fa-solid fa-users-rectangle"></i>Classes</a>
+            <a class="admin-link" data-table="timetables"><i class="fa-solid fa-calendar-day"></i>Timetable</a>
+            <a class="admin-link" data-table="schedule_exceptions"><i class="fa-solid fa-pen-ruler"></i>Overrides</a>
+            <a class="admin-link" data-table="exam_schedules"><i class="fa-solid fa-graduation-cap"></i>Exams</a>
+            <a class="admin-link" data-table="almanacs"><i class="fa-solid fa-calendar-days"></i>Almanac</a>
+            <a class="admin-link" data-table="users_access"><i class="fa-solid fa-user-shield"></i>Access</a>
+            <a class="admin-link" data-table="announcements"><i class="fa-solid fa-bullhorn"></i>Announce</a>
+            <a class="admin-link" data-table="app_settings"><i class="fa-solid fa-gear"></i>Settings</a>
+        </nav>
+        <div class="admin-side-foot">
+            <a href="/" class="admin-link small"><i class="fa-solid fa-arrow-left"></i>Back to app</a>
+            <button id="admin-logout" class="admin-link small"><i class="fa-solid fa-right-from-bracket"></i>Log out</button>
+        </div>
+    </aside>
+
+    <main class="admin-main">
+        <header class="admin-topbar">
+            <h1 id="admin-table-title">Classes</h1>
+            <div id="admin-actions"></div>
+        </header>
+        <div id="admin-content" class="admin-content"></div>
+    </main>
+
+    <div id="toast" class="toast"></div>
+    <div id="edit-modal" class="modal" style="display:none">
+        <div class="modal-backdrop" onclick="if(event.target===this)closeEditModal()"></div>
+        <div class="modal-card glass" id="edit-form-wrap"></div>
+    </div>
+
+    <script type="module" src="./admin.js"></script>
+</body>
+</html>

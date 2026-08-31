@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MVSR Sync Admin — Login</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="./style.css">
+    <style>
+      body { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+      .admin-login { width: 100%; max-width: 400px; }
+    </style>
+</head>
+<body>
+    <div class="admin-login login-card glass">
+        <div class="brand-row" style="justify-content:center">
+            <div class="brand-icon"><i class="fa-solid fa-shield-halved"></i></div>
+            <div class="brand-text"><h1>MVSR<span>Admin</span></h1><p>Secure staff portal</p></div>
+        </div>
+        <div id="error-box" class="login-hint" style="display:none;color:var(--danger);margin-bottom:14px"></div>
+        <form id="admin-login-form">
+            <div class="field"><label for="email">Admin Email</label>
+                <div class="field-wrap"><i class="fa-solid fa-envelope"></i><input type="email" id="email" required autocomplete="email"></div>
+            </div>
+            <div class="field"><label for="password">Password</label>
+                <div class="field-wrap"><i class="fa-solid fa-lock"></i><input type="password" id="password" required autocomplete="current-password"></div>
+            </div>
+            <button type="submit" id="admin-login-btn" class="btn-primary btn-block"><span>Authorize Access</span><i class="fa-solid fa-arrow-right-to-bracket"></i></button>
+        </form>
+        <p style="text-align:center;margin-top:18px"><a href="/" class="link-btn"><i class="fa-solid fa-arrow-left"></i>Back to app</a></p>
+    </div>
+    <script type="module" src="./admin-login.js"></script>
+</body>
+</html>
