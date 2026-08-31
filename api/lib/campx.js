@@ -11,7 +11,7 @@
    ============================================================ */
 import axios from 'axios';
 
-export const CAMPX_BASE = process.env.CAMPX_API_BASE || 'https://api.campx.in';
+export const CAMPX_BASE = 'https://api.campx.in';
 
 export const CAMPX_ENDPOINTS = {
   login: `${CAMPX_BASE}/auth-server/auth-v2/login`,

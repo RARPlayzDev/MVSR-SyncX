@@ -11,8 +11,7 @@ if (!localStorage.getItem('admin_session')) {
 
 if (!supabase) {
   document.getElementById('admin-content').innerHTML =
-    '<div class="card"><div class="card-title">Supabase not configured</div>' +
-    '<p class="form-hint">Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your environment.</p></div>';
+    '<div class="card"><div class="card-title">Supabase failed to initialize</div></div>';
 }
 
 /* ---------- table configuration ---------- */
