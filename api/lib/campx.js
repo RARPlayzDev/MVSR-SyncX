@@ -142,7 +142,9 @@ export async function campxGet(url, token, { timeout = 30000, retries = 1, heade
       try {
         const resp = await axios.get(url, {
           headers: {
-            Authorization: `Bearer ${token}`,
+            // CampX authenticates via a custom session header (verified from
+            // the real web app bundle), NOT an Authorization Bearer header.
+            campx_session_key: token,
             Accept: 'application/json, text/plain, */*',
             Origin: 'https://mvsr.campx.in',
             Referer: 'https://mvsr.campx.in/',
