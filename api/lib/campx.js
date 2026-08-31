@@ -55,6 +55,7 @@ export const CAMPX_ENDPOINTS = {
   myProfile: `${CAMPX_BASE}/student-api/students/my-profile`,
   allSemesterAttendance: `${CAMPX_BASE}/student-api/student-attendance/my-all-semester-attendance`,
   secondaryAttendance: `${CAMPX_BASE}/student-api/student-attendance/my-secondary-attendance`,
+  classroomTimetables: `${CAMPX_BASE}/student-api/classroom-timetables`,
 };
 
 // Verified against the real CampX web app bundle (mvsr.campx.in):

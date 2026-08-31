@@ -15,6 +15,25 @@ const state = {
   lastResults: null,
   lastView: null,
 };
+// ---------- Saved credentials (Remember me) ----------
+// CampX session tokens expire after a few hours, so "remember me" stores the
+// login credentials (encoded) and silently re-logs-in when a session dies.
+const CREDS_KEY = 'campx_saved_creds';
+function saveCreds(username, password) {
+  try {
+    localStorage.setItem(CREDS_KEY, JSON.stringify({ u: username, p: btoa(encodeURIComponent(password)) }));
+  } catch { /* storage unavailable */ }
+}
+function loadCreds() {
+  try {
+    const raw = localStorage.getItem(CREDS_KEY);
+    if (!raw) return null;
+    const { u, p } = JSON.parse(raw);
+    return { username: u, password: decodeURIComponent(atob(p)) };
+  } catch { return null; }
+}
+function clearCreds() { localStorage.removeItem(CREDS_KEY); }
+
 // ---------- Helpers ----------
 function toast(msg, isErr = false) {
   const t = $('toast');
@@ -90,42 +109,60 @@ $('toggle-password')?.addEventListener('click', () => {
   $('toggle-password').innerHTML = `<i class="fa-solid fa-eye${show ? '-slash' : ''}"></i>`;
 });
 // ---------- Login ----------
+async function doLogin(username, password, remember) {
+  const res = await fetch('/api/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password })
+  });
+  const json = await res.json();
+  if (!res.ok || !json.success) {
+    throw new Error(json.error || 'Login failed. Try again.');
+  }
+  state.token = json.token;
+  state.profile = json.profile || {};
+  if (remember) {
+    saveCreds(username, password);
+    localStorage.setItem('campx_token', state.token);
+    localStorage.setItem('campx_profile', JSON.stringify(state.profile));
+    localStorage.setItem('campx_remember', 'true');
+  } else {
+    clearCreds();
+    sessionStorage.setItem('campx_token', state.token);
+    sessionStorage.setItem('campx_profile', JSON.stringify(state.profile));
+    localStorage.setItem('campx_remember', 'false');
+  }
+  await bootDashboard();
+}
+
 $('login-form')?.addEventListener('submit', async (e) => {
   e.preventDefault();
   const username = $('username').value.trim();
   const password = $('password').value;
+  const remember = $('remember-me')?.checked ?? true;
   const btn = $('login-btn');
   btn.disabled = true;
   btn.innerHTML = '<span>Syncing...</span><i class="fa-solid fa-circle-notch fa-spin"></i>';
 
   try {
-    const res = await fetch('/api/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, password })
-    });
-    const json = await res.json();
-    if (!res.ok || !json.success) {
-      throw new Error(json.error || 'Login failed. Try again.');
-    }
-    state.token = json.token;
-    state.profile = json.profile || {};
-    if ($('remember-me').checked) {
-      localStorage.setItem('campx_token', state.token);
-      localStorage.setItem('campx_profile', JSON.stringify(state.profile));
-      localStorage.setItem('campx_remember', 'true');
-    } else {
-      sessionStorage.setItem('campx_token', state.token);
-      sessionStorage.setItem('campx_profile', JSON.stringify(state.profile));
-      localStorage.setItem('campx_remember', 'false');
-    }
-    await bootDashboard();
+    await doLogin(username, password, remember);
   } catch (err) {
     toast(err.message || 'Login failed', true);
     btn.disabled = false;
     btn.innerHTML = '<span>Sync In</span><i class="fa-solid fa-arrow-right-to-bracket"></i>';
   }
 });
+
+// Prefill saved credentials on the login screen
+(function prefillLogin() {
+  const c = loadCreds();
+  if (c && $('username')) {
+    $('username').value = c.username;
+    if ($('password')) $('password').value = c.password;
+    const rm = $('remember-me');
+    if (rm) rm.checked = true;
+  }
+})();
 
 function logout() {
   localStorage.removeItem('campx_token');
@@ -166,10 +203,46 @@ async function bootDashboard() {
   await Promise.allSettled([loadAttendance(), loadTimetable(), loadAnnouncements()]);
 }
 
-async function api(path, opts = {}) {
+// Silent re-login using saved credentials (shared promise to avoid stampede)
+let reloginPromise = null;
+function silentRelogin() {
+  const c = loadCreds();
+  if (!c) return Promise.resolve(false);
+  if (!reloginPromise) {
+    reloginPromise = (async () => {
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: c.username, password: c.password })
+        });
+        const json = await res.json();
+        if (res.ok && json.success) {
+          state.token = json.token;
+          state.profile = json.profile || state.profile || {};
+          localStorage.setItem('campx_token', state.token);
+          localStorage.setItem('campx_profile', JSON.stringify(state.profile));
+          return true;
+        }
+        return false;
+      } catch {
+        return false;
+      } finally {
+        setTimeout(() => { reloginPromise = null; }, 0);
+      }
+    })();
+  }
+  return reloginPromise;
+}
+
+async function api(path, opts = {}, _retried = false) {
   const headers = { ...(opts.headers || {}) };
   if (state.token && !['/api/login', '/api/sem-results'].includes(path)) headers['x-campx-token'] = state.token;
   const res = await fetch(path, { ...opts, headers });
+  if (res.status === 401 && !_retried && loadCreds()) {
+    const ok = await silentRelogin();
+    if (ok) return api(path, opts, true);   // retry once with the fresh session
+  }
   if (res.status === 401) {
     sessionExpired();
     throw new Error('Session expired');
@@ -755,9 +828,14 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModals(
 
 // Boot
 applyTheme(state.currentTheme);
-if (state.token && state.profile) {
-  bootDashboard();
-} else {
+(async () => {
+  // Remember me: restore the session automatically via saved credentials
+  const c = loadCreds();
+  if (c) {
+    const ok = await silentRelogin();
+    if (ok && state.token) { bootDashboard(); return; }
+  }
+  if (state.token && state.profile) { bootDashboard(); return; }
   const st = sessionStorage.getItem('campx_token');
   if (st) {
     state.token = st;
@@ -766,4 +844,4 @@ if (state.token && state.profile) {
   } else {
     showScreen('login-screen');
   }
-}
+})();
