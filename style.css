@@ -402,3 +402,8 @@ input, select { font-family: inherit; }
   .stat-grid { grid-template-columns: 1fr; }
   .bunk-grid { grid-template-columns: 1fr 1fr; }
 }
+/* Attendance day-marks (tick / cross / dash) */
+.att-mark { flex-shrink: 0; font-size: 1rem; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; }
+.att-present { color: var(--success); background: rgba(34, 197, 94, 0.12); }
+.att-absent { color: var(--danger); background: rgba(239, 68, 68, 0.12); }
+.att-mark:not(.att-present):not(.att-absent) { color: var(--text-faint); font-size: .7rem; }

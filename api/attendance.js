@@ -54,7 +54,7 @@ export default async function(req, res) {
 
   try {
     // 1. All-semester selector → { currentSemNo, semNos }
-    const selector = await campxGet(CAMPX_ENDPOINTS.allSemesterAttendance, token, { timeout: 40000, retries: 1 });
+    const selector = await campxGet(CAMPX_ENDPOINTS.allSemesterAttendance, token, { timeout: 12000, retries: 0 });
     const currentSemNo = selector?.currentSemNo ?? selector?.data?.currentSemNo ?? null;
     const semNos = (selector?.semNos || selector?.data?.semNos || [currentSemNo].filter(Boolean));
 
@@ -76,7 +76,7 @@ export default async function(req, res) {
       const results = await Promise.allSettled(
         semNos.map(semNo => campxGet(
           `${CAMPX_ENDPOINTS.secondaryAttendance}?classroomId=${classroomId}&semNo=${semNo}`,
-          token, { timeout: 40000, retries: 1 }
+          token, { timeout: 25000, retries: 0 }
         ))
       );
       results.forEach((r, i) => {

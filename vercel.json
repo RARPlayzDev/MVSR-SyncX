@@ -1,4 +1,7 @@
 {
+  "functions": {
+    "api/**/*.js": { "maxDuration": 60 }
+  },
   "rewrites": [
     { "source": "/admin", "destination": "/admin.html" },
     { "source": "/admin-login", "destination": "/admin-login.html" },

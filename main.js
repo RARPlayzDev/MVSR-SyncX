@@ -259,7 +259,8 @@ function sessionExpired() {
 async function loadAttendance(force = false) {
   if (!state.token) return;
   try {
-    const json = await api('/api/attendance');
+    const cr = state.profile?.classRoomId ?? state.profile?.classroomId;
+    const json = await api(`/api/attendance${cr ? `?classroomId=${encodeURIComponent(cr)}` : ''}`);
     if (json.success) {
       state.attendance = json.data;
       renderAttendanceHome();
@@ -267,6 +268,13 @@ async function loadAttendance(force = false) {
       renderSubjectList();
       buildSemesterSelect();
       initBunkMeter();
+      // Re-render timetable so present/absent marks appear once attendance data is in
+      state._attIdx = null;
+      if (state._lastTimetableKey && state.timetableCache.has(state._lastTimetableKey)) {
+        const c = state.timetableCache.get(state._lastTimetableKey);
+        renderTimetable(c.data || c);
+        if ($('home-timetable')) renderHomeTimetable(c.data || c);
+      }
     }
   } catch (err) {
     if (err.message !== 'Session expired') toast('Could not load attendance', true);
@@ -412,6 +420,7 @@ async function loadTimetable(force = false) {
   const dateKey = fmtDateKey(state.selectedDate);
   const cached = state.timetableCache.get(dateKey);
   if (cached && !force) {
+    state._lastTimetableKey = dateKey;
     renderTimetable(cached.data || cached);
     if (home) renderHomeTimetable(cached.data || cached);
     return;
@@ -419,8 +428,10 @@ async function loadTimetable(force = false) {
   const placeholders = '<div class="skeleton"></div><div class="skeleton"></div>';
   if (cont) cont.innerHTML = placeholders;
   try {
-    const json = await api(`/api/timetable?section=${encodeURIComponent(section)}&date=${dateKey}`);
+    const cr = state.profile?.classRoomId ?? state.profile?.classroomId;
+    const json = await api(`/api/timetable?section=${encodeURIComponent(section)}&date=${dateKey}${cr ? `&classroomId=${encodeURIComponent(cr)}` : ''}`);
     if (json.success) {
+      state._lastTimetableKey = dateKey;
       state.timetableCache.set(dateKey, { data: json });
       renderTimetable(json);
       if (home) renderHomeTimetable(json);
@@ -433,6 +444,47 @@ async function loadTimetable(force = false) {
     }
   }
 }
+// ---------- Attendance day-marks (✓ present / ✗ absent / — no class) ----------
+// Builds: { 'YYYY-MM-DD': { normalizedSubjectName: 'present' | 'absent' } }
+function normSub(s) {
+  return (s || '').toString().toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+function normStatus(raw) {
+  if (raw == null) return null;
+  if (typeof raw === 'boolean') return raw ? 'present' : 'absent';
+  const v = String(raw).trim().toLowerCase();
+  if (['present', 'p', 'true', '1', 'yes', 'attended'].includes(v)) return 'present';
+  if (['absent', 'a', 'false', '0', 'no', 'missed'].includes(v)) return 'absent';
+  return null;
+}
+function buildAttendanceIndex() {
+  const idx = {};
+  const subs = state.attendance?.subjects || [];
+  for (const s of subs) {
+    const sName = normSub(s.subject || s.code);
+    for (const h of (s.history || [])) {
+      const dateStr = (h.date || h.attendanceDate || h.attendDate || h.dateOfAttendance || h.day || '').toString().slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) continue;
+      const st = normStatus(
+        h.status ?? h.isPresent ?? h.present ?? h.attended ?? h.attendanceStatus ?? h.mark
+      );
+      if (!st) continue;
+      const name = normSub(h.subjectName || h.subject || h.name || h.courseName) || sName;
+      if (!name) continue;
+      idx[dateStr] = idx[dateStr] || {};
+      idx[dateStr][name] = st;
+    }
+  }
+  return idx;
+}
+function attendanceBadge(dateKey, subjectName, slot) {
+  const idx = state._attIdx || (state._attIdx = buildAttendanceIndex());
+  const st = (idx[dateKey] || {})[normSub(subjectName)];
+  if (st === 'present') return '<span class="att-mark att-present" title="Present"><i class="fa-solid fa-circle-check"></i></span>';
+  if (st === 'absent') return '<span class="att-mark att-absent" title="Absent"><i class="fa-solid fa-circle-xmark"></i></span>';
+  return '<span class="att-mark" title="No class held / no record"><i class="fa-solid fa-minus"></i></span>';
+}
+
 function renderTimetable(data) {
   const cont = $('timetable-container');
   if (!cont || !data) return;
@@ -454,9 +506,11 @@ function renderTimetable(data) {
     cont.innerHTML = '<div class="empty-state"><i class="fa-regular fa-calendar-xmark"></i>No classes this day</div>';
     return;
   }
+  const dateKey = state._lastTimetableKey || fmtDateKey(state.selectedDate);
   cont.innerHTML = keys.map(k => {
     const p = periods[k];
     if (!p) return '';
+    const mark = attendanceBadge(dateKey, p.subject, k);
     return `
     <div class="period-card glass${p.examName ? ' exam' : ''}">
       <div class="period-time">${escapeHtml(k)}</div>
@@ -464,6 +518,7 @@ function renderTimetable(data) {
         <strong>${escapeHtml(p.subject || '—')}</strong>
         <small>${p.examName ? 'Exam · ' : ''}${escapeHtml(p.room || '')}</small>
       </div>
+      ${mark}
       ${p.examName ? '<span class="period-tag" style="background:rgba(251,191,36,0.15);color:var(--warn)">EXAM</span>' : (p.isModified ? '<span class="period-tag" style="background:rgba(56,189,248,0.15);color:var(--icon-blue)">UPDATED</span>' : '')}
     </div>`;
   }).join('');
@@ -483,10 +538,12 @@ function renderHomeTimetable(data) {
   if (!keys.length) { home.innerHTML = '<div class="empty-state"><i class="fa-regular fa-calendar-xmark"></i>No classes today</div>'; return; }
   home.innerHTML = keys.map(k => {
     const p = periods[k];
+    const mark = attendanceBadge(fmtDateKey(new Date()), p.subject, k);
     return `
     <div class="period-card glass">
       <div class="period-time">${escapeHtml(k)}</div>
       <div class="period-info"><strong>${escapeHtml(p.subject || '—')}</strong><small>${escapeHtml(p.room || '')}</small></div>
+      ${mark}
     </div>`;
   }).join('');
   const now = new Date();
