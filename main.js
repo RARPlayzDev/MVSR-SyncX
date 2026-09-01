@@ -313,11 +313,17 @@ function renderAttendanceHome() {
   set('overall-attended', d.overall.attended);
   set('overall-held', d.overall.held);
   set('attendance-big', fmtPct(d.overall.percentage) + '%');
-  if ($('attendance-big-ring')) setRing($('attendance-big-ring'), d.overall.percentage);
+  if ($('attendance-big-ring')) {
+    setRing($('attendance-big-ring'), d.overall.percentage);
+    $('attendance-big-ring').style.stroke = `var(--${attColor(d.overall.percentage)})`;
+  }
   set('system-held', d.overall.held);
   set('system-attended', d.overall.attended);
   set('system-missed', Math.max(0, d.overall.held - d.overall.attended));
-  if ($('overall-ring')) setRing($('overall-ring'), d.overall.percentage);
+  if ($('overall-ring')) {
+    setRing($('overall-ring'), d.overall.percentage);
+    $('overall-ring').style.stroke = `var(--${attColor(d.overall.percentage)})`;
+  }
   renderPredictions(d.overall);
 }
 
@@ -340,16 +346,29 @@ function renderPredictions(overall) {
     </div>`).join('');
 }
 
+function attColor(pct) {
+  if (pct >= 75) return 'success';
+  if (pct >= 68) return 'warn';
+  return 'danger';
+}
+
 function subjectCard(s, clickable) {
   const pct = s.percentage || 0;
-  const cls = pct >= 85 ? 'success' : pct >= 75 ? 'warn' : 'danger';
+  const cls = attColor(pct);
   const click = clickable ? ` onclick="openSubjectHistory(${s._i})" style="cursor:pointer"` : '';
+  const canSkip = Math.max(0, Math.floor((pct * s.held / 100 - 0.75 * s.held) / 0.75));
+  const skipNote = pct >= 75
+    ? `<span class="att-tag att-ok">can skip ${canSkip}</span>`
+    : `<span class="att-tag att-danger">need ${(Math.max(0, Math.ceil(3 * s.held - 4 * s.attended)))} more</span>`;
   return `
-  <div class="subject-card glass"${click}>
+  <div class="subject-card glass att-${cls}"${click}>
     <div class="subject-info">
-      <strong>${escapeHtml(s.subject || 'Unknown')}</strong>
+      <div class="subject-top">
+        <strong>${escapeHtml(s.subject || 'Unknown')}</strong>
+        ${skipNote}
+      </div>
       <small>${escapeHtml(s.code || '')} · ${s.held} held</small>
-      <div class="subject-bar"><div class="subject-bar-fill" style="width:${Math.min(100, pct)}%;background:var(--${cls})"></div></div>
+      <div class="subject-bar"><div class="subject-bar-fill bar-${cls}" style="width:${Math.min(100, pct)}%"></div></div>
     </div>
     <div class="subject-stats"><strong style="color:var(--${cls})">${fmtPct(pct)}%</strong><small>${s.attended}/${s.held}</small></div>
   </div>`;

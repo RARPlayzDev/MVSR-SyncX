@@ -272,15 +272,33 @@ input, select { font-family: inherit; }
 
 /* ---- Subject cards ---- */
 .subject-list { display: flex; flex-direction: column; gap: 10px; }
-.subject-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; }
+.subject-card {
+  display: flex; align-items: center; gap: 14px; padding: 16px 18px;
+  border-left: 3px solid transparent;
+  transition: all .25s ease;
+}
+.subject-card:hover { transform: translateX(3px); }
+.subject-card.att-success { border-left-color: var(--success); background: rgba(52,211,153,0.04); }
+.subject-card.att-warn { border-left-color: var(--warn); background: rgba(251,191,36,0.04); }
+.subject-card.att-danger { border-left-color: var(--danger); background: rgba(248,113,113,0.05); }
 .subject-info { flex: 1; min-width: 0; }
-.subject-info strong { font-size: .9rem; display: block; line-height: 1.3; }
+.subject-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.subject-top strong { font-size: .9rem; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .subject-info small { color: var(--text-dim); font-size: .74rem; }
 .subject-stats { text-align: right; flex-shrink: 0; }
 .subject-stats strong { font-size: 1.05rem; font-weight: 800; }
 .subject-stats small { display: block; color: var(--text-faint); font-size: .68rem; }
-.subject-bar { height: 5px; border-radius: 99px; background: var(--bg-soft); margin-top: 8px; overflow: hidden; }
-.subject-bar-fill { height: 100%; border-radius: 99px; background: var(--accent-gradient); transition: width .6s ease; }
+.subject-bar { height: 6px; border-radius: 99px; background: var(--bg-soft); margin-top: 10px; overflow: hidden; }
+.subject-bar-fill { height: 100%; border-radius: 99px; transition: width .6s ease; }
+.bar-success { background: var(--success); }
+.bar-warn { background: var(--warn); }
+.bar-danger { background: var(--danger); }
+.att-tag {
+  font-size: .62rem; font-weight: 700; padding: 3px 7px; border-radius: 7px;
+  white-space: nowrap; flex-shrink: 0; letter-spacing: .2px;
+}
+.att-ok { background: rgba(52,211,153,0.12); color: var(--success); }
+.att-danger { background: rgba(248,113,113,0.12); color: var(--danger); }
 
 .select { width: 100%; padding: 12px 14px; border-radius: 12px; background: var(--bg-soft); border: 1px solid var(--border); color: var(--text); font-size: .9rem; outline: none; }
 .select-label { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: var(--text-dim); }
