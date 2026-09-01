@@ -798,8 +798,8 @@ async function loadAlmanac(inPlanner = false) {
   if (!target) return;
   target.innerHTML = '<div class="loading-block"><div class="spinner"></div><p>Loading calendar...</p></div>';
   const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
-  const url = 'https://wfhljtpgwopbuxaasfzw.supabase.co';
-  const key = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndmaGxqdHBnd29wYnV4YWFzZnp3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU0MDg2MDgsImV4cCI6MjA5MDk4NDYwOH0.I1WatYsjQUvmgZ1WYLxzg4XMfa0tShCvDEb1KIBbLPw';
+  const url = import.meta.env.VITE_SUPABASE_URL;
+  const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
   try {
     const supabase = createClient(url, key);
     const { data, error } = await supabase.from('almanacs').select('*').order('start_date', { ascending: true });
@@ -1042,8 +1042,8 @@ function calcGPA() {
 async function loadAnnouncements() {
   try {
     const mod = await import('https://esm.sh/@supabase/supabase-js@2');
-    const url = 'https://wfhljtpgwopbuxaasfzw.supabase.co';
-    const key = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndmaGxqdHBnd29wYnV4YWFzZnp3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU0MDg2MDgsImV4cCI6MjA5MDk4NDYwOH0.I1WatYsjQUvmgZ1WYLxzg4XMfa0tShCvDEb1KIBbLPw';
+    const url = import.meta.env.VITE_SUPABASE_URL;
+    const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
     const supabase = mod.createClient(url, key);
     const { data, error } = await supabase
       .from('announcements')
