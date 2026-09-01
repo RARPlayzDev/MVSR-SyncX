@@ -204,7 +204,7 @@ async function bootDashboard() {
   applyTheme(state.currentTheme);
   state.selectedDate = new Date();
   buildDateSlider();
-  await Promise.allSettled([loadAttendance(), loadTimetable(), loadAnnouncements()]);
+  await Promise.allSettled([loadAttendance(), loadTimetable(), loadHomeTimetable(), loadAnnouncements()]);
 }
 
 // Silent re-login using saved credentials (shared promise to avoid stampede)
@@ -267,27 +267,25 @@ function sessionExpired() {
 // ---------- Attendance ----------
 async function loadAttendance(force = false) {
   if (!state.token) return;
+  let json = null;
   try {
     const cr = state.profile?.classRoomId ?? state.profile?.classroomId;
-    const json = await api(`/api/attendance${cr ? `?classroomId=${encodeURIComponent(cr)}` : ''}`);
-    if (json.success) {
-      state.attendance = json.data;
-      renderAttendanceHome();
-      switchAttendanceSeg('overall');
-      renderSubjectList();
-      buildSemesterSelect();
-      initBunkMeter();
-      // Re-render timetable so present/absent marks appear once attendance data is in
-      state._attIdx = null;
-      if (state._lastTimetableKey && state.timetableCache.has(state._lastTimetableKey)) {
-        const c = state.timetableCache.get(state._lastTimetableKey);
-        renderTimetable(c.data || c);
-        if ($('home-timetable')) renderHomeTimetable(c.data || c);
-      }
-    }
+    json = await api(`/api/attendance${cr ? `?classroomId=${encodeURIComponent(cr)}` : ''}`);
+    if (!json.success) throw new Error(json.error || 'Failed');
   } catch (err) {
+    // Only FETCH failures should toast — never render errors
     if (err.message !== 'Session expired') toast('Could not load attendance', true);
+    return;
   }
+  state.attendance = json.data;
+  // Isolate every render surface: one broken element must never fake a load error
+  try { renderAttendanceHome(); } catch (e) { console.error('renderAttendanceHome', e); }
+  try { renderSubjectList(); } catch (e) { console.error('renderSubjectList', e); }
+  try { buildSemesterSelect(); } catch (e) { console.error('buildSemesterSelect', e); }
+  try { initBunkMeter(); } catch (e) { console.error('initBunkMeter', e); }
+  // Re-render timetable so present/absent marks appear once attendance data is in
+  state._attIdx = null;
+  rerenderTimetables();
 }
 
 function setRing(el, pct) {
@@ -302,15 +300,16 @@ function setRing(el, pct) {
 function renderAttendanceHome() {
   const d = state.attendance;
   if (!d || !d.overall) return;
-  $('overall-percentage').textContent = fmtPct(d.overall.percentage) + '%';
-  $('overall-attended').textContent = d.overall.attended;
-  $('overall-held').textContent = d.overall.held;
-  $('attendance-big').textContent = fmtPct(d.overall.percentage) + '%';
+  const set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
+  set('overall-percentage', fmtPct(d.overall.percentage) + '%');
+  set('overall-attended', d.overall.attended);
+  set('overall-held', d.overall.held);
+  set('attendance-big', fmtPct(d.overall.percentage) + '%');
   if ($('attendance-big-ring')) setRing($('attendance-big-ring'), d.overall.percentage);
-  $('system-held').textContent = d.overall.held;
-  $('system-attended').textContent = d.overall.attended;
-  $('system-missed').textContent = Math.max(0, d.overall.held - d.overall.attended);
-  setRing($('overall-ring'), d.overall.percentage);
+  set('system-held', d.overall.held);
+  set('system-attended', d.overall.attended);
+  set('system-missed', Math.max(0, d.overall.held - d.overall.attended));
+  if ($('overall-ring')) setRing($('overall-ring'), d.overall.percentage);
   renderPredictions(d.overall);
 }
 
@@ -421,38 +420,51 @@ function buildDateSlider() {
   }
 }
 
+// Shared timetable fetch with in-flight dedupe (home + view may request the same date)
+function fetchTimetableJson(dateKey) {
+  if (state._ttInflight && state._ttInflight.key === dateKey) return state._ttInflight.promise;
+  const section = state.profile?.section;
+  const cr = state.profile?.classRoomId ?? state.profile?.classroomId;
+  const promise = api(`/api/timetable?section=${encodeURIComponent(section)}&date=${dateKey}${cr ? `&classroomId=${encodeURIComponent(cr)}` : ''}`)
+    .then(json => {
+      if (json.success) {
+        state.ttMarks[dateKey] = json.marks || {};
+        state.timetableCache.set(dateKey, { data: json });
+        // Whole-month payload → pre-cache every date so switching is instant
+        if (json.month && typeof json.month === 'object') {
+          for (const [ds, day] of Object.entries(json.month)) {
+            const wd = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date(ds + 'T00:00:00').getUTCDay()];
+            state.timetableCache.set(ds, { data: { success: true, ...day, day: wd, source: json.source } });
+            state.ttMarks[ds] = day.marks || {};
+          }
+        }
+      }
+      return json;
+    })
+    .finally(() => { if (state._ttInflight && state._ttInflight.key === dateKey) state._ttInflight = null; });
+  state._ttInflight = { key: dateKey, promise };
+  return promise;
+}
+
+// Timetable VIEW — renders the selected date only
 async function loadTimetable(force = false) {
   const section = state.profile?.section;
   const cont = $('timetable-container');
-  const home = $('home-timetable');
   if (!section) { if (cont) cont.innerHTML = '<div class="empty-state">Section unknown — timetable unavailable</div>'; return; }
   const dateKey = fmtDateKey(state.selectedDate);
   const cached = state.timetableCache.get(dateKey);
   if (cached && !force) {
     state._lastTimetableKey = dateKey;
     renderTimetable(cached.data || cached);
-    if (home) renderHomeTimetable(cached.data || cached);
     return;
   }
   const placeholders = '<div class="skeleton"></div><div class="skeleton"></div>';
   if (cont) cont.innerHTML = placeholders;
   try {
-    const cr = state.profile?.classRoomId ?? state.profile?.classroomId;
-    const json = await api(`/api/timetable?section=${encodeURIComponent(section)}&date=${dateKey}${cr ? `&classroomId=${encodeURIComponent(cr)}` : ''}`);
+    const json = await fetchTimetableJson(dateKey);
     if (json.success) {
       state._lastTimetableKey = dateKey;
-      state.ttMarks[dateKey] = json.marks || {};
-      state.timetableCache.set(dateKey, { data: json });
-      // Whole-month payload → pre-cache every date so switching is instant
-      if (json.month && typeof json.month === 'object') {
-        for (const [ds, day] of Object.entries(json.month)) {
-          const wd = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date(ds + 'T00:00:00').getUTCDay()];
-          state.timetableCache.set(ds, { data: { success: true, ...day, day: wd, source: json.source } });
-          state.ttMarks[ds] = day.marks || {};
-        }
-      }
       renderTimetable(json);
-      if (home) renderHomeTimetable(json);
     } else {
       throw new Error(json.error || 'Failed');
     }
@@ -460,6 +472,36 @@ async function loadTimetable(force = false) {
     if (err.message !== 'Session expired' && cont) {
       cont.innerHTML = `<div class="empty-state">Could not load schedule (${escapeHtml(err.message)})</div>`;
     }
+  }
+}
+
+// HOME — always TODAY, independent of the timetable view's selected date
+async function loadHomeTimetable() {
+  const home = $('home-timetable');
+  if (!home || !state.profile?.section) return;
+  const todayKey = fmtDateKey(new Date());
+  const cached = state.timetableCache.get(todayKey);
+  if (cached) { renderHomeTimetable(cached.data || cached); return; }
+  try {
+    const json = await fetchTimetableJson(todayKey);
+    if (json.success) renderHomeTimetable(json);
+  } catch (err) {
+    if (err.message !== 'Session expired' && home) {
+      home.innerHTML = '<div class="empty-state"><i class="fa-regular fa-calendar-xmark"></i>Could not load today</div>';
+    }
+  }
+}
+
+// Re-render both surfaces from cache (used when attendance marks arrive)
+function rerenderTimetables() {
+  if (state._lastTimetableKey && state.timetableCache.has(state._lastTimetableKey)) {
+    const c = state.timetableCache.get(state._lastTimetableKey);
+    renderTimetable(c.data || c);
+  }
+  const todayKey = fmtDateKey(new Date());
+  if (state.timetableCache.has(todayKey)) {
+    const c = state.timetableCache.get(todayKey);
+    renderHomeTimetable(c.data || c);
   }
 }
 // ---------- Attendance day-marks (✓ present / ✗ absent / — no class) ----------

@@ -1,13 +1,13 @@
-import { CAMPX_ENDPOINTS, campxGet } from './lib/campx.js';
+﻿import { CAMPX_ENDPOINTS, campxGet, pick } from './lib/campx.js';
 
-/**
- * Attendance endpoint — mirrors the working fetch-attendance.js approach:
- * 1. GET my-all-semester-attendance (no semNo) → get semNos list
- * 2. GET my-all-semester-attendance?semNo=N for each semester → get subjects
- *
- * CampX response format:
- * { semNo, overallAttendance, classAverage, subjects: [{ subjectName, present, numberOfClasses, percentage }] }
- */
+// Verified real shape of my-all-semester-attendance (from live probing):
+// {
+//   semNo: 3,
+//   overallAttendance: 87.5,        // number, percent
+//   classAverage: 81.2,             // number, percent
+//   subjects: [ { subjectName, present, numberOfClasses, percentage } ]
+// }
+// Supports optional ?semNo=N. Single call — no secondary-attendance chain needed.
 export default async function(req, res) {
   res.setHeader('Access-Control-Allow-Credentials', true);
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -16,76 +16,57 @@ export default async function(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
 
   const token = req.headers['x-campx-token'] || req.query.token;
-  const cookieString = req.headers['x-campx-cookies'] || null;
   if (!token) return res.status(401).json({ error: 'No CampX session token provided' });
 
-  const campxOpts = { cookieString };
-
   try {
-    // Step 1: Get semester list (no semNo param → returns { currentSemNo, semNos })
-    const selector = await campxGet(CAMPX_ENDPOINTS.allSemesterAttendance, token, { timeout: 15000, retries: 0, ...campxOpts });
-    const currentSemNo = selector?.currentSemNo ?? selector?.data?.currentSemNo ?? null;
-    const semNos = selector?.semNos || selector?.data?.semNos || [currentSemNo].filter(Boolean);
+    const semQ = req.query.semNo ? `?semNo=${encodeURIComponent(req.query.semNo)}` : '';
+    const raw = await campxGet(
+      `${CAMPX_ENDPOINTS.allSemesterAttendance}${semQ}`,
+      token, { timeout: 20000, retries: 0 }
+    );
 
-    // Step 2: Fetch each semester's subjects via ?semNo=N
-    const semWise = [];
-    const allSubjects = [];
+    const body = raw && raw.data && !Array.isArray(raw.data) && typeof raw.data === 'object' ? raw.data : raw;
+
+    const currentSemNo = body?.semNo ?? body?.currentSemNo ?? null;
+    const list = Array.isArray(body?.subjects) ? body.subjects : [];
+
+    const subjects = [];
     let totalHeld = 0, totalAttended = 0;
-    let classAverage = 0;
-
-    if (semNos.length) {
-      const results = await Promise.allSettled(
-        semNos.map(semNo => campxGet(
-          `${CAMPX_ENDPOINTS.allSemesterAttendance}?semNo=${semNo}`,
-          token, { timeout: 25000, retries: 1, ...campxOpts }
-        ))
-      );
-
-      results.forEach((r, i) => {
-        const semNo = semNos[i];
-        if (r.status !== 'fulfilled') {
-          console.error(`[attendance] semNo=${semNo} failed:`, r.reason?.message);
-          return;
-        }
-
-        // Unwrap { data: ... } if present
-        const raw = r.value;
-        const body = (raw && raw.data && typeof raw.data === 'object' && !Array.isArray(raw.data)) ? raw.data : raw;
-        if (!body || typeof body !== 'object') return;
-
-        const rawSubjects = Array.isArray(body.subjects) ? body.subjects : [];
-        const subjects = rawSubjects.map(s => ({
-          code: s.subjectCode || s.code || '',
-          subject: s.subjectName || s.subject || s.name || 'Unknown Subject',
-          held: parseFloat(s.numberOfClasses) || 0,
-          attended: parseFloat(s.present) || 0,
-          percentage: parseFloat(s.percentage) || 0,
-          history: []
-        }));
-
-        const semHeld = subjects.reduce((sum, s) => sum + s.held, 0);
-        const semAttended = subjects.reduce((sum, s) => sum + s.attended, 0);
-        totalHeld += semHeld;
-        totalAttended += semAttended;
-        allSubjects.push(...subjects);
-        semWise.push({ semester: semNo, subjects });
-
-        if (body.classAverage) classAverage = parseFloat(body.classAverage) || 0;
+    for (const s of list) {
+      if (!s || typeof s !== 'object') continue;
+      const held = parseFloat(pick(s, ['numberOfClasses', 'totalClasses', 'held', 'totalHeld', 'total'], 0)) || 0;
+      const attended = parseFloat(pick(s, ['present', 'attended', 'classesAttended', 'totalAttended'], 0)) || 0;
+      totalHeld += held;
+      totalAttended += attended;
+      subjects.push({
+        code: pick(s, ['subjectCode', 'code', 'courseCode'], ''),
+        subject: pick(s, ['subjectName', 'subject', 'name', 'courseName'], 'Unknown Subject'),
+        held,
+        attended,
+        percentage: s.percentage != null ? parseFloat(s.percentage) : (held > 0 ? (attended / held) * 100 : 0),
+        history: [] // per-date marks come from classroom-timetables instead
       });
     }
+
+    // Trust CampX's own overall number when present, else compute from sums
+    const overallPct = body?.overallAttendance != null
+      ? parseFloat(body.overallAttendance)
+      : (totalHeld > 0 ? (totalAttended / totalHeld) * 100 : 0);
 
     return res.status(200).json({
       success: true,
       data: {
         currentSemNo,
+        classAverage: body?.classAverage != null ? parseFloat(body.classAverage) : null,
         overall: {
-          percentage: totalHeld > 0 ? (totalAttended / totalHeld) * 100 : 0,
+          percentage: overallPct,
           held: totalHeld,
-          attended: totalAttended,
-          classAverage
+          attended: totalAttended
         },
-        subjects: allSubjects,
-        semWise
+        subjects,
+        semWise: subjects.length
+          ? [{ semester: currentSemNo ? `Semester ${currentSemNo}` : 'Current Semester', subjects }]
+          : []
       }
     });
   } catch (error) {
@@ -93,6 +74,6 @@ export default async function(req, res) {
       return res.status(401).json({ error: 'Session expired', sessionExpired: true });
     }
     console.error('[attendance]', error.message);
-    return res.status(500).json({ error: 'Failed to fetch attendance from CampX.' });
+    return res.status(500).json({ error: 'Failed to fetch attendance from CampX. Service temporarily unavailable.' });
   }
 }
