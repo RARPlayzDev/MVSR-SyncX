@@ -1181,10 +1181,12 @@ async function loadAnnouncements() {
 $('refresh-btn')?.addEventListener('click', async (e) => {
   const icon = e.currentTarget.querySelector('i');
   icon?.classList.add('fa-spin');
-  await Promise.allSettled([loadAttendance(true), loadTimetable(true)]);
+  await Promise.allSettled([loadAttendance(true), loadTimetable(true), loadHomeTimetable(), loadAnnouncements()]);
   toast('Data refreshed');
   setTimeout(() => icon?.classList.remove('fa-spin'), 500);
 });
+
+$('logout-btn')?.addEventListener('click', logout);
 
 document.querySelectorAll('#attendance-seg .seg-btn').forEach(b => {
   b.addEventListener('click', () => switchAttendanceSeg(b.dataset.seg));
@@ -1195,13 +1197,19 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModals(
 // Boot
 applyTheme(state.currentTheme);
 (async () => {
-  // Remember me: restore the session automatically via saved credentials
+  // Instant restore: saved session → dashboard first, network later (no login flash)
+  if (state.token && state.profile) {
+    bootDashboard();
+    if (loadCreds()) {
+      silentRelogin().then(ok => { if (ok) rerenderTimetables(); }).catch(() => {});
+    }
+    return;
+  }
   const c = loadCreds();
   if (c) {
     const ok = await silentRelogin();
     if (ok && state.token) { bootDashboard(); return; }
   }
-  if (state.token && state.profile) { bootDashboard(); return; }
   const st = sessionStorage.getItem('campx_token');
   if (st) {
     state.token = st;

@@ -522,3 +522,7 @@ input, select { font-family: inherit; }
 .exam-info strong { display: block; font-size: 0.92rem; }
 .exam-info small { color: var(--text-dim); font-size: 0.75rem; }
 .exam-arr { color: var(--text-faint); font-size: 0.8rem; }
+
+.stat-mini { display: flex; gap: 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.72rem; color: var(--text-dim); flex-wrap: wrap; }
+.stat-mini b { color: var(--text); }
+.stat-mini i { color: var(--accent); margin-right: 2px; }

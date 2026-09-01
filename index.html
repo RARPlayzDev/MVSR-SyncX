@@ -6,6 +6,14 @@
     <title>MVSR Sync — CampX Edition</title>
     <meta name="description" content="The premium academic companion for MVSR Engineering College — powered by CampX.">
     <meta name="theme-color" content="#07070d">
+    <script>
+        // Pre-paint: if a saved session exists, never flash the login screen
+        try {
+            if (localStorage.getItem('campx_token') && localStorage.getItem('campx_profile') && localStorage.getItem('campx_profile') !== 'null') {
+                document.write('<style>#login-screen{display:none!important}#dashboard-screen{display:block!important}</style>');
+            }
+        } catch (e) { /* ignore */ }
+    </script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -128,15 +136,15 @@
                                 </svg>
                                 <div class="stat-ring-center"><strong id="overall-percentage">—</strong><small>overall</small></div>
                             </div>
-                            <div class="stat-meta">
-                                <span><i class="fa-regular fa-calendar-check"></i> <b id="overall-attended">0</b> attended</span>
-                                <span><i class="fa-regular fa-calendar-xmark"></i> <b id="overall-held">0</b> held</span>
-                            </div>
                         </div>
                         <div class="stat-card glass">
                             <div class="stat-title">Classes today</div>
                             <strong class="stat-value" id="today-count">—</strong>
                             <span class="stat-sub" id="today-sub">Tap to view schedule</span>
+                            <div class="stat-mini">
+                                <span><i class="fa-regular fa-calendar-check"></i> <b id="overall-attended">0</b> attended</span>
+                                <span><i class="fa-regular fa-calendar-xmark"></i> <b id="overall-held">0</b> held</span>
+                            </div>
                         </div>
                         <div class="stat-card glass">
                             <div class="stat-title">Next class</div>
