@@ -247,7 +247,15 @@ async function api(path, opts = {}, _retried = false) {
     headers['x-campx-token'] = state.token;
     if (state.cookieString) headers['x-campx-cookies'] = state.cookieString;
   }
-  const res = await fetch(path, { ...opts, headers });
+  // Hard timeout: a hung backend must never wedge the UI
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 90000);
+  let res;
+  try {
+    res = await fetch(path, { ...opts, headers, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
   if (res.status === 401 && !_retried && loadCreds()) {
     const ok = await silentRelogin();
     if (ok) return api(path, opts, true);   // retry once with the fresh session
@@ -943,9 +951,12 @@ function updateBunkMeter(idx) {
 }
 
 function totalNeed(held, attended, req) {
-  let h = held, a = attended;
-  while (h === 0 || (a / h) < req) { h++; }
-  return h - held;
+  // Closed-form: min n such that (attended + n) / (held + n) >= req.
+  // (The old while-loop spun forever when attended was 0 — froze the tab.)
+  if (!held || held <= 0) return 0;
+  if (attended / held >= req) return 0;
+  const need = Math.ceil((req * held - attended) / (1 - req));
+  return Math.max(0, need);
 }
 
 function updateBunkDaily() {

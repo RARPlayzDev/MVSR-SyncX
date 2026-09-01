@@ -94,16 +94,27 @@ export default async function(req, res) {
     const monthStart = dateStr.slice(0, 8) + '01';
     const [y, m] = dateStr.split('-').map(Number);
     const monthEnd = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
-    const { data: monthHolidays } = await supabase
-      .from('almanacs')
-      .select('*')
-      .eq('type', 'Holiday')
-      .lte('start_date', monthEnd)
-      .or(`end_date.is.null,end_date.gte.${monthStart}`);
+    const [almRes, legRes] = await Promise.all([
+      supabase.from('almanacs').select('*').eq('type', 'Holiday')
+        .lte('start_date', monthEnd)
+        .or(`end_date.is.null,end_date.gte.${monthStart}`),
+      // Legacy holidays table — this is what the admin console's Holidays tab writes
+      supabase.from('holidays').select('*')
+        .gte('holiday_date', monthStart)
+        .lte('holiday_date', monthEnd)
+    ]);
+    const monthHolidays = almRes.data;
+    const legacyHolidays = legRes.data || [];
 
-    const holidayFor = (ds) => (monthHolidays || []).find(h =>
-      ds >= String(h.start_date).slice(0, 10) && (!h.end_date || ds <= String(h.end_date).slice(0, 10))
-    );
+    const holidayFor = (ds) => {
+      const a = (monthHolidays || []).find(h =>
+        ds >= String(h.start_date).slice(0, 10) && (!h.end_date || ds <= String(h.end_date).slice(0, 10))
+      );
+      if (a) return { title: a.title || 'Holiday' };
+      const l = legacyHolidays.find(h => String(h.holiday_date).slice(0, 10) === ds);
+      if (l) return { title: l.description || 'Holiday' };
+      return null;
+    };
 
     const holiday = holidayFor(dateStr);
 
