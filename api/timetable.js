@@ -7,43 +7,64 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-// Normalize the CampX classroom-timetables payload into { dayName: { slot: {subject, room, faculty} } }
-function normalizeCampxTimetable(raw) {
+function normKey(s) {
+  return (s || '').toString().toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+// CampX studentAttendance.status: boolean true = ABSENT (verified from real payload)
+function statusOf(st) {
+  if (st == null) return null;
+  if (typeof st === 'boolean') return st ? 'absent' : 'present';
+  const v = String(st).trim().toLowerCase();
+  if (['absent', 'a', 'false', '0', 'no', 'missed'].includes(v)) return 'absent';
+  if (['present', 'p', 'true', '1', 'yes', 'attended'].includes(v)) return 'present';
+  return null;
+}
+
+// Normalize the CampX classroom-timetables payload.
+// Real shape (verified): array of sessions, each = one held class:
+//   { sessionDate, fromTime, toTime, subject: {name}, studentAttendance: {status} }
+// → { byDate: { 'YYYY-MM-DD': [sorted session items] }, byDay: { Monday: {slot: {...}} } }
+function normalizeCampxSessions(raw) {
   const b = raw?.data ?? raw;
-  let entries = null;
-  if (Array.isArray(b)) entries = b;
-  else if (Array.isArray(b?.timetables)) entries = b.timetables;
-  else if (Array.isArray(b?.timetable)) entries = b.timetable;
-  else if (Array.isArray(b?.periods)) entries = b.periods;
-  else if (Array.isArray(b?.rows)) entries = b.rows;
+  const entries = Array.isArray(b) ? b
+    : Array.isArray(b?.sessions) ? b.sessions
+    : Array.isArray(b?.data) ? b.data
+    : Array.isArray(b?.timetables) ? b.timetables
+    : null;
   if (!entries) return null;
 
-  const out = {};
-  for (const e of entries) {
-    if (!e || typeof e !== 'object') continue;
-    const dayRaw = e.day ?? e.dayOfWeek ?? e.weekDay ?? e.day_name ?? e.dayName;
-    let dayIdx = null;
-    if (typeof dayRaw === 'number') dayIdx = dayRaw % 7;
-    else if (typeof dayRaw === 'string') {
-      const clean = dayRaw.trim().toLowerCase();
-      dayIdx = DAYS.findIndex(x => x.toLowerCase() === clean);
-      if (dayIdx < 0) dayIdx = DAYS.findIndex(x => x.toLowerCase().startsWith(clean.slice(0, 3)));
-    }
-    if (dayIdx == null || dayIdx < 0) continue;
-
-    const start = String(e.startTime ?? e.fromTime ?? e.start_time ?? '').slice(0, 5);
-    const end = String(e.endTime ?? e.toTime ?? e.end_time ?? '').slice(0, 5);
-    const slot = (start && end) ? `${start}-${end}` : (e.timeSlot || e.slot || `Period ${e.periodNo ?? '?'}`);
-
-    const dayName = DAYS[dayIdx];
-    out[dayName] = out[dayName] || {};
-    out[dayName][slot] = {
-      subject: e.subjectName || e.subject?.name || e.courseName || e.course?.name || e.subject || '—',
-      room: e.roomNumber || e.room || e.classRoom || e.roomNo || '',
-      faculty: e.facultyName || e.faculty?.name || e.teacherName || ''
+  const byDate = {}, byDay = {};
+  for (const s of entries) {
+    if (!s || typeof s !== 'object') continue;
+    const dateStr = String(s.sessionDate || s.date || s.session_date || '').slice(0, 10);
+    const start = String(s.fromTime || s.startTime || s.start_time || '').slice(0, 5);
+    const end = String(s.toTime || s.endTime || s.end_time || '').slice(0, 5);
+    const subject = s.subject?.name || s.subjectName || s.courseName || (typeof s.subject === 'string' ? s.subject : '') || '—';
+    const item = {
+      slot: (start && end) ? `${start}-${end}` : (s.timeSlot || s.slot || `Period ${s.periodNo ?? '?'}`),
+      subject,
+      room: s.roomNumber || s.room || s.classRoom || '',
+      faculty: s.facultyName || s.faculty?.name || s.teacherName || '',
+      status: statusOf(s.studentAttendance?.status ?? s.studentAttendance ?? s.attendanceStatus)
     };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) continue;
+
+    (byDate[dateStr] = byDate[dateStr] || []).push(item);
+
+    // Weekly grid (merged across dates) for future/unscheduled dates
+    const wd = DAYS[new Date(dateStr + 'T00:00:00').getDay()];
+    byDay[wd] = byDay[wd] || {};
+    if (!byDay[wd][item.slot]) {
+      byDay[wd][item.slot] = { subject: item.subject, room: item.room, faculty: item.faculty };
+    }
   }
-  return Object.keys(out).length ? out : null;
+
+  // Sort each date's sessions by start time
+  for (const d of Object.keys(byDate)) {
+    byDate[d].sort((a, b2) => a.slot.localeCompare(b2.slot));
+  }
+  return (Object.keys(byDate).length || Object.keys(byDay).length) ? { byDate, byDay } : null;
 }
 
 export default async function(req, res) {
@@ -91,25 +112,42 @@ export default async function(req, res) {
 
     // 3. Source the base day: CampX native first, Supabase fallback
     let basePeriods = null;
+    let marks = null; // { normSubjectKey: 'present' | 'absent' } for the requested date
     let source = 'supabase';
     const token = req.headers['x-campx-token'] || req.query.token;
 
     if (token) {
       try {
-        let classroomId = req.query.classroomId || null;
-        if (!classroomId) {
-          const prof = await campxGet(CAMPX_ENDPOINTS.myProfile, token, { timeout: 20000, retries: 0 }).catch(() => null);
-          classroomId = prof?.student?.classroomId ?? prof?.classroomId ?? prof?.data?.student?.classroomId ?? null;
+        // Verified: /classroom-timetables needs NO params — the session identifies
+        // the student. classroomId param kept as a fallback attempt only.
+        let tt = await campxGet(CAMPX_ENDPOINTS.classroomTimetables, token, { timeout: 25000, retries: 0 }).catch(() => null);
+        let campx = tt && normalizeCampxSessions(tt);
+        if (!campx) {
+          let classroomId = req.query.classroomId || null;
+          if (classroomId) {
+            tt = await campxGet(
+              `${CAMPX_ENDPOINTS.classroomTimetables}?classroomId=${classroomId}`,
+              token, { timeout: 20000, retries: 0 }
+            ).catch(() => null);
+            campx = tt && normalizeCampxSessions(tt);
+          }
         }
-        if (classroomId) {
-          const tt = await campxGet(
-            `${CAMPX_ENDPOINTS.classroomTimetables}?classroomId=${classroomId}`,
-            token, { timeout: 30000, retries: 1 }
-          ).catch(() => null);
-          const week = tt && normalizeCampxTimetable(tt);
-          if (week && week[dayName]) {
-            basePeriods = { ...week[dayName] };
+        if (campx) {
+          const daySessions = campx.byDate[dateStr];
+          if (daySessions && daySessions.length) {
+            // Real held classes for this exact date (with attendance status)
+            basePeriods = {};
+            marks = {};
+            for (const it of daySessions) {
+              basePeriods[it.slot] = { subject: it.subject, room: it.room, faculty: it.faculty };
+              if (it.status) marks[normKey(it.subject)] = it.status;
+            }
             source = 'campx';
+          } else if (campx.byDay[dayName] && Object.keys(campx.byDay[dayName]).length) {
+            // Future/unscheduled date → weekly grid derived from held sessions
+            basePeriods = { ...campx.byDay[dayName] };
+            marks = {};
+            source = 'campx-week';
           }
         }
       } catch { /* fall through to Supabase */ }
@@ -149,6 +187,7 @@ export default async function(req, res) {
     return res.status(200).json({
       success: true,
       periods: basePeriods,
+      marks: marks || {},
       day: dayName,
       source,
       isModified: exceptions && exceptions.length > 0
