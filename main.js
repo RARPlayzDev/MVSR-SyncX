@@ -286,8 +286,7 @@ async function loadAttendance(force = false) {
       }
     }
   } catch (err) {
-    // Only show error if attendance data isn't already loaded (avoids false toast from retry/duplicate calls)
-    if (err.message !== 'Session expired' && !state.attendance) toast('Could not load attendance', true);
+    if (err.message !== 'Session expired') toast('Could not load attendance', true);
   }
 }
 
