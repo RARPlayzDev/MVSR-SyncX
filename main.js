@@ -273,7 +273,7 @@ async function loadAttendance(force = false) {
     if (json.success) {
       state.attendance = json.data;
       renderAttendanceHome();
-      renderAttendanceSeg('overall');
+      switchAttendanceSeg('overall');
       renderSubjectList();
       buildSemesterSelect();
       initBunkMeter();
