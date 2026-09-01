@@ -443,6 +443,14 @@ async function loadTimetable(force = false) {
       state._lastTimetableKey = dateKey;
       state.ttMarks[dateKey] = json.marks || {};
       state.timetableCache.set(dateKey, { data: json });
+      // Whole-month payload → pre-cache every date so switching is instant
+      if (json.month && typeof json.month === 'object') {
+        for (const [ds, day] of Object.entries(json.month)) {
+          const wd = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date(ds + 'T00:00:00').getUTCDay()];
+          state.timetableCache.set(ds, { data: { success: true, ...day, day: wd, source: json.source } });
+          state.ttMarks[ds] = day.marks || {};
+        }
+      }
       renderTimetable(json);
       if (home) renderHomeTimetable(json);
     } else {
@@ -495,6 +503,89 @@ function attendanceBadge(dateKey, subjectName, slot) {
   if (st === 'present') return '<span class="att-mark att-present" title="Present"><i class="fa-solid fa-circle-check"></i></span>';
   if (st === 'absent') return '<span class="att-mark att-absent" title="Absent"><i class="fa-solid fa-circle-xmark"></i></span>';
   return '<span class="att-mark" title="No class held / no record"><i class="fa-solid fa-minus"></i></span>';
+}
+
+// ---------- Holiday calendar modal ----------
+async function ensureHolidays() {
+  if (state._holidays) return state._holidays;
+  try {
+    const json = await fetch('/api/holidays').then(r => r.json());
+    const map = {};
+    if (json.success) {
+      for (const h of (json.holidays || [])) {
+        if (!h.start) continue;
+        const start = new Date(h.start + 'T00:00:00');
+        const end = h.end ? new Date(h.end + 'T00:00:00') : start;
+        for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+          map[fmtDateKey(new Date(d))] = h.title || 'Holiday';
+        }
+      }
+    }
+    state._holidays = map;
+  } catch { state._holidays = {}; }
+  return state._holidays;
+}
+
+let _calCursor = null;
+
+window.openCalModal = async function() {
+  _calCursor = new Date(state.selectedDate.getFullYear(), state.selectedDate.getMonth(), 1);
+  if (!$('cal-modal-overlay')) {
+    document.body.insertAdjacentHTML('beforeend',
+      '<div class="cal-modal-overlay" id="cal-modal-overlay" onclick="if(event.target===this)closeCalModal()"><div class="cal-modal glass" id="cal-modal"></div></div>');
+  }
+  $('cal-modal-overlay').style.display = 'flex';
+  await renderCalModal();
+};
+
+window.closeCalModal = function() {
+  const ov = $('cal-modal-overlay');
+  if (ov) ov.style.display = 'none';
+};
+
+window.calNav = async function(dir) {
+  _calCursor = new Date(_calCursor.getFullYear(), _calCursor.getMonth() + dir, 1);
+  await renderCalModal();
+};
+
+window.calSelect = async function(dateKey) {
+  closeCalModal();
+  state.selectedDate = new Date(dateKey + 'T00:00:00');
+  buildDateSlider();
+  await loadTimetable();
+};
+
+async function renderCalModal() {
+  const hol = await ensureHolidays();
+  const modal = $('cal-modal');
+  if (!modal) return;
+  const y = _calCursor.getFullYear(), m = _calCursor.getMonth();
+  const first = new Date(y, m, 1);
+  const startDow = first.getDay();
+  const daysIn = new Date(y, m + 1, 0).getDate();
+  const todayKey = fmtDateKey(new Date());
+  const selKey = fmtDateKey(state.selectedDate);
+
+  let cells = '';
+  for (let i = 0; i < startDow; i++) cells += '<div class="cal-day other"></div>';
+  for (let d = 1; d <= daysIn; d++) {
+    const key = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const isHol = hol[key];
+    const cls = 'cal-day' + (isHol ? ' holiday' : '') + (key === todayKey ? ' today' : '') + (key === selKey ? ' selected' : '');
+    cells += `<div class="${cls}" onclick="calSelect('${key}')" title="${escapeHtml(isHol || '')}">${d}${isHol ? '<span class="cal-dot"></span>' : ''}</div>`;
+  }
+
+  modal.innerHTML = `
+    <div class="cal-head">
+      <button class="icon-btn" onclick="calNav(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+      <strong>${first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</strong>
+      <button class="icon-btn" onclick="calNav(1)"><i class="fa-solid fa-chevron-right"></i></button>
+    </div>
+    <div class="cal-week">
+      ${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => `<span>${d}</span>`).join('')}
+    </div>
+    <div class="cal-grid">${cells}</div>
+    <div class="cal-legend"><span class="cal-dot"></span> Holiday &nbsp;·&nbsp; <span class="cal-day today today-legend">Today</span></div>`;
 }
 
 function renderTimetable(data) {

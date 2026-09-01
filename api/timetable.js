@@ -7,6 +7,11 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
+// In-memory CampX timetable cache (per session token) — survives warm invocations,
+// so switching months/dates usually skips the CampX roundtrip entirely.
+const TT_CACHE_TTL = 5 * 60 * 1000;
+let ttCache = { key: null, campx: null, at: 0 };
+
 function normKey(s) {
   return (s || '').toString().toLowerCase().replace(/[^a-z0-9]/g, '');
 }
@@ -84,15 +89,23 @@ export default async function(req, res) {
     const dayName = date ? days[targetDate.getUTCDay()] : days[targetDate.getDay()];
     const dateStr = date || targetDate.toISOString().split('T')[0];
 
-    // 1. Check for Holidays (almanacs table: type 'Holiday', single or date-range)
-    const { data: holidays } = await supabase
+    // 1. Holidays for the WHOLE MONTH (almanacs table: type 'Holiday', single or range)
+    //    — one query covers the requested date and every date in the month map below.
+    const monthStart = dateStr.slice(0, 8) + '01';
+    const [y, m] = dateStr.split('-').map(Number);
+    const monthEnd = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+    const { data: monthHolidays } = await supabase
       .from('almanacs')
       .select('*')
       .eq('type', 'Holiday')
-      .lte('start_date', dateStr)
-      .or(`end_date.is.null,end_date.gte.${dateStr}`);
+      .lte('start_date', monthEnd)
+      .or(`end_date.is.null,end_date.gte.${monthStart}`);
 
-    const holiday = (holidays || [])[0];
+    const holidayFor = (ds) => (monthHolidays || []).find(h =>
+      ds >= String(h.start_date).slice(0, 10) && (!h.end_date || ds <= String(h.end_date).slice(0, 10))
+    );
+
+    const holiday = holidayFor(dateStr);
 
     if (holiday) {
       return res.status(200).json({
@@ -114,43 +127,64 @@ export default async function(req, res) {
     let basePeriods = null;
     let marks = null; // { normSubjectKey: 'present' | 'absent' } for the requested date
     let source = 'supabase';
+    let campx = null;
     const token = req.headers['x-campx-token'] || req.query.token;
 
     if (token) {
       try {
-        // Verified: /classroom-timetables needs NO params — the session identifies
-        // the student. classroomId param kept as a fallback attempt only.
-        let tt = await campxGet(CAMPX_ENDPOINTS.classroomTimetables, token, { timeout: 25000, retries: 0 }).catch(() => null);
-        let campx = tt && normalizeCampxSessions(tt);
-        if (!campx) {
-          let classroomId = req.query.classroomId || null;
-          if (classroomId) {
-            tt = await campxGet(
-              `${CAMPX_ENDPOINTS.classroomTimetables}?classroomId=${classroomId}`,
-              token, { timeout: 20000, retries: 0 }
-            ).catch(() => null);
-            campx = tt && normalizeCampxSessions(tt);
+        // Warm-invocation memory cache: same token within TTL → zero CampX calls
+        if (ttCache.campx && ttCache.key === token && (Date.now() - ttCache.at) < TT_CACHE_TTL) {
+          campx = ttCache.campx;
+        } else {
+          // Verified: /classroom-timetables needs NO params — the session identifies
+          // the student. classroomId param kept as a fallback attempt only.
+          let tt = await campxGet(CAMPX_ENDPOINTS.classroomTimetables, token, { timeout: 25000, retries: 0 }).catch(() => null);
+          campx = tt && normalizeCampxSessions(tt);
+          if (!campx) {
+            const classroomId = req.query.classroomId || null;
+            if (classroomId) {
+              tt = await campxGet(
+                `${CAMPX_ENDPOINTS.classroomTimetables}?classroomId=${classroomId}`,
+                token, { timeout: 20000, retries: 0 }
+              ).catch(() => null);
+              campx = tt && normalizeCampxSessions(tt);
+            }
           }
+          if (campx) ttCache = { key: token, campx, at: Date.now() };
+        }
+      } catch { campx = null; /* fall through to Supabase */ }
+    }
+
+    // Build the WHOLE MONTH map in one shot so the client never re-fetches
+    // within the same month (instant date switching).
+    const monthMap = {};
+    if (campx || (monthHolidays && monthHolidays.length)) {
+      for (let d = 1; d <= 31; d++) {
+        const ds = new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
+        if (ds.slice(0, 7) !== dateStr.slice(0, 7)) break;
+        const hol = holidayFor(ds);
+        if (hol) {
+          monthMap[ds] = { isHoliday: true, description: hol.title, periods: {}, marks: {} };
+          continue;
         }
         if (campx) {
-          const daySessions = campx.byDate[dateStr];
+          const daySessions = campx.byDate[ds];
+          const wdName = DAYS[new Date(ds + 'T00:00:00').getUTCDay()];
+          let periods = null, mk = {};
           if (daySessions && daySessions.length) {
-            // Real held classes for this exact date (with attendance status)
-            basePeriods = {};
-            marks = {};
+            periods = {};
             for (const it of daySessions) {
-              basePeriods[it.slot] = { subject: it.subject, room: it.room, faculty: it.faculty };
-              if (it.status) marks[normKey(it.subject)] = it.status;
+              periods[it.slot] = { subject: it.subject, room: it.room, faculty: it.faculty };
+              if (it.status) mk[normKey(it.subject)] = it.status;
             }
-            source = 'campx';
-          } else if (campx.byDay[dayName] && Object.keys(campx.byDay[dayName]).length) {
-            // Future/unscheduled date → weekly grid derived from held sessions
-            basePeriods = { ...campx.byDay[dayName] };
-            marks = {};
-            source = 'campx-week';
+            if (ds === dateStr) { basePeriods = periods; marks = mk; source = 'campx'; }
+          } else if (campx.byDay[wdName] && Object.keys(campx.byDay[wdName]).length) {
+            periods = { ...campx.byDay[wdName] };
+            if (ds === dateStr) { basePeriods = periods; marks = mk; source = 'campx-week'; }
           }
+          if (periods) monthMap[ds] = { periods, marks: mk };
         }
-      } catch { /* fall through to Supabase */ }
+      }
     }
 
     if (!basePeriods) {
@@ -184,12 +218,19 @@ export default async function(req, res) {
       });
     }
 
+    // Keep the month map in sync with the overridden requested date
+    if (monthMap[dateStr] && !monthMap[dateStr].isHoliday) {
+      monthMap[dateStr].periods = basePeriods;
+      monthMap[dateStr].marks = marks || {};
+    }
+
     return res.status(200).json({
       success: true,
       periods: basePeriods,
       marks: marks || {},
       day: dayName,
       source,
+      month: monthMap,
       isModified: exceptions && exceptions.length > 0
     });
   } catch (error) {

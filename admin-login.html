@@ -1,36 +1,164 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>
+        // High-End Security Protocol: Zero-Data Exposure Runtime Failsafe
+        if (location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+            console.log = function() {};
+            console.warn = function() {};
+            console.error = function() {};
+            console.info = function() {};
+            console.debug = function() {};
+        }
+    </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MVSR Sync Admin — Login</title>
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <title>MvsrSync Admin Login</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="icon" href="/favicon.svg" type="image/png">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="./style.css">
+    <link rel="stylesheet" href="./admin.css">
     <style>
-      body { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
-      .admin-login { width: 100%; max-width: 400px; }
+        body { 
+            background: #000; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            height: 100vh; 
+            overflow: hidden; 
+            font-family: 'Outfit', sans-serif;
+            background-image: radial-gradient(circle at 15% 50%, rgba(59, 130, 246, 0.08), transparent 25%),
+                              radial-gradient(circle at 85% 30%, rgba(139, 92, 246, 0.08), transparent 25%);
+        }
+        
+        .login-glass {
+            background: rgba(255, 255, 255, 0.01);
+            border: 1px solid rgba(255,255,255,0.05);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            padding: 50px 40px;
+            border-radius: 30px;
+            width: 100%;
+            max-width: 420px;
+            text-align: center;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.05);
+            animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .brand { margin-bottom: 40px; }
+        .brand h1 { font-size: 2.2rem; font-weight: 800; color: white; margin: 0; letter-spacing: -1px; }
+        .brand span { color: var(--accent); }
+        .brand p { color: var(--text-dim); font-size: 0.9rem; margin-top: 5px; font-weight: 500; }
+
+        .form-group { margin-bottom: 25px; text-align: left; }
+        .form-group label { display: block; font-size: 0.75rem; color: var(--text-dim); margin-bottom: 8px; text-transform: uppercase; font-weight: 700; letter-spacing: 1px; }
+        
+        .input-wrapper { position: relative; }
+        .input-wrapper i { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--text-dim); transition: 0.3s; }
+        
+        .form-input { 
+            width: 100%; 
+            background: rgba(0,0,0,0.5); 
+            border: 1px solid rgba(255,255,255,0.1); 
+            color: white; 
+            padding: 16px 16px 16px 45px; 
+            border-radius: 16px; 
+            font-size: 1.1rem; 
+            font-weight: 500; 
+            outline: none; 
+            transition: all 0.3s; 
+            box-sizing: border-box;
+        }
+        
+        .form-input:focus { border-color: var(--accent); background: rgba(59,130,246,0.05); box-shadow: 0 0 0 4px rgba(59,130,246,0.1); }
+        .form-input:focus + i { color: var(--accent); }
+
+        .btn-login { 
+            width: 100%; 
+            padding: 18px; 
+            background: linear-gradient(135deg, var(--accent), #2563eb); 
+            border: none; 
+            border-radius: 16px; 
+            color: white; 
+            font-weight: 800; 
+            font-size: 1.1rem; 
+            cursor: pointer; 
+            transition: 0.3s; 
+            margin-top: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            box-shadow: 0 10px 25px rgba(37, 99, 235, 0.3);
+        }
+        
+        .btn-login:hover { transform: translateY(-2px); box-shadow: 0 15px 30px rgba(37, 99, 235, 0.4); }
+        .btn-login:active { transform: translateY(0); }
+
+        .error-msg {
+            color: #ef4444;
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.2);
+            padding: 12px;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            display: none;
+            animation: shake 0.4s ease-in-out;
+        }
+
+        .spinner { display: none; width: 20px; height: 20px; border: 3px solid rgba(255,255,255,0.3); border-radius: 50%; border-top-color: white; animation: spin 1s ease-in-out infinite; }
+        
+        @keyframes slideUp { from { opacity: 0; transform: translateY(30px) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+        @keyframes spin { to { transform: rotate(360deg); } }
     </style>
 </head>
 <body>
-    <div class="admin-login login-card glass">
-        <div class="brand-row" style="justify-content:center">
-            <div class="brand-icon"><i class="fa-solid fa-shield-halved"></i></div>
-            <div class="brand-text"><h1>MVSR<span>Admin</span></h1><p>Secure staff portal</p></div>
+
+    <div class="login-glass">
+        <div class="brand">
+            <h1>Mvsr<span>Admin</span></h1>
+            <p>Secure Staff Portal</p>
         </div>
-        <div id="error-box" class="login-hint" style="display:none;color:var(--danger);margin-bottom:14px"></div>
+
+        <div id="error-container" class="error-msg">
+            <i class="fa-solid fa-circle-exclamation"></i> <span id="error-text">Invalid credentials</span>
+        </div>
+
         <form id="admin-login-form">
-            <div class="field"><label for="email">Admin Email</label>
-                <div class="field-wrap"><i class="fa-solid fa-envelope"></i><input type="email" id="email" required autocomplete="email"></div>
+            <div class="form-group">
+                <label>Admin Email</label>
+                <div class="input-wrapper">
+                    <input type="email" id="email" class="form-input" required autocomplete="email">
+                    <i class="fa-solid fa-envelope"></i>
+                </div>
             </div>
-            <div class="field"><label for="password">Password</label>
-                <div class="field-wrap"><i class="fa-solid fa-lock"></i><input type="password" id="password" required autocomplete="current-password"></div>
+
+            <div class="form-group">
+                <label>Password</label>
+                <div class="input-wrapper">
+                    <input type="password" id="password" class="form-input" required autocomplete="current-password">
+                    <i class="fa-solid fa-lock"></i>
+                </div>
             </div>
-            <button type="submit" id="admin-login-btn" class="btn-primary btn-block"><span>Authorize Access</span><i class="fa-solid fa-arrow-right-to-bracket"></i></button>
+
+            <button type="submit" class="btn-login" id="login-btn">
+                <span>Authorize Access</span>
+                <i class="fa-solid fa-arrow-right-to-bracket"></i>
+                <div class="spinner" id="login-spinner"></div>
+            </button>
         </form>
-        <p style="text-align:center;margin-top:18px"><a href="/" class="link-btn"><i class="fa-solid fa-arrow-left"></i>Back to app</a></p>
+
+        <div style="margin-top: 30px; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 20px;">
+            <a href="/" style="color: var(--text-dim); text-decoration: none; font-size: 0.85rem; font-weight: 500; transition: 0.2s; display: inline-flex; align-items: center; gap: 6px;">
+                <i class="fa-solid fa-arrow-left"></i> Return to Campus App
+            </a>
+        </div>
     </div>
+
     <script type="module" src="./admin-login.js"></script>
 </body>
 </html>

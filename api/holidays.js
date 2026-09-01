@@ -1,0 +1,49 @@
+import { createClient } from '@supabase/supabase-js';
+
+const SUPABASE_URL = 'https://wfhljtpgwopbuxaasfzw.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndmaGxqdHBnd29wYnV4YWFzZnp3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU0MDg2MDgsImV4cCI6MjA5MDk4NDYwOH0.I1WatYsjQUvmgZ1WYLxzg4XMfa0tShCvDEb1KIBbLPw';
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// Public: merged holiday list for the calendar UI.
+// Reads BOTH tables: almanacs (type='Holiday', used by the new backend)
+// and the legacy holidays table (used by the old admin page), so holidays
+// added from either admin console show up.
+export default async function(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS');
+  if (req.method === 'OPTIONS') return res.status(200).end();
+  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+
+  try {
+    const since = new Date();
+    since.setMonth(since.getMonth() - 2);
+    const sinceStr = since.toISOString().slice(0, 10);
+
+    const [alm, hol] = await Promise.all([
+      supabase.from('almanacs').select('*').eq('type', 'Holiday').gte('start_date', sinceStr),
+      supabase.from('holidays').select('*').gte('holiday_date', sinceStr)
+    ]);
+
+    const holidays = [];
+    for (const a of (alm.data || [])) {
+      holidays.push({
+        title: a.title || 'Holiday',
+        start: String(a.start_date).slice(0, 10),
+        end: a.end_date ? String(a.end_date).slice(0, 10) : null
+      });
+    }
+    for (const h of (hol.data || [])) {
+      holidays.push({
+        title: h.description || 'Holiday',
+        start: String(h.holiday_date).slice(0, 10),
+        end: null
+      });
+    }
+
+    return res.status(200).json({ success: true, holidays });
+  } catch (error) {
+    console.error('[holidays]', error.message);
+    return res.status(500).json({ error: 'Failed to load holidays' });
+  }
+}

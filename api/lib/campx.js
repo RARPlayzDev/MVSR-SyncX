@@ -35,6 +35,7 @@ function authHeaders(token, extra = {}, cookieString = null) {
     'x-tenant-id': CAMPX_TENANT,
     'x-institution-code': CAMPX_TENANT,
     'x-platform-id': 'campx',
+    'x-campx-client': clientHeader(),
     Accept: 'application/json, text/plain, */*',
     ...extra
   };
