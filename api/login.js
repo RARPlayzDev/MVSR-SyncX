@@ -24,13 +24,13 @@ export default async function(req, res) {
 
   try {
     // 1. CampX JSON Login
-    const { token, raw } = await campxLogin(username, password);
+    const { token, raw, cookieString } = await campxLogin(username, password);
 
     // 2. Fetch workspace context (classroom resolution)
     let workspaceInfo = null;
     let classRoomId = null;
     try {
-      const ws = await campxGet(CAMPX_ENDPOINTS.workspaces, token, { timeout: 20000 });
+      const ws = await campxGet(CAMPX_ENDPOINTS.workspaces, token, { timeout: 20000, cookieString });
       workspaceInfo = ws;
       const classroom = extractClassroom(ws);
       if (classroom) classRoomId = classroom.classroomId || classroom.classRoomId || classroom.classId || classroom.id;
@@ -42,7 +42,7 @@ export default async function(req, res) {
     // 3. Fetch my-profile for rich profile info (best-effort)
     let profileRaw = null;
     try {
-      const profileRes = await campxGet(CAMPX_ENDPOINTS.myProfile, token, { timeout: 20000 });
+      const profileRes = await campxGet(CAMPX_ENDPOINTS.myProfile, token, { timeout: 20000, cookieString });
       profileRaw = profileRes.data || profileRes;
     } catch (profErr) {
       console.warn('[campx] Could not fetch profile:', profErr.message);
@@ -98,7 +98,8 @@ export default async function(req, res) {
       token,
       profile,
       workspaceInfo,
-      classRoomId
+      classRoomId,
+      cookieString: cookieString || null
     });
   } catch (error) {
     console.error('Login Proxy Error:', error.message);

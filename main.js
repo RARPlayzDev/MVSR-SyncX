@@ -10,6 +10,7 @@ const state = {
   remember: localStorage.getItem('campx_remember') !== 'false',
   attendance: null,
   timetableCache: new Map(),
+  ttMarks: {}, // dateKey → { normSubject: 'present'|'absent' } from CampX sessions
   selectedDate: new Date(),
   currentTheme: localStorage.getItem('campx_theme') || 'dark',
   lastResults: null,
@@ -120,15 +121,18 @@ async function doLogin(username, password, remember) {
     throw new Error(json.error || 'Login failed. Try again.');
   }
   state.token = json.token;
+  state.cookieString = json.cookieString || null;
   state.profile = json.profile || {};
   if (remember) {
     saveCreds(username, password);
     localStorage.setItem('campx_token', state.token);
+    localStorage.setItem('campx_cookie', state.cookieString || '');
     localStorage.setItem('campx_profile', JSON.stringify(state.profile));
     localStorage.setItem('campx_remember', 'true');
   } else {
     clearCreds();
     sessionStorage.setItem('campx_token', state.token);
+    sessionStorage.setItem('campx_cookie', state.cookieString || '');
     sessionStorage.setItem('campx_profile', JSON.stringify(state.profile));
     localStorage.setItem('campx_remember', 'false');
   }
@@ -219,8 +223,10 @@ function silentRelogin() {
         const json = await res.json();
         if (res.ok && json.success) {
           state.token = json.token;
+          state.cookieString = json.cookieString || state.cookieString;
           state.profile = json.profile || state.profile || {};
           localStorage.setItem('campx_token', state.token);
+          localStorage.setItem('campx_cookie', state.cookieString || '');
           localStorage.setItem('campx_profile', JSON.stringify(state.profile));
           return true;
         }
@@ -237,7 +243,10 @@ function silentRelogin() {
 
 async function api(path, opts = {}, _retried = false) {
   const headers = { ...(opts.headers || {}) };
-  if (state.token && !['/api/login', '/api/sem-results'].includes(path)) headers['x-campx-token'] = state.token;
+  if (state.token && !['/api/login', '/api/sem-results'].includes(path)) {
+    headers['x-campx-token'] = state.token;
+    if (state.cookieString) headers['x-campx-cookies'] = state.cookieString;
+  }
   const res = await fetch(path, { ...opts, headers });
   if (res.status === 401 && !_retried && loadCreds()) {
     const ok = await silentRelogin();
@@ -432,6 +441,7 @@ async function loadTimetable(force = false) {
     const json = await api(`/api/timetable?section=${encodeURIComponent(section)}&date=${dateKey}${cr ? `&classroomId=${encodeURIComponent(cr)}` : ''}`);
     if (json.success) {
       state._lastTimetableKey = dateKey;
+      state.ttMarks[dateKey] = json.marks || {};
       state.timetableCache.set(dateKey, { data: json });
       renderTimetable(json);
       if (home) renderHomeTimetable(json);
@@ -478,8 +488,10 @@ function buildAttendanceIndex() {
   return idx;
 }
 function attendanceBadge(dateKey, subjectName, slot) {
-  const idx = state._attIdx || (state._attIdx = buildAttendanceIndex());
-  const st = (idx[dateKey] || {})[normSub(subjectName)];
+  // Prefer CampX-native marks from the timetable endpoint (authoritative),
+  // fall back to the attendance-history index
+  const fromTT = (state.ttMarks?.[dateKey] || {})[normSub(subjectName)];
+  const st = fromTT || (buildAttendanceIndex()[dateKey] || {})[normSub(subjectName)];
   if (st === 'present') return '<span class="att-mark att-present" title="Present"><i class="fa-solid fa-circle-check"></i></span>';
   if (st === 'absent') return '<span class="att-mark att-absent" title="Absent"><i class="fa-solid fa-circle-xmark"></i></span>';
   return '<span class="att-mark" title="No class held / no record"><i class="fa-solid fa-minus"></i></span>';
@@ -896,6 +908,7 @@ applyTheme(state.currentTheme);
   const st = sessionStorage.getItem('campx_token');
   if (st) {
     state.token = st;
+    state.cookieString = sessionStorage.getItem('campx_cookie') || null;
     state.profile = JSON.parse(sessionStorage.getItem('campx_profile') || 'null');
     bootDashboard();
   } else {

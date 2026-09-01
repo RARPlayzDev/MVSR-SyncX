@@ -29,20 +29,18 @@ function clientHeader() {
 }
 
 // Exact header set the official web app sends (verified by live probing)
-function authHeaders(token, extra = {}) {
+// cookieString: full cookie header from login Set-Cookie (all cookies)
+function authHeaders(token, extra = {}, cookieString = null) {
   const h = {
     'x-tenant-id': CAMPX_TENANT,
     'x-institution-code': CAMPX_TENANT,
     'x-platform-id': 'campx',
-    'x-campx-client': clientHeader(),
     Accept: 'application/json, text/plain, */*',
-    Origin: CAMPX_SITE,
-    Referer: `${CAMPX_SITE}/`,
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
     ...extra
   };
-  if (token) {
-    h.campx_session_key = token;
+  if (cookieString) {
+    h.Cookie = cookieString;
+  } else if (token) {
     h.Cookie = `campx_session_key=${token}`;
   }
   return h;
@@ -178,8 +176,8 @@ export function pick(obj, keys, fallback) {
 
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
-// Single JSON GET with bearer token + timeout/retry
-export async function campxGet(url, token, { timeout = 30000, retries = 1, headers = {} } = {}) {
+// Single JSON GET with cookie auth + timeout/retry
+export async function campxGet(url, token, { timeout = 30000, retries = 1, headers = {}, cookieString } = {}) {
   let lastErr;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
@@ -187,7 +185,7 @@ export async function campxGet(url, token, { timeout = 30000, retries = 1, heade
       const timer = setTimeout(() => controller.abort(), timeout);
       try {
         const resp = await axios.get(url, {
-          headers: authHeaders(token, headers),
+          headers: authHeaders(token, headers, cookieString),
           signal: controller.signal,
           validateStatus: (s) => s >= 200 && s < 400
         });
@@ -225,7 +223,22 @@ export async function campxLogin(username, password) {
           validateStatus: (s) => s >= 200 && s < 400
         });
         const token = extractToken(resp.data);
-        if (token) return { token, raw: resp.data };
+        // Capture ALL cookies from Set-Cookie headers (matching the working fetch-attendance.js)
+        let cookieString = null;
+        try {
+          const setCookies = resp.headers?.['set-cookie'] || [];
+          const cookieMap = new Map();
+          for (const sc of (Array.isArray(setCookies) ? setCookies : [setCookies])) {
+            if (!sc) continue;
+            const [pair] = sc.split(';');
+            const idx = pair.indexOf('=');
+            if (idx > 0) cookieMap.set(pair.slice(0, idx).trim(), pair.slice(idx + 1).trim());
+          }
+          if (cookieMap.size > 0) {
+            cookieString = Array.from(cookieMap.entries()).map(([k, v]) => `${k}=${v}`).join('; ');
+          }
+        } catch { /* ignore */ }
+        if (token) return { token, raw: resp.data, cookieString };
       } finally {
         clearTimeout(timer);
       }
