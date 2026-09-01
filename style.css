@@ -503,3 +503,22 @@ input, select { font-family: inherit; }
 .bm-slider { width: 100%; accent-color: var(--accent); margin: 4px 0 14px; }
 .whatif-result { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 0.9rem; }
 .whatif-result b { font-size: 1.25rem; }
+
+/* Calendar button stays pinned while dates scroll (esp. mobile) */
+.date-slider-rap { overflow: visible; }
+.date-slider { overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none; -webkit-overflow-scrolling: touch; }
+.date-slider::-webkit-scrollbar { display: none; }
+
+/* ---- Professional exam-day panel ---- */
+.exam-day { border-radius: var(--radius-lg); border: 1px solid rgba(56,189,248,0.35); overflow: hidden; background: var(--bg-soft); }
+.exam-day-head { display: flex; align-items: center; gap: 14px; padding: 18px 20px; background: rgba(56,189,248,0.08); border-bottom: 1px solid var(--border); }
+.exam-day-ico { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: rgba(56,189,248,0.15); color: var(--accent-2); font-size: 1.1rem; flex-shrink: 0; }
+.exam-day-head strong { display: block; font-size: 1rem; }
+.exam-day-head small { color: var(--text-dim); font-size: 0.75rem; }
+.exam-row { display: flex; align-items: center; gap: 14px; padding: 14px 20px; border-top: 1px solid var(--border); }
+.exam-day-head + .exam-row { border-top: none; }
+.exam-time { font-weight: 800; font-size: 0.8rem; color: var(--accent-2); min-width: 96px; }
+.exam-info { flex: 1; min-width: 0; }
+.exam-info strong { display: block; font-size: 0.92rem; }
+.exam-info small { color: var(--text-dim); font-size: 0.75rem; }
+.exam-arr { color: var(--text-faint); font-size: 0.8rem; }

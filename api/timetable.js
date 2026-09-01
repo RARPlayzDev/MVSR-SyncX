@@ -1,8 +1,8 @@
 import { createClient } from '@supabase/supabase-js';
 import { CAMPX_ENDPOINTS, campxGet } from './lib/campx.js';
 
-const SUPABASE_URL = process.env.VITE_SUPABASE_URL;
-const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY;
+const SUPABASE_URL = 'https://wfhljtpgwopbuxaasfzw.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndmaGxqdHBnd29wYnV4YWFzZnp3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU0MDg2MDgsImV4cCI6MjA5MDk4NDYwOH0.I1WatYsjQUvmgZ1WYLxzg4XMfa0tShCvDEb1KIBbLPw';
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -218,15 +218,15 @@ export default async function(req, res) {
           }
           if (periods) monthMap[ds] = { periods, marks: mk };
         }
-        // Merge exam sessions into the month map (show as EXAM cards)
+        // Exam day: classwork is suspended — REPLACE periods with the exam schedule
         const exList = examsMap[ds];
         if (exList && exList.length) {
-          const entry = monthMap[ds] || { periods: {}, marks: {} };
+          const examPeriods = {};
           for (const ex of exList) {
             const slot = (ex.start && ex.end) ? `${ex.start}-${ex.end}` : (ex.start || 'EXAM');
-            if (!entry.periods[slot]) entry.periods[slot] = { subject: ex.subject || ex.name, room: ex.room, examName: ex.name };
+            examPeriods[slot] = { subject: ex.subject || ex.name, room: ex.room, examName: ex.name };
           }
-          monthMap[ds] = entry;
+          monthMap[ds] = { periods: examPeriods, marks: {}, isExam: true };
         }
       }
     }
@@ -242,8 +242,22 @@ export default async function(req, res) {
       basePeriods = { ...(timetable?.periods || {}) };
     }
 
-    // 4. Apply Exceptions
-    if (exceptions && exceptions.length > 0) {
+    // Exam day: classwork suspended — show ONLY the exam schedule, never classes
+    const dateExams = examsMap[dateStr];
+    if (dateExams && dateExams.length) {
+      const examPeriods = {};
+      for (const ex of dateExams) {
+        const slot = (ex.start && ex.end) ? `${ex.start}-${ex.end}` : (ex.start || 'EXAM');
+        examPeriods[slot] = { subject: ex.subject || ex.name, room: ex.room, examName: ex.name };
+      }
+      basePeriods = examPeriods;
+      marks = {};
+      source = 'exams';
+    }
+
+    // 4. Apply Exceptions — only when classes actually exist to modify
+    //    (never fabricate classes on off days, never on exam days)
+    if (exceptions && exceptions.length > 0 && !(dateExams && dateExams.length) && Object.keys(basePeriods).length > 0) {
       exceptions.forEach(ex => {
         const norm = (s) => (s || '').replace(/\s/g, '').replace(/[–—]/g, '-');
         const targetNorm = norm(ex.time_slot);
@@ -266,6 +280,7 @@ export default async function(req, res) {
     if (monthMap[dateStr] && !monthMap[dateStr].isHoliday) {
       monthMap[dateStr].periods = basePeriods;
       monthMap[dateStr].marks = marks || {};
+      if (dateExams && dateExams.length) monthMap[dateStr].isExam = true;
     }
 
     return res.status(200).json({
@@ -276,7 +291,8 @@ export default async function(req, res) {
       source,
       month: monthMap,
       exams: examsMap,
-      isModified: exceptions && exceptions.length > 0
+      isExam: !!(dateExams && dateExams.length),
+      isModified: exceptions && exceptions.length > 0 && !(dateExams && dateExams.length) && Object.keys(basePeriods).length > 0
     });
   } catch (error) {
     console.error('Timetable API Error:', error);

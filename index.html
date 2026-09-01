@@ -162,7 +162,7 @@
                             <button class="quick-tile" onclick="switchView('view-attendance')"><i class="fa-solid fa-chart-simple"></i><span>Attendance</span></button>
                             <button class="quick-tile" onclick="openAlmanacModal()"><i class="fa-solid fa-calendar-days"></i><span>Almanac</span></button>
                             <button class="quick-tile" onclick="switchView('view-results')"><i class="fa-solid fa-graduation-cap"></i><span>Results</span></button>
-                            <button class="quick-tile" onclick="switchView('view-gpacalculator')"><i class="fa-solid fa-calculator"></i><span>GPA Calc</span></button>
+                            <button class="quick-tile" onclick="switchView('view-gpacalculator')"><i class="fa-solid fa-calculator"></i><span>CGPA/SGPA</span></button>
                         </div>
                     </div>
                 </div>
@@ -253,7 +253,7 @@
                         </button>
                         <button class="tool-card glass" onclick="switchView('view-gpacalculator')">
                             <div class="tool-ico ic-blue"><i class="fa-solid fa-calculator"></i></div>
-                            <div><strong>GPA Calc</strong><small>Predict your GPAs</small></div>
+                            <div><strong>CGPA/SGPA Calc</strong><small>Predict your GPAs</small></div>
                             <i class="fa-solid fa-chevron-right"></i>
                         </button>
                         <button class="tool-card glass" onclick="openAlmanacModal()">
@@ -297,10 +297,10 @@
                         </div>
                         <div class="panel glass">
                             <div class="panel-head"><h3><i class="fa-solid fa-shoe-prints"></i> What if I skip…</h3></div>
-                            <p class="sub" style="margin:0 0 12px 0">If you skip <b id="bm-whatif-n">1</b> more class(es) of <b id="bm-whatif-sub">—</b>:</p>
+                            <p class="sub" style="margin:0 0 12px 0">If you bunk <b id="bm-whatif-n">1</b> more class(es) <b>overall</b>:</p>
                             <input type="range" id="bunk-days" class="bm-slider" min="0" max="20" value="1">
                             <div class="whatif-result">
-                                <span>New attendance</span>
+                                <span>New overall attendance</span>
                                 <b id="bm-after">—</b>
                                 <span id="bm-verdict" class="bm-chip good">—</span>
                             </div>
@@ -310,19 +310,27 @@
 <div id="view-gpacalculator" class="view">
                     <div class="view-head with-back">
                         <button class="icon-btn" onclick="switchView('view-more')"><i class="fa-solid fa-arrow-left"></i></button>
-                        <div><h1>GPA Calculator</h1><p class="sub">Compute SGPA & CGPA</p></div>
+                        <div><h1>CGPA/SGPA Calculator</h1><p class="sub">Estimate your GPA before results</p></div>
                     </div>
-                    <div class="seg">
+                    <div class="seg" id="gpa-seg">
                         <button class="seg-btn active" data-mode="sgpa">SGPA</button>
                         <button class="seg-btn" data-mode="cgpa">CGPA</button>
                     </div>
-                    <div class="panel glass">
+                    <div class="panel glass" id="gpa-sgpa-panel">
                         <div class="panel-head">
-                            <h3><i class="fa-solid fa-list-ol"></i> Courses</h3>
-                            <button class="link-btn" onclick="addGPACourseRow()"><i class="fa-solid fa-plus"></i> Add</button>
+                            <h3><i class="fa-solid fa-list-ol"></i> This semester's courses</h3>
+                            <button class="link-btn" onclick="addGPACourseRow()"><i class="fa-solid fa-plus"></i> Add course</button>
                         </div>
                         <div id="gpa-course-list"></div>
-                        <div class="gpa-result"><span>Your GPA</span><strong id="gpa-value">—</strong></div>
+                        <div class="gpa-result"><span>Estimated SGPA</span><strong id="gpa-value">—</strong><small id="gpa-sub" class="sub" style="display:block;text-align:right">Enter credits & grades</small></div>
+                    </div>
+                    <div class="panel glass" id="gpa-cgpa-panel" style="display:none">
+                        <div class="panel-head">
+                            <h3><i class="fa-solid fa-layer-group"></i> Completed semesters</h3>
+                            <button class="link-btn" onclick="addGPASemRow()"><i class="fa-solid fa-plus"></i> Add semester</button>
+                        </div>
+                        <div id="gpa-sem-list"></div>
+                        <div class="gpa-result"><span>Cumulative CGPA</span><strong id="cgpa-value">—</strong><small id="cgpa-sub" class="sub" style="display:block;text-align:right">Enter SGPA & credits</small></div>
                     </div>
                 </div>
 

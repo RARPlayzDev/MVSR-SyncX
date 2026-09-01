@@ -85,6 +85,7 @@ function switchView(targetId) {
   // Lazy loads
   if (targetId === 'view-attendance' && state.attendance) switchAttendanceSeg('overall');
   if (targetId === 'view-more') {}
+  if (targetId === 'view-gpacalculator') initGPA();
   if (targetId === 'view-profile') renderProfile();
   if (targetId === 'view-holidayplanner') loadAlmanac(true);
 }
@@ -677,6 +678,38 @@ async function renderCalModal() {
     <div class="cal-legend"><span class="cal-dot"></span> Holiday &nbsp;<span class="cal-dot exam-dot"></span> Exam &nbsp;·&nbsp; <span class="cal-day today today-legend">Today</span></div>`;
 }
 
+function buildExamDayHTML(periods) {
+  const keys = Object.keys(periods).sort();
+  return `
+  <div class="exam-day glass">
+    <div class="exam-day-head">
+      <span class="exam-day-ico"><i class="fa-solid fa-file-pen"></i></span>
+      <div>
+        <strong>Examinations scheduled</strong>
+        <small>Regular classes are suspended for the day</small>
+      </div>
+    </div>
+    ${keys.map(k => {
+      const p = periods[k];
+      return `
+      <div class="exam-row">
+        <div class="exam-time">${escapeHtml(k)}</div>
+        <div class="exam-info">
+          <strong>${escapeHtml(p.subject || p.examName || 'Exam')}</strong>
+          <small>${escapeHtml(p.examName || '')}${p.room ? ' · Room ' + escapeHtml(p.room) : ''}</small>
+        </div>
+        <i class="fa-solid fa-arrow-right-long exam-arr"></i>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+
+function isExamDay(data, periods) {
+  if (data.isExam) return true;
+  const keys = Object.keys(periods);
+  return keys.length > 0 && keys.every(k => periods[k] && periods[k].examName);
+}
+
 function renderTimetable(data) {
   const cont = $('timetable-container');
   if (!cont || !data) return;
@@ -695,7 +728,11 @@ function renderTimetable(data) {
   const periods = data.periods || {};
   const keys = Object.keys(periods);
   if (!keys.length) {
-    cont.innerHTML = '<div class="empty-state"><i class="fa-regular fa-calendar-xmark"></i>No classes this day</div>';
+    cont.innerHTML = '<div class="empty-state"><i class="fa-solid fa-umbrella-beach"></i>No classes scheduled — enjoy your day off</div>';
+    return;
+  }
+  if (isExamDay(data, periods)) {
+    cont.innerHTML = buildExamDayHTML(periods);
     return;
   }
   const dateKey = state._lastTimetableKey || fmtDateKey(state.selectedDate);
@@ -726,8 +763,9 @@ function renderHomeTimetable(data) {
   }
   const periods = data.periods || {};
   const keys = Object.keys(periods);
-  updateTodayStats(keys.length, keys.length ? 'classes scheduled' : 'off day');
-  if (!keys.length) { home.innerHTML = '<div class="empty-state"><i class="fa-regular fa-calendar-xmark"></i>No classes today</div>'; return; }
+  updateTodayStats(keys.length, keys.length ? (isExamDay(data, periods) ? 'exams scheduled' : 'classes scheduled') : 'off day');
+  if (!keys.length) { home.innerHTML = '<div class="empty-state"><i class="fa-solid fa-umbrella-beach"></i>No classes scheduled — enjoy your day off</div>'; return; }
+  if (isExamDay(data, periods)) { home.innerHTML = buildExamDayHTML(periods); return; }
   home.innerHTML = keys.map(k => {
     const p = periods[k];
     const mark = attendanceBadge(fmtDateKey(new Date()), p.subject, k);
@@ -798,8 +836,8 @@ async function loadAlmanac(inPlanner = false) {
   if (!target) return;
   target.innerHTML = '<div class="loading-block"><div class="spinner"></div><p>Loading calendar...</p></div>';
   const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
-  const url = import.meta.env.VITE_SUPABASE_URL;
-  const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  const url = 'https://wfhljtpgwopbuxaasfzw.supabase.co';
+  const key = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndmaGxqdHBnd29wYnV4YWFzZnp3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU0MDg2MDgsImV4cCI6MjA5MDk4NDYwOH0.I1WatYsjQUvmgZ1WYLxzg4XMfa0tShCvDEb1KIBbLPw';
   try {
     const supabase = createClient(url, key);
     const { data, error } = await supabase.from('almanacs').select('*').order('start_date', { ascending: true });
@@ -982,16 +1020,15 @@ function renderBunkMeter() {
 window.bmSelect = function(i) { _bmIdx = i; renderBunkMeter(); };
 
 function updateBunkWhatIf() {
-  const s = state.attendance?.subjects?.[_bmIdx];
-  if (!s) return;
+  const o = state.attendance?.overall;
+  if (!o) return;
   const days = parseInt($('bunk-days')?.value) || 0;
   const set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
   set('bm-whatif-n', days);
-  set('bm-whatif-sub', s.subject || 'this subject');
-  const held = s.held + days;
-  const after = held > 0 ? (s.attended / held) * 100 : 0;
+  const held = o.held + days;
+  const after = held > 0 ? (o.attended / held) * 100 : 0;
   set('bm-after', fmtPct(after) + '%');
-  const verdict = after >= 75 ? 'STILL SAFE' : after >= 65 ? 'RISKY' : 'DANGER';
+  const verdict = after >= 75 ? 'STILL SAFE' : after >= 65 ? 'RISKY' : 'GOES BELOW 75';
   const [, cls] = bunkStatus(after);
   const v = $('bm-verdict');
   if (v) { v.textContent = verdict; v.className = 'bm-chip ' + cls; }
@@ -1006,7 +1043,38 @@ function totalNeed(held, attended, req) {
   return Math.max(0, need);
 }
 
-// ---------- GPA calculator ----------
+// ---------- CGPA/SGPA calculator ----------
+const GPA_GRADES = ['O(10)', 'A+(9)', 'A(8)', 'B+(7)', 'B(6)', 'C(5)', 'P(4)', 'F(0)'];
+const GPA_POINTS = { 'O(10)': 10, 'A+(9)': 9, 'A(8)': 8, 'B+(7)': 7, 'B(6)': 6, 'C(5)': 5, 'P(4)': 4, 'F(0)': 0 };
+
+function gpaLoad() {
+  try { return JSON.parse(localStorage.getItem('campx_gpa') || '{}'); } catch { return {}; }
+}
+function gpaSave(data) {
+  try { localStorage.setItem('campx_gpa', JSON.stringify(data)); } catch { /* ignore */ }
+}
+
+function initGPA() {
+  if (!$('gpa-seg') || $('gpa-seg')._bound) return;
+  $('gpa-seg')._bound = true;
+  $('gpa-seg').querySelectorAll('.seg-btn').forEach(btn =>
+    btn.addEventListener('click', () => {
+      $('gpa-seg').querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b === btn));
+      const mode = btn.dataset.mode;
+      $('gpa-sgpa-panel').style.display = mode === 'sgpa' ? '' : 'none';
+      $('gpa-cgpa-panel').style.display = mode === 'cgpa' ? '' : 'none';
+    }));
+  const saved = gpaLoad();
+  if (!$('gpa-course-list').children.length) {
+    (saved.courses && saved.courses.length ? saved.courses : [{}, {}, {}, {}])
+      .forEach(c => addGPACourseRow(c.subject, c.credits, c.grade));
+  }
+  if (!$('gpa-sem-list').children.length) {
+    (saved.sems && saved.sems.length ? saved.sems : [{}, {}])
+      .forEach(s => addGPASemRow(s.name, s.sgpa, s.credits));
+  }
+}
+
 function addGPACourseRow(subject = '', credits = '', grade = '') {
   const list = $('gpa-course-list');
   if (!list) return;
@@ -1016,34 +1084,79 @@ function addGPACourseRow(subject = '', credits = '', grade = '') {
     <input placeholder="Subject" value="${escapeHtml(subject)}" class="gpa-sub">
     <input placeholder="Credits" type="number" min="0" max="10" value="${escapeHtml(credits)}" class="gpa-credits">
     <select class="gpa-grade">
-      ${['O(10)', 'A+(9)', 'A(8)', 'B+(7)', 'B(6)', 'C(5)', 'P(4)', 'F(0)'].map(g => `<option ${g === grade ? 'selected' : ''}>${g}</option>`).join('')}
+      ${GPA_GRADES.map(g => `<option ${g === grade ? 'selected' : ''}>${g}</option>`).join('')}
     </select>
-    <button type="button" class="icon-btn" onclick="this.parentElement.remove(); calcGPA()"><i class="fa-solid fa-xmark"></i></button>`;
+    <button type="button" class="icon-btn" onclick="this.parentElement.remove(); calcGPA(); gpaPersist()"><i class="fa-solid fa-xmark"></i></button>`;
   list.appendChild(row);
-  row.querySelectorAll('input, select').forEach(el => el.addEventListener('input', calcGPA));
+  row.querySelectorAll('input, select').forEach(el => el.addEventListener('input', () => { calcGPA(); gpaPersist(); }));
   calcGPA();
 }
 window.addGPACourseRow = addGPACourseRow;
 
+function addGPASemRow(name = '', sgpa = '', credits = '') {
+  const list = $('gpa-sem-list');
+  if (!list) return;
+  const row = document.createElement('div');
+  row.className = 'gpa-course-row';
+  row.innerHTML = `
+    <input placeholder="Semester (e.g. Sem 1)" value="${escapeHtml(name)}" class="gpa-sub">
+    <input placeholder="SGPA" type="number" min="0" max="10" step="0.01" value="${escapeHtml(sgpa)}" class="gpa-sgpa">
+    <input placeholder="Credits" type="number" min="0" max="60" value="${escapeHtml(credits)}" class="gpa-credits">
+    <button type="button" class="icon-btn" onclick="this.parentElement.remove(); calcCGPA(); gpaPersist()"><i class="fa-solid fa-xmark"></i></button>`;
+  list.appendChild(row);
+  row.querySelectorAll('input').forEach(el => el.addEventListener('input', () => { calcCGPA(); gpaPersist(); }));
+  calcCGPA();
+}
+window.addGPASemRow = addGPASemRow;
+
 function calcGPA() {
   const rows = document.querySelectorAll('#gpa-course-list .gpa-course-row');
-  const map = { 'O(10)': 10, 'A+(9)': 9, 'A(8)': 8, 'B+(7)': 7, 'B(6)': 6, 'C(5)': 5, 'P(4)': 4, 'F(0)': 0 };
-  let points = 0, credits = 0;
+  let points = 0, credits = 0, counted = 0;
   rows.forEach(r => {
     const c = parseFloat(r.querySelector('.gpa-credits').value) || 0;
-    const g = map[r.querySelector('.gpa-grade').value] ?? 0;
-    points += c * g; credits += c;
+    if (c <= 0) return;
+    const g = GPA_POINTS[r.querySelector('.gpa-grade').value] ?? 0;
+    points += c * g; credits += c; counted++;
   });
   const val = credits > 0 ? (points / credits).toFixed(2) : '—';
-  $('gpa-value').textContent = val;
+  const el = $('gpa-value'); if (el) el.textContent = val;
+  const sub = $('gpa-sub'); if (sub) sub.textContent = credits > 0 ? `Based on ${counted} course(s), ${credits} credits` : 'Enter credits & grades';
+}
+
+function calcCGPA() {
+  const rows = document.querySelectorAll('#gpa-sem-list .gpa-course-row');
+  let weighted = 0, credits = 0, counted = 0;
+  rows.forEach(r => {
+    const sg = parseFloat(r.querySelector('.gpa-sgpa').value);
+    const c = parseFloat(r.querySelector('.gpa-credits').value) || 0;
+    if (!(sg >= 0 && sg <= 10) || c <= 0) return;
+    weighted += sg * c; credits += c; counted++;
+  });
+  const val = credits > 0 ? (weighted / credits).toFixed(2) : '—';
+  const el = $('cgpa-value'); if (el) el.textContent = val;
+  const sub = $('cgpa-sub'); if (sub) sub.textContent = credits > 0 ? `Cumulative of ${counted} semester(s), ${credits} credits` : 'Enter SGPA & credits';
+}
+
+function gpaPersist() {
+  const courses = [...document.querySelectorAll('#gpa-course-list .gpa-course-row')].map(r => ({
+    subject: r.querySelector('.gpa-sub').value,
+    credits: r.querySelector('.gpa-credits').value,
+    grade: r.querySelector('.gpa-grade').value
+  })).filter(c => c.subject || c.credits);
+  const sems = [...document.querySelectorAll('#gpa-sem-list .gpa-course-row')].map(r => ({
+    name: r.querySelector('.gpa-sub').value,
+    sgpa: r.querySelector('.gpa-sgpa').value,
+    credits: r.querySelector('.gpa-credits').value
+  })).filter(s => s.sgpa || s.credits);
+  gpaSave({ courses, sems });
 }
 
 // ---------- Announcements ----------
 async function loadAnnouncements() {
   try {
     const mod = await import('https://esm.sh/@supabase/supabase-js@2');
-    const url = import.meta.env.VITE_SUPABASE_URL;
-    const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
+    const url = 'https://wfhljtpgwopbuxaasfzw.supabase.co';
+    const key = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndmaGxqdHBnd29wYnV4YWFzZnp3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU0MDg2MDgsImV4cCI6MjA5MDk4NDYwOH0.I1WatYsjQUvmgZ1WYLxzg4XMfa0tShCvDEb1KIBbLPw';
     const supabase = mod.createClient(url, key);
     const { data, error } = await supabase
       .from('announcements')
