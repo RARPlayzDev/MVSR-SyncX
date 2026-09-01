@@ -85,7 +85,6 @@ function switchView(targetId) {
   // Lazy loads
   if (targetId === 'view-attendance' && state.attendance) switchAttendanceSeg('overall');
   if (targetId === 'view-more') {}
-  if (targetId === 'view-marks' && state.token) loadMarks();
   if (targetId === 'view-profile') renderProfile();
   if (targetId === 'view-holidayplanner') loadAlmanac(true);
 }
@@ -324,6 +323,7 @@ function renderAttendanceHome() {
     setRing($('overall-ring'), d.overall.percentage);
     $('overall-ring').style.stroke = `var(--${attColor(d.overall.percentage)})`;
   }
+  set('class-avg', d.classAverage != null ? fmtPct(d.classAverage) + '%' : '—');
   renderPredictions(d.overall);
 }
 
@@ -356,21 +356,30 @@ function subjectCard(s, clickable) {
   const pct = s.percentage || 0;
   const cls = attColor(pct);
   const click = clickable ? ` onclick="openSubjectHistory(${s._i})" style="cursor:pointer"` : '';
-  const canSkip = Math.max(0, Math.floor((pct * s.held / 100 - 0.75 * s.held) / 0.75));
-  const skipNote = pct >= 75
-    ? `<span class="att-tag att-ok">can skip ${canSkip}</span>`
-    : `<span class="att-tag att-danger">need ${(Math.max(0, Math.ceil(3 * s.held - 4 * s.attended)))} more</span>`;
+  const need75 = Math.max(0, Math.ceil(3 * s.held - 4 * s.attended));
+  const need85 = Math.max(0, Math.ceil(17 * s.held - 20 * s.attended));
+  let goalTag = '';
+  if (pct >= 85) {
+    goalTag = `<span class="att-tag att-ok"><i class="fa-solid fa-check"></i> Above 85%</span>`;
+  } else if (pct >= 75) {
+    goalTag = `<span class="att-tag att-ok"><i class="fa-solid fa-arrow-trend-up"></i> ${need85} more for 85%</span>`;
+  } else {
+    goalTag = `<span class="att-tag att-danger"><i class="fa-solid fa-arrow-trend-up"></i> ${need75} more for 75%</span>`;
+  }
   return `
   <div class="subject-card glass att-${cls}"${click}>
     <div class="subject-info">
       <div class="subject-top">
         <strong>${escapeHtml(s.subject || 'Unknown')}</strong>
-        ${skipNote}
       </div>
       <small>${escapeHtml(s.code || '')} · ${s.held} held</small>
       <div class="subject-bar"><div class="subject-bar-fill bar-${cls}" style="width:${Math.min(100, pct)}%"></div></div>
+      <div class="subject-bottom">
+        <span class="att-attended"><i class="fa-solid fa-user-check"></i> ${s.attended}/${s.held}</span>
+        ${goalTag}
+      </div>
     </div>
-    <div class="subject-stats"><strong style="color:var(--${cls})">${fmtPct(pct)}%</strong><small>${s.attended}/${s.held}</small></div>
+    <div class="subject-stats"><strong style="color:var(--${cls})">${fmtPct(pct)}%</strong></div>
   </div>`;
 }
 
@@ -580,6 +589,7 @@ async function ensureHolidays() {
   try {
     const json = await fetch('/api/holidays').then(r => r.json());
     const map = {};
+    const exMap = {};
     if (json.success) {
       for (const h of (json.holidays || [])) {
         if (!h.start) continue;
@@ -589,9 +599,14 @@ async function ensureHolidays() {
           map[fmtDateKey(new Date(d))] = h.title || 'Holiday';
         }
       }
+      for (const x of (json.exams || [])) {
+        if (!x.date) continue;
+        (exMap[x.date] = exMap[x.date] || []).push(x.name + (x.subject ? ` · ${x.subject}` : ''));
+      }
     }
     state._holidays = map;
-  } catch { state._holidays = {}; }
+    state._exams = exMap;
+  } catch { state._holidays = {}; state._exams = {}; }
   return state._holidays;
 }
 
@@ -640,8 +655,13 @@ async function renderCalModal() {
   for (let d = 1; d <= daysIn; d++) {
     const key = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     const isHol = hol[key];
-    const cls = 'cal-day' + (isHol ? ' holiday' : '') + (key === todayKey ? ' today' : '') + (key === selKey ? ' selected' : '');
-    cells += `<div class="${cls}" onclick="calSelect('${key}')" title="${escapeHtml(isHol || '')}">${d}${isHol ? '<span class="cal-dot"></span>' : ''}</div>`;
+    const isExam = (state._exams || {})[key];
+    const tip = [isHol, isExam ? 'Exam: ' + isExam.join(', ') : ''].filter(Boolean).join(' · ');
+    const cls = 'cal-day' + (isHol ? ' holiday' : '') + (isExam ? ' exam' : '') + (key === todayKey ? ' today' : '') + (key === selKey ? ' selected' : '');
+    let dots = '';
+    if (isHol) dots += '<span class="cal-dot"></span>';
+    if (isExam) dots += '<span class="cal-dot exam-dot"></span>';
+    cells += `<div class="${cls}" onclick="calSelect('${key}')" title="${escapeHtml(tip)}">${d}${dots}</div>`;
   }
 
   modal.innerHTML = `
@@ -654,7 +674,7 @@ async function renderCalModal() {
       ${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => `<span>${d}</span>`).join('')}
     </div>
     <div class="cal-grid">${cells}</div>
-    <div class="cal-legend"><span class="cal-dot"></span> Holiday &nbsp;·&nbsp; <span class="cal-day today today-legend">Today</span></div>`;
+    <div class="cal-legend"><span class="cal-dot"></span> Holiday &nbsp;<span class="cal-dot exam-dot"></span> Exam &nbsp;·&nbsp; <span class="cal-day today today-legend">Today</span></div>`;
 }
 
 function renderTimetable(data) {
@@ -899,74 +919,82 @@ function renderSemesterResults(results) {
   }).join('');
 }
 
-// ---------- Marks ----------
-async function loadMarks() {
-  if (!state.token) return;
-  const cont = $('marks-container');
-  if (!cont) return;
-  try {
-    const json = await api('/api/marks');
-    if (!json.success) throw new Error(json.error || 'Failed');
-    if (!json.assigned || !json.subjects.length) {
-      cont.innerHTML = '<div class="empty-state"><i class="fa-solid fa-square-poll-vertical"></i>No internal marks published yet</div>';
-      return;
-    }
-    cont.innerHTML = `
-    <table class="sem-table">
-      <tr><th>Subject</th><th>Mid-I</th><th>Mid-II</th><th>Total</th></tr>
-      ${json.subjects.map(m => `
-        <tr>
-          <td>${escapeHtml(m.subject)} ${m.code ? `<small class="sub">${escapeHtml(m.code)}</small>` : ''}</td>
-          <td>${m.sessional1 ?? '—'}</td>
-          <td>${m.sessional2 ?? '—'}</td>
-          <td><b>${m.total ?? '—'}</b></td>
-        </tr>`).join('')}
-    </table>`;
-  } catch (err) {
-    if (err.message !== 'Session expired') {
-      cont.innerHTML = `<div class="empty-state"><i class="fa-solid fa-square-poll-vertical"></i>${escapeHtml(err.message)}</div>`;
-    }
-  }
+// ---------- Bunk meter (clear, tap-friendly) ----------
+function bunkStatus(pct) {
+  if (pct >= 75) return ['SAFE', 'good'];
+  if (pct >= 65) return ['AT RISK', 'warn'];
+  return ['DANGER', 'bad'];
 }
-// ---------- Bunk meter ----------
+
 function initBunkMeter() {
-  const sel = $('bunk-subject-select');
-  if (!sel || !state.attendance?.subjects?.length) return;
-  if (!sel.options.length) {
-    state.attendance.subjects.forEach((s, i) => {
-      const opt = document.createElement('option');
-      opt.value = i;
-      opt.textContent = s.subject || 'Subject ' + (i + 1);
-      sel.appendChild(opt);
-    });
+  renderBunkMeter();
+  if (!$('bunk-days')?._bmBound) {
+    const slider = $('bunk-days');
+    if (slider) {
+      slider._bmBound = true;
+      slider.addEventListener('input', updateBunkWhatIf);
+    }
   }
-  sel.onchange = () => updateBunkMeter(parseInt(sel.value));
-  $('bunk-days')?.addEventListener('input', () => updateBunkMeter(parseInt($('bunk-subject-select').value)));
-  updateBunkMeter(parseInt(sel.value));
-  updateBunkDaily();
 }
 
-function updateBunkMeter(idx) {
-  const s = state.attendance?.subjects?.[idx];
-  if (!s) return;
-  const held = s.held, attended = s.attended || 0;
-  const pct = held > 0 ? (attended / held) * 100 : 0;
-  $('bunk-current').textContent = fmtPct(pct) + '%';
-  $('bunk-held').textContent = held;
-  const canSkip = Math.max(0, Math.floor((attended - 0.75 * held) / 0.75));
-  $('bunk-can-skip').textContent = canSkip;
+let _bmIdx = 0;
 
+function renderBunkMeter() {
+  const st = state.attendance;
+  const content = $('bunk-content'), empty = $('bunk-empty');
+  if (!st?.overall || !st.subjects?.length) {
+    if (content) content.style.display = 'none';
+    if (empty) empty.style.display = '';
+    return;
+  }
+  if (content) content.style.display = '';
+  if (empty) empty.style.display = 'none';
+
+  const o = st.overall;
+  const set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
+  set('bm-current', fmtPct(o.percentage) + '%');
+  const [lbl, cls] = bunkStatus(o.percentage);
+  const chip = $('bm-status');
+  if (chip) { chip.textContent = lbl; chip.className = 'bm-chip ' + cls; }
+  const skip = Math.max(0, Math.floor((o.attended - 0.75 * o.held) / 0.75));
+  const need = totalNeed(o.held, o.attended, 0.75);
+  set('bm-skip', skip);
+  set('bm-need', need);
+
+  if (_bmIdx >= st.subjects.length) _bmIdx = 0;
+  const wrap = $('bm-subjects');
+  if (wrap) {
+    wrap.innerHTML = st.subjects.map((s, i) => {
+      const pct = s.held > 0 ? (s.attended / s.held) * 100 : 0;
+      const [, c] = bunkStatus(pct);
+      const col = c === 'good' ? 'success' : c === 'warn' ? 'warn' : 'danger';
+      const sk = Math.max(0, Math.floor((s.attended - 0.75 * s.held) / 0.75));
+      return `<div class="bm-row${i === _bmIdx ? ' selected' : ''}" onclick="bmSelect(${i})">
+        <div class="bm-row-top"><strong>${escapeHtml(s.subject || 'Subject')}</strong><b style="color:var(--${col})">${fmtPct(pct)}%</b></div>
+        <div class="bm-bar"><div class="bm-bar-fill ${c}" style="width:${Math.min(100, pct)}%"></div></div>
+        <div class="bm-row-sub"><span>${s.attended}/${s.held} attended</span><span>${sk > 0 ? 'can skip ' + sk : 'at the line'}</span></div>
+      </div>`;
+    }).join('');
+  }
+  updateBunkWhatIf();
+}
+
+window.bmSelect = function(i) { _bmIdx = i; renderBunkMeter(); };
+
+function updateBunkWhatIf() {
+  const s = state.attendance?.subjects?.[_bmIdx];
+  if (!s) return;
   const days = parseInt($('bunk-days')?.value) || 0;
-  const newHeld = held + days, newAtt = attended;
-  const after = newHeld > 0 ? (newAtt / newHeld) * 100 : 0;
-  $('bunk-after').textContent = fmtPct(after) + '%';
-  const setBar = (id, threshold) => {
-    const need = totalNeed(held, attended, threshold / 100);
-    const safe = Math.max(0, need);
-    $('bunk-label-' + threshold).textContent = safe > 0 ? `+${safe} more` : 'safe';
-  };
-  setBar('bunk-bar-75', 75);
-  setBar('bunk-bar-85', 85);
+  const set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
+  set('bm-whatif-n', days);
+  set('bm-whatif-sub', s.subject || 'this subject');
+  const held = s.held + days;
+  const after = held > 0 ? (s.attended / held) * 100 : 0;
+  set('bm-after', fmtPct(after) + '%');
+  const verdict = after >= 75 ? 'STILL SAFE' : after >= 65 ? 'RISKY' : 'DANGER';
+  const [, cls] = bunkStatus(after);
+  const v = $('bm-verdict');
+  if (v) { v.textContent = verdict; v.className = 'bm-chip ' + cls; }
 }
 
 function totalNeed(held, attended, req) {
@@ -976,13 +1004,6 @@ function totalNeed(held, attended, req) {
   if (attended / held >= req) return 0;
   const need = Math.ceil((req * held - attended) / (1 - req));
   return Math.max(0, need);
-}
-
-function updateBunkDaily() {
-  const d = state.attendance?.overall;
-  if (!d) return;
-  const canSkip = Math.max(0, Math.floor((d.attended - 0.75 * d.held) / 0.75));
-  $('bunk-daily').textContent = canSkip;
 }
 
 // ---------- GPA calculator ----------

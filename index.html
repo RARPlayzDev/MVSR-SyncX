@@ -97,7 +97,6 @@
                     <a class="nav-item" data-view="view-timetable"><i class="fa-solid fa-calendar-day"></i><span>Timetable</span></a>
                     <a class="nav-item" data-view="view-attendance"><i class="fa-solid fa-clipboard-check"></i><span>Attendance</span></a>
                     <a class="nav-item" data-view="view-results"><i class="fa-solid fa-graduation-cap"></i><span>Results</span></a>
-                    <a class="nav-item" data-view="view-marks"><i class="fa-solid fa-square-poll-vertical"></i><span>Marks</span></a>
                     <a class="nav-item" data-view="view-more"><i class="fa-solid fa-layer-group"></i><span>Tools</span></a>
                     <a class="nav-item" data-view="view-profile"><i class="fa-solid fa-id-badge"></i><span>Profile</span></a>
                 </div>
@@ -105,6 +104,14 @@
             </nav>
 
             <div id="nav-scrim" class="nav-scrim"></div>
+
+            <nav class="bottom-nav" id="bottom-nav" aria-label="Mobile navigation">
+                <a class="nav-item active" data-view="view-home"><i class="fa-solid fa-house"></i><span>Home</span></a>
+                <a class="nav-item" data-view="view-timetable"><i class="fa-solid fa-calendar-day"></i><span>Timetable</span></a>
+                <a class="nav-item" data-view="view-attendance"><i class="fa-solid fa-clipboard-check"></i><span>Attendance</span></a>
+                <a class="nav-item" data-view="view-results"><i class="fa-solid fa-graduation-cap"></i><span>Results</span></a>
+                <a class="nav-item" data-view="view-more"><i class="fa-solid fa-layer-group"></i><span>Tools</span></a>
+            </nav>
 
             <main class="main-content">
                 <div id="view-home" class="view active">
@@ -137,9 +144,9 @@
                             <span class="stat-sub" id="next-class-time"></span>
                         </div>
                         <div class="stat-card glass">
-                            <div class="stat-title">Bunk dart</div>
-                            <strong class="stat-value" id="bunk-daily">—</strong>
-                            <span class="stat-sub">safe skips today</span>
+                            <div class="stat-title">Class average</div>
+                            <strong class="stat-value" id="class-avg">—</strong>
+                            <span class="stat-sub">your class overall</span>
                         </div>
                     </div>
                     <div class="panel glass">
@@ -233,16 +240,7 @@
                     </div>
                 </div>
 
-                <div id="view-marks" class="view">
-                    <div class="view-head">
-                        <h1>Marks</h1>
-                        <p class="sub">Sessional & internal marks</p>
-                    </div>
-                    <div id="marks-container" class="panel glass">
-                        <div class="loading-block"><div class="spinner"></div><p>Loading marks...</p></div>
-                    </div>
-                </div>
-<div id="view-more" class="view">
+                <div id="view-more" class="view">
                     <div class="view-head">
                         <h1>More Tools</h1>
                         <p class="sub">Everyday utilities</p>
@@ -274,26 +272,38 @@
                 <div id="view-bunkmeter" class="view">
                     <div class="view-head with-back">
                         <button class="icon-btn" onclick="switchView('view-more')"><i class="fa-solid fa-arrow-left"></i></button>
-                        <div><h1>Bunk Meter</h1><p class="sub">Stay above 75%</p></div>
+                        <div><h1>Bunk Meter</h1><p class="sub">Know exactly where you stand</p></div>
                     </div>
-                    <div class="panel glass">
-                        <div class="panel-head"><h3><i class="fa-solid fa-fire"></i> Subject picker</h3></div>
-                        <select id="bunk-subject-select" class="select"></select>
+                    <div id="bunk-empty" class="panel glass" style="display:none">
+                        <div class="empty-state"><i class="fa-solid fa-clipboard-check"></i>Load your attendance first</div>
                     </div>
-                    <div id="bunk-stats" class="bunk-grid">
-                        <div class="bunk-card glass"><span>Current %</span><strong id="bunk-current">—</strong></div>
-                        <div class="bunk-card glass"><span>Held</span><strong id="bunk-held">0</strong></div>
-                        <div class="bunk-card glass"><span>Can skip</span><strong id="bunk-can-skip">0</strong></div>
-                    </div>
-                    <div class="panel glass">
-                        <div class="panel-head"><h3><i class="fa-solid fa-shoe-prints"></i> After you skip</h3></div>
-                        <div class="whatif-row">
-                            <label>Skip <input type="number" id="bunk-days" min="0" max="10" value="1"> class(es)</label>
-                            <span>→ <b id="bunk-after">—</b></span>
+                    <div id="bunk-content">
+                        <div class="panel glass bunk-hero">
+                            <div class="bunk-hero-top">
+                                <div>
+                                    <small class="sub">Overall attendance</small>
+                                    <strong id="bm-current">—</strong>
+                                </div>
+                                <span id="bm-status" class="bm-chip good">—</span>
+                            </div>
+                            <div class="bunk-hero-stats">
+                                <div class="bm-stat"><b id="bm-skip">0</b><span>classes you can skip safely</span></div>
+                                <div class="bm-stat"><b id="bm-need">0</b><span>attend in a row to secure 75%</span></div>
+                            </div>
                         </div>
-                        <div class="progress-bars">
-                            <div class="bar-row"><span>Min (75%)</span><div class="bar-track"><div class="bar-fill" data-threshold="75" id="bunk-bar-75"></div></div><b id="bunk-label-75">—</b></div>
-                            <div class="bar-row"><span>Ace (85%)</span><div class="bar-track"><div class="bar-fill" data-threshold="85" id="bunk-bar-85"></div></div><b id="bunk-label-85">—</b></div>
+                        <div class="panel glass">
+                            <div class="panel-head"><h3><i class="fa-solid fa-list-check"></i> Subject breakdown</h3><small class="sub" style="font-size:.7rem">tap a subject for what-if</small></div>
+                            <div id="bm-subjects" class="bm-list"></div>
+                        </div>
+                        <div class="panel glass">
+                            <div class="panel-head"><h3><i class="fa-solid fa-shoe-prints"></i> What if I skip…</h3></div>
+                            <p class="sub" style="margin:0 0 12px 0">If you skip <b id="bm-whatif-n">1</b> more class(es) of <b id="bm-whatif-sub">—</b>:</p>
+                            <input type="range" id="bunk-days" class="bm-slider" min="0" max="20" value="1">
+                            <div class="whatif-result">
+                                <span>New attendance</span>
+                                <b id="bm-after">—</b>
+                                <span id="bm-verdict" class="bm-chip good">—</span>
+                            </div>
                         </div>
                     </div>
                 </div>

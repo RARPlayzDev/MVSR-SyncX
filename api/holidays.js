@@ -20,9 +20,10 @@ export default async function(req, res) {
     since.setMonth(since.getMonth() - 2);
     const sinceStr = since.toISOString().slice(0, 10);
 
-    const [alm, hol] = await Promise.all([
+    const [alm, hol, ex] = await Promise.all([
       supabase.from('almanacs').select('*').eq('type', 'Holiday').gte('start_date', sinceStr),
-      supabase.from('holidays').select('*').gte('holiday_date', sinceStr)
+      supabase.from('holidays').select('*').gte('holiday_date', sinceStr),
+      supabase.from('exam_schedules').select('*').gte('date', sinceStr)
     ]);
 
     const holidays = [];
@@ -41,7 +42,16 @@ export default async function(req, res) {
       });
     }
 
-    return res.status(200).json({ success: true, holidays });
+    const exams = (ex.data || []).map(e => ({
+      name: e.exam_name || 'Exam',
+      date: String(e.date).slice(0, 10),
+      subject: e.subject || '',
+      start: e.start_time ? String(e.start_time).slice(0, 5) : '',
+      end: e.end_time ? String(e.end_time).slice(0, 5) : '',
+      room: e.room || ''
+    })).filter(x => x.date);
+
+    return res.status(200).json({ success: true, holidays, exams });
   } catch (error) {
     console.error('[holidays]', error.message);
     return res.status(500).json({ error: 'Failed to load holidays' });

@@ -118,6 +118,29 @@ export default async function(req, res) {
 
     const holiday = holidayFor(dateStr);
 
+    // Exam schedules for this month (Supabase: exam_name, date, subject, start_time, end_time, room)
+    const { data: monthExams } = await supabase
+      .from('exam_schedules')
+      .select('*')
+      .gte('date', monthStart)
+      .lte('date', monthEnd);
+    const examsMap = {};
+    const examsFor = (ds) => (monthExams || [])
+      .filter(e => String(e.date).slice(0, 10) === ds)
+      .map(e => ({
+        name: e.exam_name || 'Exam',
+        subject: e.subject || '',
+        start: e.start_time ? String(e.start_time).slice(0, 5) : '',
+        end: e.end_time ? String(e.end_time).slice(0, 5) : '',
+        room: e.room || ''
+      }));
+    for (let d = 1; d <= 31; d++) {
+      const ds = new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
+      if (ds.slice(0, 7) !== dateStr.slice(0, 7)) break;
+      const ex = examsFor(ds);
+      if (ex.length) examsMap[ds] = ex;
+    }
+
     if (holiday) {
       return res.status(200).json({
         success: true,
@@ -169,7 +192,7 @@ export default async function(req, res) {
     // Build the WHOLE MONTH map in one shot so the client never re-fetches
     // within the same month (instant date switching).
     const monthMap = {};
-    if (campx || (monthHolidays && monthHolidays.length)) {
+    if (campx || (monthHolidays && monthHolidays.length) || Object.keys(examsMap).length) {
       for (let d = 1; d <= 31; d++) {
         const ds = new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
         if (ds.slice(0, 7) !== dateStr.slice(0, 7)) break;
@@ -194,6 +217,16 @@ export default async function(req, res) {
             if (ds === dateStr) { basePeriods = periods; marks = mk; source = 'campx-week'; }
           }
           if (periods) monthMap[ds] = { periods, marks: mk };
+        }
+        // Merge exam sessions into the month map (show as EXAM cards)
+        const exList = examsMap[ds];
+        if (exList && exList.length) {
+          const entry = monthMap[ds] || { periods: {}, marks: {} };
+          for (const ex of exList) {
+            const slot = (ex.start && ex.end) ? `${ex.start}-${ex.end}` : (ex.start || 'EXAM');
+            if (!entry.periods[slot]) entry.periods[slot] = { subject: ex.subject || ex.name, room: ex.room, examName: ex.name };
+          }
+          monthMap[ds] = entry;
         }
       }
     }
@@ -242,6 +275,7 @@ export default async function(req, res) {
       day: dayName,
       source,
       month: monthMap,
+      exams: examsMap,
       isModified: exceptions && exceptions.length > 0
     });
   } catch (error) {
