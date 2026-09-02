@@ -35,6 +35,20 @@ function loadCreds() {
 }
 function clearCreds() { localStorage.removeItem(CREDS_KEY); }
 
+// ---------- Shared Supabase client (module cached — imported once) ----------
+let _sbClientPromise = null;
+function supabaseClient() {
+  if (!_sbClientPromise) {
+    _sbClientPromise = import('https://esm.sh/@supabase/supabase-js@2')
+      .then(mod => mod.createClient(
+        'https://wfhljtpgwopbuxaasfzw.supabase.co',
+        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndmaGxqdHBnd29wYnV4YWFzZnp3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU0MDg2MDgsImV4cCI6MjA5MDk4NDYwOH0.I1WatYsjQUvmgZ1WYLxzg4XMfa0tShCvDEb1KIBbLPw'
+      ))
+      .catch(err => { _sbClientPromise = null; throw err; });
+  }
+  return _sbClientPromise;
+}
+
 // ---------- Helpers ----------
 function toast(msg, isErr = false) {
   const t = $('toast');
@@ -101,6 +115,7 @@ document.querySelectorAll('.nav-item').forEach(item => {
   item.addEventListener('click', () => switchView(item.getAttribute('data-view')));
 });
 $('menu-btn')?.addEventListener('click', () => document.body.classList.contains('nav-open') ? closeNav() : openNav());
+$('profile-btn')?.addEventListener('click', () => switchView('view-profile'));
 $('nav-scrim')?.addEventListener('click', closeNav);
 $('theme-toggle')?.addEventListener('click', () => applyTheme(state.currentTheme === 'dark' ? 'light' : 'dark'));
 $('toggle-password')?.addEventListener('click', () => {
@@ -169,13 +184,33 @@ $('login-form')?.addEventListener('submit', async (e) => {
 })();
 
 function logout() {
-  localStorage.removeItem('campx_token');
-  localStorage.removeItem('campx_profile');
-  sessionStorage.removeItem('campx_token');
-  sessionStorage.removeItem('campx_profile');
+  // Full wipe: token, profile, cookie, saved creds (Remember me), caches —
+  // otherwise a refresh would silently log you back in.
+  try {
+    localStorage.removeItem('campx_token');
+    localStorage.removeItem('campx_profile');
+    localStorage.removeItem('campx_cookie');
+    localStorage.removeItem(CREDS_KEY);
+    sessionStorage.removeItem('campx_token');
+    sessionStorage.removeItem('campx_profile');
+    sessionStorage.removeItem('campx_cookie');
+  } catch { /* storage unavailable */ }
   state.token = null;
   state.profile = null;
+  state.cookieString = null;
+  state.attendance = null;
+  state.timetableCache.clear();
+  state.ttMarks = {};
+  state._attIdx = null;
+  state._holidays = null;
+  state._exams = null;
+  state._lastTimetableKey = null;
+  state.lastView = null;
+  reloginPromise = null;
   showScreen('login-screen');
+  // Reset nav highlight to Home for the next session
+  document.querySelectorAll('.nav-item').forEach(n =>
+    n.classList.toggle('active', n.getAttribute('data-view') === 'view-home'));
 }
 window.logout = logout;
 
@@ -204,7 +239,14 @@ async function bootDashboard() {
   applyTheme(state.currentTheme);
   state.selectedDate = new Date();
   buildDateSlider();
-  await Promise.allSettled([loadAttendance(), loadTimetable(), loadHomeTimetable(), loadAnnouncements()]);
+  // Cached data paints instantly; fresh data loads underneath
+  await Promise.allSettled([loadAttendance(), loadHomeTimetable(), loadAnnouncements()]);
+  await loadTimetable();
+  // Auto-refresh on every open: force a fresh timetable fetch in the background,
+  // then re-render both surfaces when it lands
+  fetchTimetableJson(fmtDateKey(new Date()), true)
+    .then(json => { if (json && json.success) rerenderTimetables(); })
+    .catch(() => {});
 }
 
 // Silent re-login using saved credentials (shared promise to avoid stampede)
@@ -326,6 +368,30 @@ function renderAttendanceHome() {
   }
   set('class-avg', d.classAverage != null ? fmtPct(d.classAverage) + '%' : '—');
   renderPredictions(d.overall);
+  updateBooster();
+}
+
+// ---------- Attendance Booster (overall tab) ----------
+function updateBooster() {
+  const o = state.attendance?.overall;
+  if (!o) return;
+  const set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
+  const cls = parseInt($('booster-classes')?.value) || 0;
+  const days = parseInt($('booster-days')?.value) || 0;
+  const extra = Math.max(0, cls) + Math.max(0, days) * 6; // ≈6 classes per working day
+  const newHeld = o.held + extra;
+  const after = newHeld > 0 ? ((o.attended + extra) / newHeld) * 100 : 0;
+  set('booster-now', fmtPct(o.percentage) + '%');
+  set('booster-after', fmtPct(after) + '%');
+  const delta = after - o.percentage;
+  const chip = $('booster-delta');
+  if (chip) {
+    if (extra === 0) { chip.textContent = '—'; chip.className = 'bm-chip good'; }
+    else {
+      chip.textContent = (delta >= 0 ? '+' : '') + fmtPct(delta) + '%';
+      chip.className = 'bm-chip ' + (delta > 0 ? 'good' : 'warn');
+    }
+  }
 }
 
 function renderPredictions(overall) {
@@ -458,8 +524,8 @@ function buildDateSlider() {
 }
 
 // Shared timetable fetch with in-flight dedupe (home + view may request the same date)
-function fetchTimetableJson(dateKey) {
-  if (state._ttInflight && state._ttInflight.key === dateKey) return state._ttInflight.promise;
+function fetchTimetableJson(dateKey, force = false) {
+  if (!force && state._ttInflight && state._ttInflight.key === dateKey) return state._ttInflight.promise;
   const section = state.profile?.section;
   const cr = state.profile?.classRoomId ?? state.profile?.classroomId;
   const promise = api(`/api/timetable?section=${encodeURIComponent(section)}&date=${dateKey}${cr ? `&classroomId=${encodeURIComponent(cr)}` : ''}`)
@@ -680,25 +746,27 @@ async function renderCalModal() {
 
 function buildExamDayHTML(periods) {
   const keys = Object.keys(periods).sort();
+  const count = keys.length;
   return `
   <div class="exam-day glass">
     <div class="exam-day-head">
       <span class="exam-day-ico"><i class="fa-solid fa-file-pen"></i></span>
       <div>
         <strong>Examinations scheduled</strong>
-        <small>Regular classes are suspended for the day</small>
+        <small>${count > 1 ? count + ' exams today' : '1 exam today'} · Regular classes are suspended</small>
       </div>
     </div>
     ${keys.map(k => {
       const p = periods[k];
+      const kind = (p.examName || '').trim();
       return `
       <div class="exam-row">
         <div class="exam-time">${escapeHtml(k)}</div>
         <div class="exam-info">
           <strong>${escapeHtml(p.subject || p.examName || 'Exam')}</strong>
-          <small>${escapeHtml(p.examName || '')}${p.room ? ' · Room ' + escapeHtml(p.room) : ''}</small>
+          <small>${p.room ? '📍 Room ' + escapeHtml(p.room) : '📍 Venue as per hall ticket'}</small>
         </div>
-        <i class="fa-solid fa-arrow-right-long exam-arr"></i>
+        ${kind ? '<span class="exam-kind">' + escapeHtml(kind) + '</span>' : ''}
       </div>`;
     }).join('')}
   </div>`;
@@ -835,11 +903,8 @@ async function loadAlmanac(inPlanner = false) {
   const target = inPlanner ? $('holiday-container') : $('almanac-timeline');
   if (!target) return;
   target.innerHTML = '<div class="loading-block"><div class="spinner"></div><p>Loading calendar...</p></div>';
-  const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
-  const url = 'https://wfhljtpgwopbuxaasfzw.supabase.co';
-  const key = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndmaGxqdHBnd29wYnV4YWFzZnp3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU0MDg2MDgsImV4cCI6MjA5MDk4NDYwOH0.I1WatYsjQUvmgZ1WYLxzg4XMfa0tShCvDEb1KIBbLPw';
   try {
-    const supabase = createClient(url, key);
+    const supabase = await supabaseClient();
     const { data, error } = await supabase.from('almanacs').select('*').order('start_date', { ascending: true });
     if (error) throw error;
     if (!data || !data.length) {
@@ -1154,10 +1219,7 @@ function gpaPersist() {
 // ---------- Announcements ----------
 async function loadAnnouncements() {
   try {
-    const mod = await import('https://esm.sh/@supabase/supabase-js@2');
-    const url = 'https://wfhljtpgwopbuxaasfzw.supabase.co';
-    const key = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndmaGxqdHBnd29wYnV4YWFzZnp3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU0MDg2MDgsImV4cCI6MjA5MDk4NDYwOH0.I1WatYsjQUvmgZ1WYLxzg4XMfa0tShCvDEb1KIBbLPw';
-    const supabase = mod.createClient(url, key);
+    const supabase = await supabaseClient();
     const { data, error } = await supabase
       .from('announcements')
       .select('*')
@@ -1187,6 +1249,9 @@ $('refresh-btn')?.addEventListener('click', async (e) => {
 });
 
 $('logout-btn')?.addEventListener('click', logout);
+
+$('booster-classes')?.addEventListener('input', updateBooster);
+$('booster-days')?.addEventListener('input', updateBooster);
 
 document.querySelectorAll('#attendance-seg .seg-btn').forEach(b => {
   b.addEventListener('click', () => switchAttendanceSeg(b.dataset.seg));

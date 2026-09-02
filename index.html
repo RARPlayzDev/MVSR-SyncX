@@ -20,6 +20,9 @@
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <link rel="stylesheet" href="./style.css">
+    <link rel="preconnect" href="https://api.campx.in" crossorigin>
+    <link rel="dns-prefetch" href="https://api.campx.in">
+    <link rel="preconnect" href="https://esm.sh" crossorigin>
 </head>
 <body>
     <div class="aurora" aria-hidden="true">
@@ -47,7 +50,7 @@
                         <label for="username">Roll Number</label>
                         <div class="field-wrap">
                             <i class="fa-solid fa-user"></i>
-                            <input type="text" id="username" placeholder="e.g. 2241A0500" required autocomplete="username">
+                            <input type="text" id="username" placeholder="Your Roll Number Here" required autocomplete="username">
                         </div>
                     </div>
                     <div class="field">
@@ -71,7 +74,7 @@
         <div id="dashboard-screen" class="screen">
             <header class="topbar">
                 <div class="topbar-left">
-                    <button class="icon-btn menu-btn" id="menu-btn" aria-label="Menu"><i class="fa-solid fa-bars"></i></button>
+                    <button class="icon-btn profile-btn" id="profile-btn" title="Profile"><i class="fa-solid fa-user"></i></button>
                     <div class="topbar-brand"><i class="fa-solid fa-bolt"></i> MVSR<span>Sync</span></div>
                 </div>
                 <div class="topbar-right">
@@ -216,6 +219,20 @@
                         <div class="panel glass">
                             <div class="panel-head"><h3><i class="fa-solid fa-wand-magic-sparkles"></i> Predictions</h3></div>
                             <div id="prediction-boxes" class="pred-grid"></div>
+                        </div>
+                        <div class="panel glass">
+                            <div class="panel-head"><h3><i class="fa-solid fa-rocket"></i> Attendance Booster</h3></div>
+                            <p class="sub" style="margin:0 0 14px 0">Plan your recovery — see how attending upcoming classes lifts your overall %.</p>
+                            <div class="booster-row">
+                                <label class="booster-field"><span>Classes I'll attend</span><input type="number" id="booster-classes" min="0" max="500" value="0"></label>
+                                <label class="booster-field"><span>Days (≈6/day)</span><input type="number" id="booster-days" min="0" max="90" value="0"></label>
+                            </div>
+                            <div class="booster-out">
+                                <div class="booster-out-item"><span>Current</span><b id="booster-now">—</b></div>
+                                <i class="fa-solid fa-arrow-right-long"></i>
+                                <div class="booster-out-item"><span>Projected</span><b id="booster-after">—</b></div>
+                                <span id="booster-delta" class="bm-chip good">—</span>
+                            </div>
                         </div>
                     </div>
                     <div id="attendance-subjects" class="attendance-sec">

@@ -526,3 +526,28 @@ input, select { font-family: inherit; }
 .stat-mini { display: flex; gap: 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.72rem; color: var(--text-dim); flex-wrap: wrap; }
 .stat-mini b { color: var(--text); }
 .stat-mini i { color: var(--accent); margin-right: 2px; }
+
+/* Mobile: profile button top-left (desktop uses the sidebar) */
+.profile-btn { display: none; }
+@media (max-width: 860px) {
+.profile-btn { display: inline-flex; }
+.menu-btn { display: none !important; }
+}
+
+/* Attendance Booster */
+.booster-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+.booster-field { display: flex; flex-direction: column; gap: 6px; font-size: 0.75rem; color: var(--text-dim); font-weight: 600; }
+.booster-field input { background: var(--bg-soft); border: 1px solid var(--border); color: var(--text); padding: 11px 12px; border-radius: 10px; font: inherit; font-weight: 700; font-size: 1rem; outline: none; transition: 0.2s; }
+.booster-field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+.booster-out { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: var(--bg-soft); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; }
+.booster-out-item { display: flex; flex-direction: column; gap: 2px; }
+.booster-out-item span { font-size: 0.68rem; color: var(--text-dim); text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px; }
+.booster-out-item b { font-size: 1.35rem; font-weight: 800; }
+.booster-out > i { color: var(--text-faint); }
+
+/* Exam kind chip */
+.exam-kind { flex-shrink: 0; padding: 5px 12px; border-radius: 999px; background: rgba(56, 189, 248, 0.14); color: var(--accent-2); font-size: 0.68rem; font-weight: 800; letter-spacing: 0.4px; white-space: nowrap; }
+@media (max-width: 480px) {
+.exam-kind { display: none; }
+.booster-row { grid-template-columns: 1fr; }
+}
