@@ -52,6 +52,8 @@ function supabaseClient() {
 
 // ---------- App config (admin-managed: maintenance, countdown, final day, gates) ----------
 async function loadAppConfig() {
+  if (state._configLoaded) return; // idempotent — boot runs it once, early
+  state._configLoaded = true;
   try {
     const json = await fetch('/api/app-config').then(r => r.json());
     state.config = json.success ? (json.settings || {}) : {};
@@ -1455,6 +1457,8 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModals(
 // Boot
 applyTheme(state.currentTheme);
 (async () => {
+  // App config FIRST — maintenance overlay must apply on the login screen too
+  await loadAppConfig();
   // Physically logged out → stay on login (prefilled), never auto-restore
   if (localStorage.getItem('campx_signed_out') === '1') {
     showScreen('login-screen');
