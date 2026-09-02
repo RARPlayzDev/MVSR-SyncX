@@ -300,6 +300,8 @@ function logout(manual = true) {
   state._lastTimetableKey = null;
   state.lastView = null;
   reloginPromise = null;
+  const d = $('dashboard-screen');
+  if (d) d.classList.remove('active'); // force the login screen to actually show
   showScreen('login-screen');
   // Reset nav highlight to Home for the next session
   document.querySelectorAll('.nav-item').forEach(n =>
@@ -1387,13 +1389,12 @@ $('booster-days')?.addEventListener('input', updateBooster);
 let _maintTaps = 0;
 let _maintBlast = false;
 const MAINT_LINES = [
-  'We\'re secretly upgrading you to a better hooman 🦾',
-  'Did you know? This helmet has seen things. 🪖',
-  'Almost there… the hamsters are recharging 🐹',
-  'Breakdancing with the server gremlins 💃',
-  'Warning: Maintenance fairy detected 🧚',
+  'We\'re polishing everything to a mirror shine ✨',
+  'Almost there — building something great for you 🚀',
+  'Your patience is legendary. Keep going! 🏅',
   'Counting backwards from 3… 2… 1… still here 😌',
-  'Your patience is legendary. Keep going! 🏅'
+  'Giving the servers a little coffee break ☕',
+  'Tuning the gears so everything runs buttery smooth ⚙️'
 ];
 $('maint-ico')?.addEventListener('click', () => {
   const el = $('maint-ico');
