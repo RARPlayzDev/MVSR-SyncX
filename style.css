@@ -646,3 +646,91 @@ input, select { font-family: inherit; }
 .maint-ico { width: 72px; height: 72px; font-size: 1.7rem; }
 .mf1 { left: 2%; } .mf4 { right: 0; }
 }
+
+/* ============================================================ */
+/* ============  MOTION DESIGN — goosebumps edition  ========== */
+/* ============================================================ */
+
+/* View switch: the whole page glides in */
+.view.active { animation: viewIn 0.45s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes viewIn {
+  from { opacity: 0; transform: translateY(16px) scale(0.99); filter: blur(2px); }
+  to   { opacity: 1; transform: none; filter: blur(0); }
+}
+
+/* Staggered cascade — every element rises with a beat */
+.view.active .view-head  { animation: rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.03s both; }
+.view.active .stat-card  { animation: rise 0.55s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.view.active .stat-card:nth-child(1) { animation-delay: 0.06s; }
+.view.active .stat-card:nth-child(2) { animation-delay: 0.12s; }
+.view.active .stat-card:nth-child(3) { animation-delay: 0.18s; }
+.view.active .stat-card:nth-child(4) { animation-delay: 0.24s; }
+.view.active .panel      { animation: rise 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both; }
+.view.active .panel:nth-of-type(2) { animation-delay: 0.16s; }
+.view.active .panel:nth-of-type(3) { animation-delay: 0.22s; }
+.view.active .panel:nth-of-type(4) { animation-delay: 0.28s; }
+.view.active .quick-tile { animation: popRise 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.view.active .quick-tile:nth-child(1) { animation-delay: 0.15s; }
+.view.active .quick-tile:nth-child(2) { animation-delay: 0.22s; }
+.view.active .quick-tile:nth-child(3) { animation-delay: 0.29s; }
+.view.active .quick-tile:nth-child(4) { animation-delay: 0.36s; }
+.view.active .tool-card  { animation: rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.view.active .tool-card:nth-child(1) { animation-delay: 0.08s; }
+.view.active .tool-card:nth-child(2) { animation-delay: 0.15s; }
+.view.active .tool-card:nth-child(3) { animation-delay: 0.22s; }
+.view.active .tool-card:nth-child(4) { animation-delay: 0.29s; }
+@keyframes rise   { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes popRise { from { opacity: 0; transform: translateY(14px) scale(0.9); } to { opacity: 1; transform: none; } }
+
+/* Timetable period cards cascade in */
+.period-list .period-card { animation: rise 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.period-list .period-card:nth-child(1) { animation-delay: 0.03s; }
+.period-list .period-card:nth-child(2) { animation-delay: 0.07s; }
+.period-list .period-card:nth-child(3) { animation-delay: 0.11s; }
+.period-list .period-card:nth-child(4) { animation-delay: 0.15s; }
+.period-list .period-card:nth-child(5) { animation-delay: 0.19s; }
+.period-list .period-card:nth-child(6) { animation-delay: 0.23s; }
+.period-list .period-card:nth-child(7) { animation-delay: 0.27s; }
+.period-list .period-card:nth-child(8) { animation-delay: 0.31s; }
+
+/* Calendar chips cascade */
+.date-slider .date-chip { animation: popRise 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.date-slider .date-chip:nth-child(n) { animation-delay: calc(var(--i, 0) * 0.03s); }
+
+/* Screens: login card entrance + dashboard topbar slide */
+.screen.active .login-card { animation: rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both; }
+.screen.active .brand-row   { animation: rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
+#dashboard-screen.active .topbar { animation: topIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes topIn { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
+
+/* Sidebar links cascade (safe: children only, never the off-canvas container) */
+.side-nav-links .nav-item { animation: navItemIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.side-nav-links .nav-item:nth-child(1) { animation-delay: 0.05s; }
+.side-nav-links .nav-item:nth-child(2) { animation-delay: 0.1s; }
+.side-nav-links .nav-item:nth-child(3) { animation-delay: 0.15s; }
+.side-nav-links .nav-item:nth-child(4) { animation-delay: 0.2s; }
+.side-nav-links .nav-item:nth-child(5) { animation-delay: 0.25s; }
+.side-nav-links .nav-item:nth-child(6) { animation-delay: 0.3s; }
+.side-nav-links .nav-item:nth-child(7) { animation-delay: 0.35s; }
+@keyframes navItemIn { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+
+/* Bottom nav slides up on mobile */
+.bottom-nav { animation: bottomNavIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both; }
+@keyframes bottomNavIn { from { opacity: 0; transform: translateY(70px); } to { opacity: 1; transform: none; } }
+
+/* Micro-interactions: cards float, buttons press */
+.stat-card, .panel, .tool-card, .quick-tile, .bm-row { transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s, border-color 0.25s; }
+.stat-card:hover, .panel:hover { transform: translateY(-3px); box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35); }
+.quick-tile:hover { transform: translateY(-4px); box-shadow: 0 10px 26px var(--accent-glow); }
+.quick-tile:active, .tool-card:active, .icon-btn:active, .btn-primary:active, .btn-sm:active { transform: scale(0.95); }
+.period-card { transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s; }
+.period-card:hover { transform: translateX(5px); border-color: var(--border-strong); }
+.bm-row:hover { transform: translateX(3px); }
+.date-chip { transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s, border-color 0.2s; }
+.date-chip:hover { transform: translateY(-3px); }
+.date-chip:active { transform: scale(0.94); }
+
+/* Respect users who prefer calm */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
