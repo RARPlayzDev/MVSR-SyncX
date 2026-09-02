@@ -228,6 +228,7 @@ async function doLogin(username, password, remember) {
   state.token = json.token;
   state.cookieString = json.cookieString || null;
   state.profile = json.profile || {};
+  localStorage.removeItem('campx_signed_out'); // they signed in again — allow auto-restore
   if (remember) {
     saveCreds(username, password);
     localStorage.setItem('campx_token', state.token);
@@ -273,17 +274,19 @@ $('login-form')?.addEventListener('submit', async (e) => {
   }
 })();
 
-function logout() {
-  // Full wipe: token, profile, cookie, saved creds (Remember me), caches —
-  // otherwise a refresh would silently log you back in.
+function logout(manual = true) {
+  // Manual logout: clear the SESSION (token, profile, cookies, caches) but KEEP
+  // the saved Remember-me credentials so they're prefilled next time you log in.
+  // A flag prevents silent auto-relogin until you sign in again.
   try {
     localStorage.removeItem('campx_token');
     localStorage.removeItem('campx_profile');
     localStorage.removeItem('campx_cookie');
-    localStorage.removeItem(CREDS_KEY);
     sessionStorage.removeItem('campx_token');
     sessionStorage.removeItem('campx_profile');
     sessionStorage.removeItem('campx_cookie');
+    if (manual) localStorage.setItem('campx_signed_out', '1');
+    else localStorage.removeItem('campx_signed_out');
   } catch { /* storage unavailable */ }
   state.token = null;
   state.profile = null;
@@ -345,6 +348,7 @@ let reloginPromise = null;
 function silentRelogin() {
   const c = loadCreds();
   if (!c) return Promise.resolve(false);
+  if (localStorage.getItem('campx_signed_out') === '1') return Promise.resolve(false);
   if (!reloginPromise) {
     reloginPromise = (async () => {
       try {
@@ -401,7 +405,9 @@ async function api(path, opts = {}, _retried = false) {
 }
 
 function sessionExpired() {
-  logout();
+  // Non-manual: clears the dead session but keeps saved creds + no signed-out
+  // flag, so the next page load can auto-recover with Remember me.
+  logout(false);
   toast('Session expired. Please login again.', true);
 }
 
@@ -1401,6 +1407,11 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModals(
 // Boot
 applyTheme(state.currentTheme);
 (async () => {
+  // Physically logged out → stay on login (prefilled), never auto-restore
+  if (localStorage.getItem('campx_signed_out') === '1') {
+    showScreen('login-screen');
+    return;
+  }
   // Instant restore: saved session → dashboard first, network later (no login flash)
   if (state.token && state.profile) {
     bootDashboard();
