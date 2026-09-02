@@ -15,6 +15,7 @@ const state = {
   currentTheme: localStorage.getItem('campx_theme') || 'dark',
   lastResults: null,
   lastView: null,
+  config: null, // admin-managed app settings
 };
 // ---------- Saved credentials (Remember me) ----------
 // CampX session tokens expire after a few hours, so "remember me" stores the
@@ -47,6 +48,95 @@ function supabaseClient() {
       .catch(err => { _sbClientPromise = null; throw err; });
   }
   return _sbClientPromise;
+}
+
+// ---------- App config (admin-managed: maintenance, countdown, final day, gates) ----------
+async function loadAppConfig() {
+  try {
+    const json = await fetch('/api/app-config').then(r => r.json());
+    state.config = json.success ? (json.settings || {}) : {};
+  } catch { state.config = {}; }
+  applyMaintenance();
+  startCountdown();
+  applyBunkGate();
+  if (!window._maintPoll) window._maintPoll = setInterval(applyMaintenance, 60000);
+}
+
+function maintenanceActive() {
+  const c = state.config;
+  if (!c?.maintenance_enabled) return false;
+  const now = Date.now();
+  if (c.maintenance_start && now < Date.parse(c.maintenance_start)) return false;
+  if (c.maintenance_end && now > Date.parse(c.maintenance_end)) return false;
+  return true;
+}
+
+function inList(list) {
+  const roll = state.profile?.roll || '';
+  return String(list || '').split(',').map(s => s.trim()).filter(Boolean).includes(roll);
+}
+
+function applyMaintenance() {
+  const ov = $('maintenance-overlay');
+  if (!ov) return;
+  const active = maintenanceActive() && !inList(state.config?.maintenance_whitelist);
+  ov.style.display = active ? 'flex' : 'none';
+  const t = $('maint-timer');
+  if (!t) return;
+  if (t._timer) { clearInterval(t._timer); t._timer = null; }
+  if (!active) return;
+  const end = state.config?.maintenance_end ? Date.parse(state.config.maintenance_end) : null;
+  if (!end) { t.textContent = "We'll be back shortly."; return; }
+  const tick = () => {
+    const diff = end - Date.now();
+    if (diff <= 0) { t.textContent = 'Back online'; clearInterval(t._timer); t._timer = null; applyMaintenance(); return; }
+    t.textContent = `Back in ${Math.floor(diff / 3.6e6)}h ${Math.floor(diff % 3.6e6 / 6e4)}m ${Math.floor(diff % 6e4 / 1e3)}s`;
+  };
+  tick();
+  t._timer = setInterval(tick, 1000);
+}
+
+function startCountdown() {
+  const box = $('countdown-panel');
+  if (!box) return;
+  const c = state.config;
+  if (!c?.countdown_enabled || !c.countdown_target || Date.now() >= Date.parse(c.countdown_target)) {
+    box.style.display = 'none';
+    if (box._timer) clearInterval(box._timer);
+    return;
+  }
+  box.style.display = '';
+  const title = $('countdown-title');
+  if (title) title.textContent = c.countdown_title || 'Upcoming Event';
+  const target = Date.parse(c.countdown_target);
+  if (box._timer) clearInterval(box._timer);
+  const tick = () => {
+    const diff = target - Date.now();
+    if (diff <= 0) { box.style.display = 'none'; clearInterval(box._timer); box._timer = null; return; }
+    const set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
+    set('cd-d', Math.floor(diff / 864e5));
+    set('cd-h', Math.floor(diff % 864e5 / 3.6e6));
+    set('cd-m', Math.floor(diff % 3.6e6 / 6e4));
+    set('cd-s', Math.floor(diff % 6e4 / 1e3));
+  };
+  tick();
+  box._timer = setInterval(tick, 1000);
+}
+
+function applyBunkGate() {
+  const card = $('tool-bunkmeter');
+  if (!card) return;
+  const allowed = !(state.config?.bunk_meter_restricted_to || '').trim() || inList(state.config.bunk_meter_restricted_to);
+  card.style.display = allowed ? '' : 'none';
+  if (!allowed && state.lastView === 'view-bunkmeter') switchView('view-more');
+}
+
+function concludedCard() {
+  return `<div class="panel glass period-card holiday" style="text-align:center;flex-direction:column;gap:10px">
+    <i class="fa-solid fa-flag-checkered" style="font-size:1.8rem;color:var(--warn)"></i>
+    <strong style="font-size:1.05rem">Classes Concluded</strong>
+    <span class="sub">The semester has wrapped up. Exams and holidays still show.</span>
+  </div>`;
 }
 
 // ---------- Helpers ----------
@@ -239,6 +329,7 @@ async function bootDashboard() {
   applyTheme(state.currentTheme);
   state.selectedDate = new Date();
   buildDateSlider();
+  await loadAppConfig(); // admin settings: maintenance, countdown, gates
   // Cached data paints instantly; fresh data loads underneath
   await Promise.allSettled([loadAttendance(), loadHomeTimetable(), loadAnnouncements()]);
   await loadTimetable();
@@ -795,6 +886,13 @@ function renderTimetable(data) {
   }
   const periods = data.periods || {};
   const keys = Object.keys(periods);
+  // Admin-set final working day: regular classes paused, exams/holidays still show
+  const fwd = state.config?.final_working_day;
+  const dk = state._lastTimetableKey || fmtDateKey(state.selectedDate);
+  if (fwd && dk > fwd && !data.isHoliday && !data.isExam) {
+    cont.innerHTML = concludedCard();
+    return;
+  }
   if (!keys.length) {
     cont.innerHTML = '<div class="empty-state"><i class="fa-solid fa-umbrella-beach"></i>No classes scheduled — enjoy your day off</div>';
     return;
@@ -831,6 +929,12 @@ function renderHomeTimetable(data) {
   }
   const periods = data.periods || {};
   const keys = Object.keys(periods);
+  const fwd = state.config?.final_working_day;
+  if (fwd && fmtDateKey(new Date()) > fwd && !data.isExam) {
+    home.innerHTML = concludedCard();
+    updateTodayStats(0, 'semester concluded');
+    return;
+  }
   updateTodayStats(keys.length, keys.length ? (isExamDay(data, periods) ? 'exams scheduled' : 'classes scheduled') : 'off day');
   if (!keys.length) { home.innerHTML = '<div class="empty-state"><i class="fa-solid fa-umbrella-beach"></i>No classes scheduled — enjoy your day off</div>'; return; }
   if (isExamDay(data, periods)) { home.innerHTML = buildExamDayHTML(periods); return; }

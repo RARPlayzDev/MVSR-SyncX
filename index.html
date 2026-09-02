@@ -160,6 +160,15 @@
                             <span class="stat-sub">your class overall</span>
                         </div>
                     </div>
+                    <div id="countdown-panel" class="panel glass countdown-panel" style="display:none">
+                        <div class="panel-head"><h3><i class="fa-solid fa-stopwatch"></i> <span id="countdown-title">Upcoming Event</span></h3></div>
+                        <div class="cd-grid">
+                            <div class="cd-box"><b id="cd-d">0</b><span>days</span></div>
+                            <div class="cd-box"><b id="cd-h">0</b><span>hrs</span></div>
+                            <div class="cd-box"><b id="cd-m">0</b><span>min</span></div>
+                            <div class="cd-box"><b id="cd-s">0</b><span>sec</span></div>
+                        </div>
+                    </div>
                     <div class="panel glass">
                         <div class="panel-head">
                             <h3><i class="fa-solid fa-calendar-day"></i> Today's timetable</h3>
@@ -250,18 +259,14 @@
                 </div>
 <div id="view-results" class="view">
                     <div class="view-head">
-                        <h1>Semester Results</h1>
-                        <p class="sub">Fetch your official results from the uni portal</p>
+                        <h1>Results</h1>
+                        <p class="sub">Semester results from the university portal</p>
                     </div>
-                    <div class="panel glass">
-                        <div id="marks-fetch-prompt" class="marks-fetch-prompt">
-                            <p>We'll securely log you into Skolo to pull your result cards.</p>
-                            <button id="fetch-sem-results-btn" class="btn-primary"><i class="fa-solid fa-wand-magic"></i> Fetch Results</button>
-                        </div>
-                        <div id="sem-results-loading" class="loading-block" style="display:none">
-                            <div class="spinner"></div><p>Communicating securely with Skolo...</p>
-                        </div>
-                        <div id="sem-results-container" class="sem-results-list"></div>
+                    <div class="panel glass building-panel">
+                        <div class="building-badge"><i class="fa-solid fa-hammer"></i> BUILDING SOMETHING NEW</div>
+                        <h2>Results are getting an upgrade</h2>
+                        <p class="sub">We're rebuilding this space into something better — faster, cleaner and more useful. It'll be worth the wait.</p>
+                        <div class="building-bar"><span></span></div>
                     </div>
                 </div>
 
@@ -271,7 +276,7 @@
                         <p class="sub">Everyday utilities</p>
                     </div>
                     <div class="tool-grid">
-                        <button class="tool-card glass" onclick="switchView('view-bunkmeter')">
+                        <button class="tool-card glass" id="tool-bunkmeter" onclick="switchView('view-bunkmeter')">
                             <div class="tool-ico ic-red"><i class="fa-solid fa-fire"></i></div>
                             <div><strong>Bunk Meter</strong><small>How many can you skip?</small></div>
                             <i class="fa-solid fa-chevron-right"></i>
@@ -434,6 +439,15 @@
                 <div class="field-wrap"><input type="password" id="skolo-custom-password"></div>
             </div>
             <button id="submit-skolo-password" class="btn-primary btn-block">Fetch Results</button>
+        </div>
+    </div>
+
+    <div id="maintenance-overlay" class="maintenance-overlay" style="display:none">
+        <div class="maintenance-card glass">
+            <span class="maint-ico"><i class="fa-solid fa-screwdriver-wrench"></i></span>
+            <h2>We'll be right back</h2>
+            <p>MVSR Sync is under maintenance. Hang tight while we make things better.</p>
+            <div id="maint-timer" class="maint-timer"></div>
         </div>
     </div>
 

@@ -551,3 +551,27 @@ input, select { font-family: inherit; }
 .exam-kind { display: none; }
 .booster-row { grid-template-columns: 1fr; }
 }
+
+/* Maintenance mode overlay */
+.maintenance-overlay { position: fixed; inset: 0; z-index: 5000; display: none; align-items: center; justify-content: center; background: rgba(4,4,8,0.92); backdrop-filter: blur(10px); padding: 24px; }
+.maintenance-card { max-width: 420px; width: 100%; border-radius: var(--radius-lg); border: 1px solid var(--border); padding: 42px 34px; text-align: center; background: #0b0b14; animation: calPop 0.35s cubic-bezier(0.16,1,0.3,1); }
+.maint-ico { display: inline-flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 18px; background: rgba(251,191,36,0.12); color: var(--warn); font-size: 1.5rem; margin-bottom: 18px; }
+.maintenance-card h2 { font-size: 1.4rem; font-weight: 800; margin: 0 0 8px; }
+.maintenance-card p { color: var(--text-dim); font-size: 0.9rem; margin: 0 0 16px; }
+.maint-timer { font-weight: 800; color: var(--accent); font-size: 1rem; min-height: 1.2em; }
+
+/* Event countdown (home) */
+.countdown-panel { border-color: rgba(109,94,252,0.35); }
+.cd-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.cd-box { background: var(--bg-soft); border: 1px solid var(--border); border-radius: 12px; padding: 12px 6px; text-align: center; }
+.cd-box b { display: block; font-size: 1.4rem; font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+.cd-box span { font-size: 0.62rem; text-transform: uppercase; color: var(--text-dim); font-weight: 700; letter-spacing: 0.5px; }
+
+/* Results — building something new */
+.building-panel { text-align: center; padding: 46px 26px; }
+.building-badge { display: inline-flex; align-items: center; gap: 8px; padding: 7px 16px; border-radius: 999px; background: rgba(251,191,36,0.12); color: var(--warn); font-size: 0.7rem; font-weight: 800; letter-spacing: 1px; margin-bottom: 18px; }
+.building-panel h2 { font-size: 1.5rem; font-weight: 800; margin: 0 0 10px; }
+.building-panel .sub { max-width: 380px; margin: 0 auto 22px; }
+.building-bar { width: min(280px, 80%); height: 8px; border-radius: 99px; background: var(--bg-soft); margin: 0 auto; overflow: hidden; }
+.building-bar span { display: block; height: 100%; width: 40%; border-radius: 99px; background: var(--accent-gradient); animation: buildSlide 1.6s ease-in-out infinite alternate; }
+@keyframes buildSlide { from { margin-left: 0; } to { margin-left: 60%; } }

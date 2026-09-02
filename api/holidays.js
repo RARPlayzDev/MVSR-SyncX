@@ -1,12 +1,12 @@
-import { createClient } from '@supabase/supabase-js';
+﻿import { createClient } from '@supabase/supabase-js';
 
 const SUPABASE_URL = 'https://wfhljtpgwopbuxaasfzw.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndmaGxqdHBnd29wYnV4YWFzZnp3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU0MDg2MDgsImV4cCI6MjA5MDk4NDYwOH0.I1WatYsjQUvmgZ1WYLxzg4XMfa0tShCvDEb1KIBbLPw';
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-// Public: merged holiday list for the calendar UI.
-// Reads BOTH tables: almanacs (type='Holiday', used by the new backend)
+// Public: merged holiday + exam list for the calendar UI.
+// Reads BOTH holiday tables: almanacs (type='Holiday', used by the new backend)
 // and the legacy holidays table (used by the old admin page), so holidays
 // added from either admin console show up.
 export default async function(req, res) {
