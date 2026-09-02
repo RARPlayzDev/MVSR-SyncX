@@ -1135,11 +1135,14 @@ function bunkStatus(pct) {
 
 function initBunkMeter() {
   renderBunkMeter();
-  if (!$('bunk-days')?._bmBound) {
-    const slider = $('bunk-days');
-    if (slider) {
-      slider._bmBound = true;
-      slider.addEventListener('input', updateBunkWhatIf);
+  if (!$('whatif-btn')?._bound) {
+    const btn = $('whatif-btn');
+    if (btn) {
+      btn._bound = true;
+      btn.addEventListener('click', simulateWhatIf);
+      $('whatif-classes-input')?.addEventListener('keydown', e => { if (e.key === 'Enter') simulateWhatIf(); });
+      $('whatif-days-input')?.addEventListener('keydown', e => { if (e.key === 'Enter') simulateWhatIf(); });
+      $('condonation-toggle')?.addEventListener('change', simulateWhatIf);
     }
   }
 }
@@ -1176,31 +1179,48 @@ function renderBunkMeter() {
       const [, c] = bunkStatus(pct);
       const col = c === 'good' ? 'success' : c === 'warn' ? 'warn' : 'danger';
       const sk = Math.max(0, Math.floor((s.attended - 0.75 * s.held) / 0.75));
-      return `<div class="bm-row${i === _bmIdx ? ' selected' : ''}" onclick="bmSelect(${i})">
+      return `<div class="bm-row">
         <div class="bm-row-top"><strong>${escapeHtml(s.subject || 'Subject')}</strong><b style="color:var(--${col})">${fmtPct(pct)}%</b></div>
         <div class="bm-bar"><div class="bm-bar-fill ${c}" style="width:${Math.min(100, pct)}%"></div></div>
         <div class="bm-row-sub"><span>${s.attended}/${s.held} attended</span><span>${sk > 0 ? 'can skip ' + sk : 'at the line'}</span></div>
       </div>`;
     }).join('');
   }
-  updateBunkWhatIf();
 }
 
-window.bmSelect = function(i) { _bmIdx = i; renderBunkMeter(); };
-
-function updateBunkWhatIf() {
+// What-If Calculator — same semantics as the original app:
+// Classes input takes priority; otherwise Days × 6. Medical condonation lowers
+// the target to 65%. Warns with the exact number of classes needed to recover.
+function simulateWhatIf() {
   const o = state.attendance?.overall;
   if (!o) return;
-  const days = parseInt($('bunk-days')?.value) || 0;
-  const set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
-  set('bm-whatif-n', days);
-  const held = o.held + days;
-  const after = held > 0 ? (o.attended / held) * 100 : 0;
-  set('bm-after', fmtPct(after) + '%');
-  const verdict = after >= 75 ? 'STILL SAFE' : after >= 65 ? 'RISKY' : 'GOES BELOW 75';
-  const [, cls] = bunkStatus(after);
-  const v = $('bm-verdict');
-  if (v) { v.textContent = verdict; v.className = 'bm-chip ' + cls; }
+  const resEl = $('whatif-result');
+  if (!resEl) return;
+
+  const classesInput = parseInt($('whatif-classes-input')?.value || '0') || 0;
+  const daysInput = parseInt($('whatif-days-input')?.value || '0') || 0;
+
+  let classesToBunk = 0;
+  if (classesInput > 0) classesToBunk = classesInput;
+  else if (daysInput > 0) classesToBunk = daysInput * 6; // assume 6 classes per day
+
+  if (classesToBunk <= 0) { resEl.style.display = 'none'; return; }
+
+  const isMedical = $('condonation-toggle')?.checked || false;
+  const targetPerc = isMedical ? 65 : 75;
+
+  const newHeld = o.held + classesToBunk;
+  const percentageAfterBunking = (o.attended / newHeld) * 100;
+
+  resEl.style.display = 'block';
+  if (percentageAfterBunking >= targetPerc) {
+    resEl.innerHTML = `✅ You can bunk! Overall will drop to <strong style="color:var(--success)">${percentageAfterBunking.toFixed(2)}%</strong>`;
+    resEl.style.borderColor = 'var(--success)';
+  } else {
+    const requiredToRecover = Math.max(0, Math.ceil((targetPerc / 100 * newHeld - o.attended) / (1 - targetPerc / 100)));
+    resEl.innerHTML = `⚠️ Too risky. Overall will drop to <strong style="color:var(--danger)">${percentageAfterBunking.toFixed(2)}%</strong>.<br/>You would need to attend <strong>${requiredToRecover}</strong> classes to recover.`;
+    resEl.style.borderColor = 'var(--danger)';
+  }
 }
 
 function totalNeed(held, attended, req) {

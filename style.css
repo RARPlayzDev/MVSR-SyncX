@@ -575,3 +575,11 @@ input, select { font-family: inherit; }
 .building-bar { width: min(280px, 80%); height: 8px; border-radius: 99px; background: var(--bg-soft); margin: 0 auto; overflow: hidden; }
 .building-bar span { display: block; height: 100%; width: 40%; border-radius: 99px; background: var(--accent-gradient); animation: buildSlide 1.6s ease-in-out infinite alternate; }
 @keyframes buildSlide { from { margin-left: 0; } to { margin-left: 60%; } }
+
+/* What-If Calculator (old-app style) */
+.whatif-inputs { display: flex; gap: 10px; flex-wrap: wrap; }
+.mini-input { flex: 1; min-width: 100px; background: var(--bg-soft); border: 1px solid var(--border); color: var(--text); padding: 11px 12px; border-radius: 10px; font: inherit; font-weight: 700; outline: none; transition: 0.2s; }
+.mini-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+.condo-toggle { display: flex; align-items: center; gap: 8px; font-size: 0.78rem; color: var(--text-dim); margin-top: 12px; cursor: pointer; }
+.condo-toggle input { accent-color: var(--accent); }
+.whatif-result-box { margin-top: 14px; font-size: 0.85rem; padding: 12px 14px; background: var(--bg-soft); border: 1px solid var(--border); border-radius: 12px; line-height: 1.5; }

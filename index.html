@@ -326,14 +326,15 @@
                             <div id="bm-subjects" class="bm-list"></div>
                         </div>
                         <div class="panel glass">
-                            <div class="panel-head"><h3><i class="fa-solid fa-shoe-prints"></i> What if I skip…</h3></div>
-                            <p class="sub" style="margin:0 0 12px 0">If you bunk <b id="bm-whatif-n">1</b> more class(es) <b>overall</b>:</p>
-                            <input type="range" id="bunk-days" class="bm-slider" min="0" max="20" value="1">
-                            <div class="whatif-result">
-                                <span>New overall attendance</span>
-                                <b id="bm-after">—</b>
-                                <span id="bm-verdict" class="bm-chip good">—</span>
+                            <div class="panel-head"><h3><i class="fa-solid fa-calculator"></i> What-If Calculator</h3></div>
+                            <p class="sub" style="margin:0 0 12px 0">Simulate future bunks correctly.</p>
+                            <div class="whatif-inputs">
+                                <input type="number" id="whatif-classes-input" placeholder="Classes" min="0" class="mini-input">
+                                <input type="number" id="whatif-days-input" placeholder="Days" min="0" class="mini-input">
                             </div>
+                            <label class="condo-toggle"><input type="checkbox" id="condonation-toggle"> Medical condonation (65% target)</label>
+                            <button id="whatif-btn" class="btn-primary btn-block" style="margin-top:12px"><i class="fa-solid fa-flask"></i> Simulate</button>
+                            <div id="whatif-result" class="whatif-result-box" style="display:none"></div>
                         </div>
                     </div>
                 </div>
