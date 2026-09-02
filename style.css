@@ -693,6 +693,12 @@ input, select { font-family: inherit; }
 .maintenance-card h2 { display: inline-block; background: linear-gradient(120deg, #6d5efc, #38bdf8, #34d399, #6d5efc); background-size: 300% auto; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: shimmerText 5s linear infinite; }
 @keyframes shimmerText { to { background-position: 300% center; } }
 .maint-loader span { box-shadow: 0 0 16px rgba(109,94,252,0.5); }
+/* Helmet tap game */
+.tap-count { position: absolute; top: -6px; right: -6px; min-width: 24px; height: 24px; border-radius: 999px; background: var(--danger); color: #fff; font-size: 0.68rem; font-weight: 800; display: none; align-items: center; justify-content: center; padding: 0 6px; box-shadow: 0 0 14px rgba(248,113,113,0.6); }
+.maint-ico.blast { animation: maintBlast 0.7s cubic-bezier(0.22,1,0.36,1) forwards !important; }
+@keyframes maintBlast { to { transform: translate(-50%, -50%) scale(2.2); opacity: 0; } }
+.maint-blast { position: absolute; width: auto; font-size: 1rem; color: var(--warn); pointer-events: none; transform: translate(-50%, -50%); animation: blastFly 1.4s cubic-bezier(0.22,1,0.36,1) forwards; text-shadow: 0 0 8px rgba(251,191,36,0.8); }
+@keyframes blastFly { to { transform: translate(-50%, -50%) translate(calc(cos(var(--ang)) * 130px), calc(sin(var(--ang)) * 130px)) scale(0.4); opacity: 0; } }
 @media (max-width: 480px) { .maint-glow-ring { width: 60vmin; height: 60vmin; } }
 .view.active .quick-tile:nth-child(1) { animation-delay: 0.15s; }
 .view.active .quick-tile:nth-child(2) { animation-delay: 0.22s; }

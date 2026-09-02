@@ -1383,18 +1383,62 @@ $('logout-btn')?.addEventListener('click', logout);
 $('booster-classes')?.addEventListener('input', updateBooster);
 $('booster-days')?.addEventListener('input', updateBooster);
 
-// Maintenance easter egg: tap the helmet
+// Maintenance easter egg: tap the helmet — it grows, then BLASTS apart 🎉
 let _maintTaps = 0;
+let _maintBlast = false;
+const MAINT_LINES = [
+  'We\'re secretly upgrading you to a better hooman 🦾',
+  'Did you know? This helmet has seen things. 🪖',
+  'Almost there… the hamsters are recharging 🐹',
+  'Breakdancing with the server gremlins 💃',
+  'Warning: Maintenance fairy detected 🧚',
+  'Counting backwards from 3… 2… 1… still here 😌',
+  'Your patience is legendary. Keep going! 🏅'
+];
 $('maint-ico')?.addEventListener('click', () => {
   const el = $('maint-ico');
-  if (!el) return;
+  const blip = $('maint-tap-count');
+  if (!el || _maintBlast) return;
+  // restart spin
   el.classList.remove('spin');
-  void el.offsetWidth; // restart the spin animation
+  void el.offsetWidth;
   el.classList.add('spin');
+  // grow a bit per tap (1x → 2x over 5 taps)
   _maintTaps++;
-  if (_maintTaps === 5) {
+  const scale = 1 + (_maintTaps * 0.2);
+  el.style.transform = `translate(-50%, -50%) scale(${scale})`;
+  if (blip) {
+    blip.textContent = `${_maintTaps}/7`;
+    blip.style.display = 'flex';
+  }
+  if (_maintTaps >= 7) {
+    _maintBlast = true;
+    el.classList.add('blast');
     el.classList.add('party');
-    toast('🏆 Achievement unlocked: Patience Master');
+    if (blip) blip.style.display = 'none';
+    // random funny line + burst of particles
+    const line = MAINT_LINES[Math.floor(Math.random() * MAINT_LINES.length)];
+    toast('💥 ' + line);
+    const sc = $('maint-scene');
+    if (sc) {
+      for (let i = 0; i < 14; i++) {
+        const p = document.createElement('span');
+        p.className = 'maint-blast';
+        p.textContent = ['✦', '✧', '🔧', '⚙️', '❖', '·'][i % 6];
+        p.style.setProperty('--ang', (i * 360 / 14) + 'deg');
+        p.style.left = '50%';
+        p.style.top = '50%';
+        sc.appendChild(p);
+        setTimeout(() => p.remove(), 1400);
+      }
+    }
+    setTimeout(() => {
+      el.classList.remove('blast', 'spin');
+      el.style.transform = '';
+      _maintTaps = 0;
+      _maintBlast = false;
+      if (blip) blip.style.display = 'none';
+    }, 1500);
   }
 });
 
