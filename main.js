@@ -308,6 +308,12 @@ function logout(manual = true) {
   // Reset nav highlight to Home for the next session
   document.querySelectorAll('.nav-item').forEach(n =>
     n.classList.toggle('active', n.getAttribute('data-view') === 'view-home'));
+  // Force-refresh a few seconds after logout so everything comes back brand-new
+  if (manual) {
+    setTimeout(() => {
+      if (!state.token) location.reload(); // skipped if they signed back in during the wait
+    }, 3000);
+  }
 }
 window.logout = logout;
 
