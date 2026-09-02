@@ -1386,8 +1386,11 @@ $('booster-classes')?.addEventListener('input', updateBooster);
 $('booster-days')?.addEventListener('input', updateBooster);
 
 // Maintenance easter egg: tap the helmet — it grows, then BLASTS apart 🎉
+// Pop threshold is random (3–16 taps) and never shown. On pop, an animated
+// speech-bubble quote appears near the helmet.
 let _maintTaps = 0;
 let _maintBlast = false;
+let _maintPopAt = 3 + Math.floor(Math.random() * 14); // 3–16 taps, random
 const MAINT_LINES = [
   'We\'re polishing everything to a mirror shine ✨',
   'Almost there — building something great for you 🚀',
@@ -1398,27 +1401,27 @@ const MAINT_LINES = [
 ];
 $('maint-ico')?.addEventListener('click', () => {
   const el = $('maint-ico');
-  const blip = $('maint-tap-count');
   if (!el || _maintBlast) return;
   // restart spin
   el.classList.remove('spin');
   void el.offsetWidth;
   el.classList.add('spin');
-  // grow a bit per tap (1x → 2x over 5 taps)
+  // grow a bit per tap (cap at ~2.3x so 16 taps never goes crazy)
   _maintTaps++;
-  const scale = 1 + (_maintTaps * 0.2);
+  const scale = Math.min(1 + (_maintTaps * 0.15), 2.3);
   el.style.transform = `translate(-50%, -50%) scale(${scale})`;
-  if (blip) {
-    blip.textContent = `${_maintTaps}/7`;
-    blip.style.display = 'flex';
-  }
-  if (_maintTaps >= 7) {
+  if (_maintTaps >= _maintPopAt) {
     _maintBlast = true;
     el.classList.add('blast');
     el.classList.add('party');
-    if (blip) blip.style.display = 'none';
-    // random funny line + burst of particles
+    // animated speech-bubble quote (removes any previous one first)
+    document.querySelectorAll('.maint-quote').forEach(q => q.remove());
     const line = MAINT_LINES[Math.floor(Math.random() * MAINT_LINES.length)];
+    const quote = document.createElement('div');
+    quote.className = 'maint-quote';
+    quote.textContent = line;
+    $('maintenance-overlay')?.appendChild(quote);
+    setTimeout(() => quote.remove(), 4200);
     toast('💥 ' + line);
     const sc = $('maint-scene');
     if (sc) {
@@ -1434,11 +1437,11 @@ $('maint-ico')?.addEventListener('click', () => {
       }
     }
     setTimeout(() => {
-      el.classList.remove('blast', 'spin');
+      el.classList.remove('blast', 'spin', 'party');
       el.style.transform = '';
       _maintTaps = 0;
       _maintBlast = false;
-      if (blip) blip.style.display = 'none';
+      _maintPopAt = 3 + Math.floor(Math.random() * 14); // randomize for next round
     }, 1500);
   }
 });

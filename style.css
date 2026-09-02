@@ -700,6 +700,49 @@ input, select { font-family: inherit; }
 .maint-blast { position: absolute; width: auto; font-size: 1rem; color: var(--warn); pointer-events: none; transform: translate(-50%, -50%); animation: blastFly 1.4s cubic-bezier(0.22,1,0.36,1) forwards; text-shadow: 0 0 8px rgba(251,191,36,0.8); }
 @keyframes blastFly { to { transform: translate(-50%, -50%) translate(calc(cos(var(--ang)) * 130px), calc(sin(var(--ang)) * 130px)) scale(0.4); opacity: 0; } }
 @media (max-width: 480px) { .maint-glow-ring { width: 60vmin; height: 60vmin; } }
+/* Animated quote bubble on maintenance pop */
+.maint-quote {
+  position: absolute;
+  left: 50%;
+  top: 24%;
+  transform: translateX(-50%);
+  max-width: min(320px, 82vw);
+  background: rgba(7, 7, 13, 0.92);
+  border: 1px solid var(--accent);
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 12px 18px;
+  border-radius: 16px;
+  text-align: center;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45), 0 0 22px var(--accent-glow);
+  z-index: 10;
+  animation: quotePop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both, quoteFloat 4s ease-in-out infinite;
+}
+.maint-quote::after {
+  content: '';
+  position: absolute;
+  bottom: -10px;
+  left: 50%;
+  transform: translateX(-50%) rotate(45deg);
+  width: 16px;
+  height: 16px;
+  background: rgba(7, 7, 13, 0.92);
+  border-right: 1px solid var(--accent);
+  border-bottom: 1px solid var(--accent);
+}
+@keyframes quotePop {
+  0% { opacity: 0; transform: translateX(-50%) scale(0.4) translateY(18px); }
+  60% { opacity: 1; transform: translateX(-50%) scale(1.05) translateY(-4px); }
+  100% { opacity: 1; transform: translateX(-50%) scale(1) translateY(0); }
+}
+@keyframes quoteFloat {
+  0%, 100% { margin-top: 0; }
+  50% { margin-top: -8px; }
+}
+@media (max-width: 480px) {
+  .maint-quote { top: 18%; font-size: 0.82rem; padding: 10px 14px; }
+}
 .view.active .quick-tile:nth-child(1) { animation-delay: 0.15s; }
 .view.active .quick-tile:nth-child(2) { animation-delay: 0.22s; }
 .view.active .quick-tile:nth-child(3) { animation-delay: 0.29s; }
