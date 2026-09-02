@@ -1377,6 +1377,21 @@ $('logout-btn')?.addEventListener('click', logout);
 $('booster-classes')?.addEventListener('input', updateBooster);
 $('booster-days')?.addEventListener('input', updateBooster);
 
+// Maintenance easter egg: tap the helmet
+let _maintTaps = 0;
+$('maint-ico')?.addEventListener('click', () => {
+  const el = $('maint-ico');
+  if (!el) return;
+  el.classList.remove('spin');
+  void el.offsetWidth; // restart the spin animation
+  el.classList.add('spin');
+  _maintTaps++;
+  if (_maintTaps === 5) {
+    el.classList.add('party');
+    toast('🏆 Achievement unlocked: Patience Master');
+  }
+});
+
 document.querySelectorAll('#attendance-seg .seg-btn').forEach(b => {
   b.addEventListener('click', () => switchAttendanceSeg(b.dataset.seg));
 });

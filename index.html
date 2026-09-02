@@ -444,11 +444,24 @@
     </div>
 
     <div id="maintenance-overlay" class="maintenance-overlay" style="display:none">
+        <div class="maint-bg" aria-hidden="true">
+            <div class="maint-blob mb1"></div>
+            <div class="maint-blob mb2"></div>
+            <div class="maint-blob mb3"></div>
+        </div>
         <div class="maintenance-card glass">
-            <span class="maint-ico"><i class="fa-solid fa-screwdriver-wrench"></i></span>
+            <div class="maint-scene">
+                <span class="maint-float mf1"><i class="fa-solid fa-gear"></i></span>
+                <span class="maint-float mf2"><i class="fa-solid fa-wrench"></i></span>
+                <span class="maint-float mf3"><i class="fa-solid fa-hammer"></i></span>
+                <span class="maint-float mf4"><i class="fa-solid fa-screwdriver-wrench"></i></span>
+                <span class="maint-ico" id="maint-ico" title="tap me"><i class="fa-solid fa-helmet-safety"></i></span>
+            </div>
             <h2>We'll be right back</h2>
-            <p>MVSR Sync is under maintenance. Hang tight while we make things better.</p>
+            <p>MVSR Sync is under maintenance. Stretch, grab a chai — we're making things better for you.</p>
+            <div class="maint-loader" aria-hidden="true"><span></span><span></span><span></span></div>
             <div id="maint-timer" class="maint-timer"></div>
+            <small class="maint-hint">psst… tap the helmet 👆</small>
         </div>
     </div>
 
