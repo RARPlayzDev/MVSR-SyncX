@@ -305,6 +305,12 @@ function logout(manual = true) {
   const d = $('dashboard-screen');
   if (d) d.classList.remove('active'); // force the login screen to actually show
   showScreen('login-screen');
+  // Reset the login button — it may have been left in "Syncing..." state
+  const lb = $('login-btn');
+  if (lb) {
+    lb.disabled = false;
+    lb.innerHTML = '<span>Sync In</span><i class="fa-solid fa-arrow-right-to-bracket"></i>';
+  }
   // Reset nav highlight to Home for the next session
   document.querySelectorAll('.nav-item').forEach(n =>
     n.classList.toggle('active', n.getAttribute('data-view') === 'view-home'));
