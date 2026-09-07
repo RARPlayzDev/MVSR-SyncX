@@ -512,7 +512,7 @@ function renderPredictions(overall) {
   if (!box) return;
   const held = overall.held, attended = overall.attended;
   const need75 = Math.max(0, Math.ceil(3 * held - 4 * attended));
-  const need85 = Math.max(0, Math.ceil(17 * held - 20 * attended));
+  const need85 = Math.max(0, Math.ceil((17 * held - 20 * attended) / 3));
   const canSkip75 = Math.max(0, Math.floor((attended - 0.75 * held) / 0.75));
   const cards = [
     { label: 'To reach 75%', val: need75, cls: need75 === 0 ? 'good' : 'warn', icon: need75 > 0 ? 'fa-triangle-exclamation' : 'fa-circle-check', col: need75 === 0 ? 'success' : 'warn' },
@@ -537,7 +537,7 @@ function subjectCard(s, clickable) {
   const cls = attColor(pct);
   const click = clickable ? ` onclick="openSubjectHistory(${s._i})" style="cursor:pointer"` : '';
   const need75 = Math.max(0, Math.ceil(3 * s.held - 4 * s.attended));
-  const need85 = Math.max(0, Math.ceil(17 * s.held - 20 * s.attended));
+  const need85 = Math.max(0, Math.ceil((17 * s.held - 20 * s.attended) / 3));
   let goalTag = '';
   if (pct >= 85) {
     goalTag = `<span class="att-tag att-ok"><i class="fa-solid fa-check"></i> Above 85%</span>`;
