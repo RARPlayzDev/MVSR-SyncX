@@ -260,13 +260,18 @@
 <div id="view-results" class="view">
                     <div class="view-head">
                         <h1>Results</h1>
-                        <p class="sub">Semester results from the university portal</p>
+                        <p class="sub">Your official semester results from Skolo</p>
                     </div>
-                    <div class="panel glass building-panel">
-                        <div class="building-badge"><i class="fa-solid fa-hammer"></i> BUILDING SOMETHING NEW</div>
-                        <h2>Results are getting an upgrade</h2>
-                        <p class="sub">We're rebuilding this space into something better — faster, cleaner and more useful. It'll be worth the wait.</p>
-                        <div class="building-bar"><span></span></div>
+                    <div class="panel glass">
+                        <div id="marks-fetch-prompt" class="marks-fetch-prompt">
+                            <div class="marks-fetch-ico"><i class="fa-solid fa-graduation-cap"></i></div>
+                            <p>We'll securely log you into Skolo to pull your result cards.</p>
+                            <button id="fetch-sem-results-btn" class="btn-primary"><i class="fa-solid fa-cloud-arrow-down"></i> Fetch Results</button>
+                        </div>
+                        <div id="sem-results-loading" class="loading-block" style="display:none">
+                            <div class="spinner"></div><p>Communicating securely with Skolo...</p>
+                        </div>
+                        <div id="sem-results-container" class="sem-results-list"></div>
                     </div>
                 </div>
 

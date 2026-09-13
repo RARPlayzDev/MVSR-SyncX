@@ -807,3 +807,5 @@ input, select { font-family: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+.marks-fetch-ico { display: inline-flex; align-items: center; justify-content: center; width: 58px; height: 58px; border-radius: 18px; background: var(--accent-gradient); color: #fff; font-size: 1.4rem; margin-bottom: 14px; box-shadow: 0 10px 26px var(--accent-glow); }

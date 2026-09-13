@@ -192,6 +192,7 @@ function switchView(targetId) {
   if (targetId === 'view-attendance' && state.attendance) switchAttendanceSeg('overall');
   if (targetId === 'view-more') {}
   if (targetId === 'view-gpacalculator') initGPA();
+  if (targetId === 'view-results' && state.lastResults) renderSemesterResults(state.lastResults);
   if (targetId === 'view-profile') renderProfile();
   if (targetId === 'view-holidayplanner') loadAlmanac(true);
 }
