@@ -1,5 +1,5 @@
-/* ============================================================
-   MVSR Sync — CampX Edition · main app logic
+﻿/* ============================================================
+   MVSR Sync â€” CampX Edition Â· main app logic
    ============================================================ */
 
 const $ = (id) => document.getElementById(id);
@@ -10,7 +10,7 @@ const state = {
   remember: localStorage.getItem('campx_remember') !== 'false',
   attendance: null,
   timetableCache: new Map(),
-  ttMarks: {}, // dateKey → { normSubject: 'present'|'absent' } from CampX sessions
+  ttMarks: {}, // dateKey â†’ { normSubject: 'present'|'absent' } from CampX sessions
   selectedDate: new Date(),
   currentTheme: localStorage.getItem('campx_theme') || 'dark',
   lastResults: null,
@@ -36,14 +36,14 @@ function loadCreds() {
 }
 function clearCreds() { localStorage.removeItem(CREDS_KEY); }
 
-// ---------- Shared Supabase client (module cached — imported once) ----------
+// ---------- Shared Supabase client (module cached â€” imported once) ----------
 let _sbClientPromise = null;
 function supabaseClient() {
   if (!_sbClientPromise) {
     _sbClientPromise = import('https://esm.sh/@supabase/supabase-js@2')
       .then(mod => mod.createClient(
-        'https://wfhljtpgwopbuxaasfzw.supabase.co',
-        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndmaGxqdHBnd29wYnV4YWFzZnp3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU0MDg2MDgsImV4cCI6MjA5MDk4NDYwOH0.I1WatYsjQUvmgZ1WYLxzg4XMfa0tShCvDEb1KIBbLPw'
+        import.meta.env.VITE_SUPABASE_URL,
+        import.meta.env.VITE_SUPABASE_ANON_KEY
       ))
       .catch(err => { _sbClientPromise = null; throw err; });
   }
@@ -52,7 +52,7 @@ function supabaseClient() {
 
 // ---------- App config (admin-managed: maintenance, countdown, final day, gates) ----------
 async function loadAppConfig() {
-  if (state._configLoaded) return; // idempotent — boot runs it once, early
+  if (state._configLoaded) return; // idempotent â€” boot runs it once, early
   state._configLoaded = true;
   try {
     const json = await fetch('/api/app-config').then(r => r.json());
@@ -231,7 +231,7 @@ async function doLogin(username, password, remember) {
   state.token = json.token;
   state.cookieString = json.cookieString || null;
   state.profile = json.profile || {};
-  localStorage.removeItem('campx_signed_out'); // they signed in again — allow auto-restore
+  localStorage.removeItem('campx_signed_out'); // they signed in again â€” allow auto-restore
   if (remember) {
     saveCreds(username, password);
     localStorage.setItem('campx_token', state.token);
@@ -306,7 +306,7 @@ function logout(manual = true) {
   const d = $('dashboard-screen');
   if (d) d.classList.remove('active'); // force the login screen to actually show
   showScreen('login-screen');
-  // Reset the login button — it may have been left in "Syncing..." state
+  // Reset the login button â€” it may have been left in "Syncing..." state
   const lb = $('login-btn');
   if (lb) {
     lb.disabled = false;
@@ -327,7 +327,7 @@ window.logout = logout;
 // ---------- Profile render ----------
 function renderProfile() {
   const p = state.profile || {};
-  const set = (el, v) => { if ($(el)) $(el).textContent = v || '—'; };
+  const set = (el, v) => { if ($(el)) $(el).textContent = v || 'â€”'; };
   set('profile-name', p.name);
   set('profile-section', p.section);
   set('profile-roll', p.roll);
@@ -437,7 +437,7 @@ async function loadAttendance(force = false) {
     json = await api(`/api/attendance${cr ? `?classroomId=${encodeURIComponent(cr)}` : ''}`);
     if (!json.success) throw new Error(json.error || 'Failed');
   } catch (err) {
-    // Only FETCH failures should toast — never render errors
+    // Only FETCH failures should toast â€” never render errors
     if (err.message !== 'Session expired') toast('Could not load attendance', true);
     return;
   }
@@ -480,7 +480,7 @@ function renderAttendanceHome() {
     setRing($('overall-ring'), d.overall.percentage);
     $('overall-ring').style.stroke = `var(--${attColor(d.overall.percentage)})`;
   }
-  set('class-avg', d.classAverage != null ? fmtPct(d.classAverage) + '%' : '—');
+  set('class-avg', d.classAverage != null ? fmtPct(d.classAverage) + '%' : 'â€”');
   renderPredictions(d.overall);
   updateBooster();
 }
@@ -492,7 +492,7 @@ function updateBooster() {
   const set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
   const cls = parseInt($('booster-classes')?.value) || 0;
   const days = parseInt($('booster-days')?.value) || 0;
-  const extra = Math.max(0, cls) + Math.max(0, days) * 6; // ≈6 classes per working day
+  const extra = Math.max(0, cls) + Math.max(0, days) * 6; // â‰ˆ6 classes per working day
   const newHeld = o.held + extra;
   const after = newHeld > 0 ? ((o.attended + extra) / newHeld) * 100 : 0;
   set('booster-now', fmtPct(o.percentage) + '%');
@@ -500,7 +500,7 @@ function updateBooster() {
   const delta = after - o.percentage;
   const chip = $('booster-delta');
   if (chip) {
-    if (extra === 0) { chip.textContent = '—'; chip.className = 'bm-chip good'; }
+    if (extra === 0) { chip.textContent = 'â€”'; chip.className = 'bm-chip good'; }
     else {
       chip.textContent = (delta >= 0 ? '+' : '') + fmtPct(delta) + '%';
       chip.className = 'bm-chip ' + (delta > 0 ? 'good' : 'warn');
@@ -553,7 +553,7 @@ function subjectCard(s, clickable) {
       <div class="subject-top">
         <strong>${escapeHtml(s.subject || 'Unknown')}</strong>
       </div>
-      <small>${escapeHtml(s.code || '')} · ${s.held} held</small>
+      <small>${escapeHtml(s.code || '')} Â· ${s.held} held</small>
       <div class="subject-bar"><div class="subject-bar-fill bar-${cls}" style="width:${Math.min(100, pct)}%"></div></div>
       <div class="subject-bottom">
         <span class="att-attended"><i class="fa-solid fa-user-check"></i> ${s.attended}/${s.held}</span>
@@ -647,7 +647,7 @@ function fetchTimetableJson(dateKey, force = false) {
       if (json.success) {
         state.ttMarks[dateKey] = json.marks || {};
         state.timetableCache.set(dateKey, { data: json });
-        // Whole-month payload → pre-cache every date so switching is instant
+        // Whole-month payload â†’ pre-cache every date so switching is instant
         if (json.month && typeof json.month === 'object') {
           for (const [ds, day] of Object.entries(json.month)) {
             const wd = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date(ds + 'T00:00:00').getUTCDay()];
@@ -663,11 +663,11 @@ function fetchTimetableJson(dateKey, force = false) {
   return promise;
 }
 
-// Timetable VIEW — renders the selected date only
+// Timetable VIEW â€” renders the selected date only
 async function loadTimetable(force = false) {
   const section = state.profile?.section;
   const cont = $('timetable-container');
-  if (!section) { if (cont) cont.innerHTML = '<div class="empty-state">Section unknown — timetable unavailable</div>'; return; }
+  if (!section) { if (cont) cont.innerHTML = '<div class="empty-state">Section unknown â€” timetable unavailable</div>'; return; }
   const dateKey = fmtDateKey(state.selectedDate);
   const cached = state.timetableCache.get(dateKey);
   if (cached && !force) {
@@ -692,7 +692,7 @@ async function loadTimetable(force = false) {
   }
 }
 
-// HOME — always TODAY, independent of the timetable view's selected date
+// HOME â€” always TODAY, independent of the timetable view's selected date
 async function loadHomeTimetable() {
   const home = $('home-timetable');
   if (!home || !state.profile?.section) return;
@@ -721,7 +721,7 @@ function rerenderTimetables() {
     renderHomeTimetable(c.data || c);
   }
 }
-// ---------- Attendance day-marks (✓ present / ✗ absent / — no class) ----------
+// ---------- Attendance day-marks (âœ“ present / âœ— absent / â€” no class) ----------
 // Builds: { 'YYYY-MM-DD': { normalizedSubjectName: 'present' | 'absent' } }
 function normSub(s) {
   return (s || '').toString().toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -782,7 +782,7 @@ async function ensureHolidays() {
       }
       for (const x of (json.exams || [])) {
         if (!x.date) continue;
-        (exMap[x.date] = exMap[x.date] || []).push(x.name + (x.subject ? ` · ${x.subject}` : ''));
+        (exMap[x.date] = exMap[x.date] || []).push(x.name + (x.subject ? ` Â· ${x.subject}` : ''));
       }
     }
     state._holidays = map;
@@ -837,7 +837,7 @@ async function renderCalModal() {
     const key = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     const isHol = hol[key];
     const isExam = (state._exams || {})[key];
-    const tip = [isHol, isExam ? 'Exam: ' + isExam.join(', ') : ''].filter(Boolean).join(' · ');
+    const tip = [isHol, isExam ? 'Exam: ' + isExam.join(', ') : ''].filter(Boolean).join(' Â· ');
     const cls = 'cal-day' + (isHol ? ' holiday' : '') + (isExam ? ' exam' : '') + (key === todayKey ? ' today' : '') + (key === selKey ? ' selected' : '');
     let dots = '';
     if (isHol) dots += '<span class="cal-dot"></span>';
@@ -855,7 +855,7 @@ async function renderCalModal() {
       ${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => `<span>${d}</span>`).join('')}
     </div>
     <div class="cal-grid">${cells}</div>
-    <div class="cal-legend"><span class="cal-dot"></span> Holiday &nbsp;<span class="cal-dot exam-dot"></span> Exam &nbsp;·&nbsp; <span class="cal-day today today-legend">Today</span></div>`;
+    <div class="cal-legend"><span class="cal-dot"></span> Holiday &nbsp;<span class="cal-dot exam-dot"></span> Exam &nbsp;Â·&nbsp; <span class="cal-day today today-legend">Today</span></div>`;
 }
 
 function buildExamDayHTML(periods) {
@@ -867,7 +867,7 @@ function buildExamDayHTML(periods) {
       <span class="exam-day-ico"><i class="fa-solid fa-file-pen"></i></span>
       <div>
         <strong>Examinations scheduled</strong>
-        <small>${count > 1 ? count + ' exams today' : '1 exam today'} · Regular classes are suspended</small>
+        <small>${count > 1 ? count + ' exams today' : '1 exam today'} Â· Regular classes are suspended</small>
       </div>
     </div>
     ${keys.map(k => {
@@ -878,7 +878,7 @@ function buildExamDayHTML(periods) {
         <div class="exam-time">${escapeHtml(k)}</div>
         <div class="exam-info">
           <strong>${escapeHtml(p.subject || p.examName || 'Exam')}</strong>
-          <small>${p.room ? '📍 Room ' + escapeHtml(p.room) : '📍 Venue as per hall ticket'}</small>
+          <small>${p.room ? 'ðŸ“ Room ' + escapeHtml(p.room) : 'ðŸ“ Venue as per hall ticket'}</small>
         </div>
         ${kind ? '<span class="exam-kind">' + escapeHtml(kind) + '</span>' : ''}
       </div>`;
@@ -917,7 +917,7 @@ function renderTimetable(data) {
     return;
   }
   if (!keys.length) {
-    cont.innerHTML = '<div class="empty-state"><i class="fa-solid fa-umbrella-beach"></i>No classes scheduled — enjoy your day off</div>';
+    cont.innerHTML = '<div class="empty-state"><i class="fa-solid fa-umbrella-beach"></i>No classes scheduled â€” enjoy your day off</div>';
     return;
   }
   if (isExamDay(data, periods)) {
@@ -933,8 +933,8 @@ function renderTimetable(data) {
     <div class="period-card glass${p.examName ? ' exam' : ''}">
       <div class="period-time">${escapeHtml(k)}</div>
       <div class="period-info">
-        <strong>${escapeHtml(p.subject || '—')}</strong>
-        <small>${p.examName ? 'Exam · ' : ''}${escapeHtml(p.room || '')}</small>
+        <strong>${escapeHtml(p.subject || 'â€”')}</strong>
+        <small>${p.examName ? 'Exam Â· ' : ''}${escapeHtml(p.room || '')}</small>
       </div>
       ${mark}
       ${p.examName ? '<span class="period-tag" style="background:rgba(251,191,36,0.15);color:var(--warn)">EXAM</span>' : (p.isModified ? '<span class="period-tag" style="background:rgba(56,189,248,0.15);color:var(--icon-blue)">UPDATED</span>' : '')}
@@ -959,7 +959,7 @@ function renderHomeTimetable(data) {
     return;
   }
   updateTodayStats(keys.length, keys.length ? (isExamDay(data, periods) ? 'exams scheduled' : 'classes scheduled') : 'off day');
-  if (!keys.length) { home.innerHTML = '<div class="empty-state"><i class="fa-solid fa-umbrella-beach"></i>No classes scheduled — enjoy your day off</div>'; return; }
+  if (!keys.length) { home.innerHTML = '<div class="empty-state"><i class="fa-solid fa-umbrella-beach"></i>No classes scheduled â€” enjoy your day off</div>'; return; }
   if (isExamDay(data, periods)) { home.innerHTML = buildExamDayHTML(periods); return; }
   home.innerHTML = keys.map(k => {
     const p = periods[k];
@@ -967,7 +967,7 @@ function renderHomeTimetable(data) {
     return `
     <div class="period-card glass">
       <div class="period-time">${escapeHtml(k)}</div>
-      <div class="period-info"><strong>${escapeHtml(p.subject || '—')}</strong><small>${escapeHtml(p.room || '')}</small></div>
+      <div class="period-info"><strong>${escapeHtml(p.subject || 'â€”')}</strong><small>${escapeHtml(p.room || '')}</small></div>
       ${mark}
     </div>`;
   }).join('');
@@ -1005,7 +1005,7 @@ function openSubjectHistory(idx) {
   if (!s) return;
   $('subject-history-modal').style.display = 'flex';
   $('history-subject-name').textContent = s.subject || 'Subject';
-  $('history-subject-stats').textContent = `${s.attended}/${s.held} · ${fmtPct(s.percentage)}%`;
+  $('history-subject-stats').textContent = `${s.attended}/${s.held} Â· ${fmtPct(s.percentage)}%`;
   const hist = s.history || [];
   const list = $('history-list');
   if (!hist.length) {
@@ -1041,13 +1041,13 @@ async function loadAlmanac(inPlanner = false) {
     const typeIcon = { Holiday: ['fa-umbrella-beach', 'holiday'], Exam: ['fa-graduation-cap', 'exam'], Classroom: ['fa-school', 'classroom'], Event: ['fa-star', 'event'] };
     target.innerHTML = data.map(e => {
       const [icon, cls] = typeIcon[e.type] || ['fa-star', 'event'];
-      const range = e.end_date && e.end_date !== e.start_date ? ` → ${e.end_date}` : '';
+      const range = e.end_date && e.end_date !== e.start_date ? ` â†’ ${e.end_date}` : '';
       return `
       <div class="almanac-event">
         <div class="almanac-dot ${cls}"><i class="fa-solid ${icon}"></i></div>
         <div class="almanac-card">
           <strong>${escapeHtml(e.title)}</strong>
-          <small>${escapeHtml(e.start_date)}${range} · ${escapeHtml(e.type)}</small>
+          <small>${escapeHtml(e.start_date)}${range} Â· ${escapeHtml(e.type)}</small>
         </div>
       </div>`;
     }).join('');
@@ -1211,8 +1211,8 @@ function renderBunkMeter() {
   }
 }
 
-// What-If Calculator — same semantics as the original app:
-// Classes input takes priority; otherwise Days × 6. Medical condonation lowers
+// What-If Calculator â€” same semantics as the original app:
+// Classes input takes priority; otherwise Days Ã— 6. Medical condonation lowers
 // the target to 65%. Warns with the exact number of classes needed to recover.
 function simulateWhatIf() {
   const o = state.attendance?.overall;
@@ -1237,18 +1237,18 @@ function simulateWhatIf() {
 
   resEl.style.display = 'block';
   if (percentageAfterBunking >= targetPerc) {
-    resEl.innerHTML = `✅ You can bunk! Overall will drop to <strong style="color:var(--success)">${percentageAfterBunking.toFixed(2)}%</strong>`;
+    resEl.innerHTML = `âœ… You can bunk! Overall will drop to <strong style="color:var(--success)">${percentageAfterBunking.toFixed(2)}%</strong>`;
     resEl.style.borderColor = 'var(--success)';
   } else {
     const requiredToRecover = Math.max(0, Math.ceil((targetPerc / 100 * newHeld - o.attended) / (1 - targetPerc / 100)));
-    resEl.innerHTML = `⚠️ Too risky. Overall will drop to <strong style="color:var(--danger)">${percentageAfterBunking.toFixed(2)}%</strong>.<br/>You would need to attend <strong>${requiredToRecover}</strong> classes to recover.`;
+    resEl.innerHTML = `âš ï¸ Too risky. Overall will drop to <strong style="color:var(--danger)">${percentageAfterBunking.toFixed(2)}%</strong>.<br/>You would need to attend <strong>${requiredToRecover}</strong> classes to recover.`;
     resEl.style.borderColor = 'var(--danger)';
   }
 }
 
 function totalNeed(held, attended, req) {
   // Closed-form: min n such that (attended + n) / (held + n) >= req.
-  // (The old while-loop spun forever when attended was 0 — froze the tab.)
+  // (The old while-loop spun forever when attended was 0 â€” froze the tab.)
   if (!held || held <= 0) return 0;
   if (attended / held >= req) return 0;
   const need = Math.ceil((req * held - attended) / (1 - req));
@@ -1330,7 +1330,7 @@ function calcGPA() {
     const g = GPA_POINTS[r.querySelector('.gpa-grade').value] ?? 0;
     points += c * g; credits += c; counted++;
   });
-  const val = credits > 0 ? (points / credits).toFixed(2) : '—';
+  const val = credits > 0 ? (points / credits).toFixed(2) : 'â€”';
   const el = $('gpa-value'); if (el) el.textContent = val;
   const sub = $('gpa-sub'); if (sub) sub.textContent = credits > 0 ? `Based on ${counted} course(s), ${credits} credits` : 'Enter credits & grades';
 }
@@ -1344,7 +1344,7 @@ function calcCGPA() {
     if (!(sg >= 0 && sg <= 10) || c <= 0) return;
     weighted += sg * c; credits += c; counted++;
   });
-  const val = credits > 0 ? (weighted / credits).toFixed(2) : '—';
+  const val = credits > 0 ? (weighted / credits).toFixed(2) : 'â€”';
   const el = $('cgpa-value'); if (el) el.textContent = val;
   const sub = $('cgpa-sub'); if (sub) sub.textContent = credits > 0 ? `Cumulative of ${counted} semester(s), ${credits} credits` : 'Enter SGPA & credits';
 }
@@ -1400,19 +1400,19 @@ $('logout-btn')?.addEventListener('click', logout);
 $('booster-classes')?.addEventListener('input', updateBooster);
 $('booster-days')?.addEventListener('input', updateBooster);
 
-// Maintenance easter egg: tap the helmet — it grows, then BLASTS apart 🎉
-// Pop threshold is random (3–16 taps) and never shown. On pop, an animated
+// Maintenance easter egg: tap the helmet â€” it grows, then BLASTS apart ðŸŽ‰
+// Pop threshold is random (3â€“16 taps) and never shown. On pop, an animated
 // speech-bubble quote appears near the helmet.
 let _maintTaps = 0;
 let _maintBlast = false;
-let _maintPopAt = 3 + Math.floor(Math.random() * 14); // 3–16 taps, random
+let _maintPopAt = 3 + Math.floor(Math.random() * 14); // 3â€“16 taps, random
 const MAINT_LINES = [
-  'We\'re polishing everything to a mirror shine ✨',
-  'Almost there — building something great for you 🚀',
-  'Your patience is legendary. Keep going! 🏅',
-  'Counting backwards from 3… 2… 1… still here 😌',
-  'Giving the servers a little coffee break ☕',
-  'Tuning the gears so everything runs buttery smooth ⚙️'
+  'We\'re polishing everything to a mirror shine âœ¨',
+  'Almost there â€” building something great for you ðŸš€',
+  'Your patience is legendary. Keep going! ðŸ…',
+  'Counting backwards from 3â€¦ 2â€¦ 1â€¦ still here ðŸ˜Œ',
+  'Giving the servers a little coffee break â˜•',
+  'Tuning the gears so everything runs buttery smooth âš™ï¸'
 ];
 $('maint-ico')?.addEventListener('click', () => {
   const el = $('maint-ico');
@@ -1437,13 +1437,13 @@ $('maint-ico')?.addEventListener('click', () => {
     quote.textContent = line;
     $('maintenance-overlay')?.appendChild(quote);
     setTimeout(() => quote.remove(), 4200);
-    toast('💥 ' + line);
+    toast('ðŸ’¥ ' + line);
     const sc = $('maint-scene');
     if (sc) {
       for (let i = 0; i < 14; i++) {
         const p = document.createElement('span');
         p.className = 'maint-blast';
-        p.textContent = ['✦', '✧', '🔧', '⚙️', '❖', '·'][i % 6];
+        p.textContent = ['âœ¦', 'âœ§', 'ðŸ”§', 'âš™ï¸', 'â–', 'Â·'][i % 6];
         p.style.setProperty('--ang', (i * 360 / 14) + 'deg');
         p.style.left = '50%';
         p.style.top = '50%';
@@ -1470,14 +1470,14 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModals(
 // Boot
 applyTheme(state.currentTheme);
 (async () => {
-  // App config FIRST — maintenance overlay must apply on the login screen too
+  // App config FIRST â€” maintenance overlay must apply on the login screen too
   await loadAppConfig();
-  // Physically logged out → stay on login (prefilled), never auto-restore
+  // Physically logged out â†’ stay on login (prefilled), never auto-restore
   if (localStorage.getItem('campx_signed_out') === '1') {
     showScreen('login-screen');
     return;
   }
-  // Instant restore: saved session → dashboard first, network later (no login flash)
+  // Instant restore: saved session â†’ dashboard first, network later (no login flash)
   if (state.token && state.profile) {
     bootDashboard();
     if (loadCreds()) {

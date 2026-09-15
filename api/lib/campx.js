@@ -1,13 +1,13 @@
-/* ============================================================
-   CampX API Client — shared serverless helper
+﻿/* ============================================================
+   CampX API Client â€” shared serverless helper
    ------------------------------------------------------------
    Handles:
-   • Adaptive login (tries candidate request payload shapes)
-   • Bearer token extraction from many possible response layouts
-   • Normalized student profile parsing
-   • Workspace / classroom resolution
-   • All-semester attendance + secondary (per-classroom) attendance
-   • Resilient JSON fetching with proper error mapping
+   â€¢ Adaptive login (tries candidate request payload shapes)
+   â€¢ Bearer token extraction from many possible response layouts
+   â€¢ Normalized student profile parsing
+   â€¢ Workspace / classroom resolution
+   â€¢ All-semester attendance + secondary (per-classroom) attendance
+   â€¢ Resilient JSON fetching with proper error mapping
    ============================================================ */
 import axios from 'axios';
 import crypto from 'node:crypto';
@@ -17,8 +17,8 @@ export const CAMPX_SITE = 'https://mvsr.campx.in';
 export const CAMPX_TENANT = 'mvsr';
 
 // Constants extracted from the official CampX web app bundle
-const CLIENT_ID = 'efa4ddab-3031-4370-ad77-46557d4f0890';
-const CLIENT_SECRET = '9KubLTSkNJMStC+Q3MhXUHPCfgbkkEb4ssyib0jfaMs=';
+const CLIENT_ID = process.env.CAMPX_CLIENT_ID;
+const CLIENT_SECRET = process.env.CAMPX_CLIENT_SECRET;
 
 // x-campx-client = base64url({clientId, iat}) . base64url(HMAC-SHA256(part, secret))
 function clientHeader() {
@@ -75,7 +75,7 @@ function buildLoginPayloads(username, password) {
       longitude: null,
       tokenType: 'WEB'
     },
-    // Fallbacks in case the DTO changes (kept cheap — only tried on 400)
+    // Fallbacks in case the DTO changes (kept cheap â€” only tried on 400)
     {
       username,
       password,
@@ -210,7 +210,7 @@ export async function campxGet(url, token, { timeout = 30000, retries = 1, heade
   throw e;
 }
 
-// Adaptive login — sends the exact payload the real CampX web app sends
+// Adaptive login â€” sends the exact payload the real CampX web app sends
 export async function campxLogin(username, password) {
   let lastError = null;
   for (const body of buildLoginPayloads(username, password)) {

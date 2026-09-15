@@ -1,13 +1,13 @@
-import { createClient } from '@supabase/supabase-js';
+﻿import { createClient } from '@supabase/supabase-js';
 import { CAMPX_ENDPOINTS, campxGet } from './lib/campx.js';
 
-const SUPABASE_URL = 'https://wfhljtpgwopbuxaasfzw.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndmaGxqdHBnd29wYnV4YWFzZnp3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU0MDg2MDgsImV4cCI6MjA5MDk4NDYwOH0.I1WatYsjQUvmgZ1WYLxzg4XMfa0tShCvDEb1KIBbLPw';
+const SUPABASE_URL = process.env.VITE_SUPABASE_URL;
+const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY;
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-// In-memory CampX timetable cache (per session token) — survives warm invocations,
+// In-memory CampX timetable cache (per session token) â€” survives warm invocations,
 // so switching months/dates usually skips the CampX roundtrip entirely.
 const TT_CACHE_TTL = 5 * 60 * 1000;
 let ttCache = { key: null, campx: null, at: 0 };
@@ -29,7 +29,7 @@ function statusOf(st) {
 // Normalize the CampX classroom-timetables payload.
 // Real shape (verified): array of sessions, each = one held class:
 //   { sessionDate, fromTime, toTime, subject: {name}, studentAttendance: {status} }
-// → { byDate: { 'YYYY-MM-DD': [sorted session items] }, byDay: { Monday: {slot: {...}} } }
+// â†’ { byDate: { 'YYYY-MM-DD': [sorted session items] }, byDay: { Monday: {slot: {...}} } }
 function normalizeCampxSessions(raw) {
   const b = raw?.data ?? raw;
   const entries = Array.isArray(b) ? b
@@ -45,7 +45,7 @@ function normalizeCampxSessions(raw) {
     const dateStr = String(s.sessionDate || s.date || s.session_date || '').slice(0, 10);
     const start = String(s.fromTime || s.startTime || s.start_time || '').slice(0, 5);
     const end = String(s.toTime || s.endTime || s.end_time || '').slice(0, 5);
-    const subject = s.subject?.name || s.subjectName || s.courseName || (typeof s.subject === 'string' ? s.subject : '') || '—';
+    const subject = s.subject?.name || s.subjectName || s.courseName || (typeof s.subject === 'string' ? s.subject : '') || 'â€”';
     const item = {
       slot: (start && end) ? `${start}-${end}` : (s.timeSlot || s.slot || `Period ${s.periodNo ?? '?'}`),
       subject,
@@ -90,7 +90,7 @@ export default async function(req, res) {
     const dateStr = date || targetDate.toISOString().split('T')[0];
 
     // 1. Holidays for the WHOLE MONTH (almanacs table: type 'Holiday', single or range)
-    //    — one query covers the requested date and every date in the month map below.
+    //    â€” one query covers the requested date and every date in the month map below.
     const monthStart = dateStr.slice(0, 8) + '01';
     const [y, m] = dateStr.split('-').map(Number);
     const monthEnd = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
@@ -98,7 +98,7 @@ export default async function(req, res) {
       supabase.from('almanacs').select('*').eq('type', 'Holiday')
         .lte('start_date', monthEnd)
         .or(`end_date.is.null,end_date.gte.${monthStart}`),
-      // Legacy holidays table — this is what the admin console's Holidays tab writes
+      // Legacy holidays table â€” this is what the admin console's Holidays tab writes
       supabase.from('holidays').select('*')
         .gte('holiday_date', monthStart)
         .lte('holiday_date', monthEnd)
@@ -166,11 +166,11 @@ export default async function(req, res) {
 
     if (token) {
       try {
-        // Warm-invocation memory cache: same token within TTL → zero CampX calls
+        // Warm-invocation memory cache: same token within TTL â†’ zero CampX calls
         if (ttCache.campx && ttCache.key === token && (Date.now() - ttCache.at) < TT_CACHE_TTL) {
           campx = ttCache.campx;
         } else {
-          // Verified: /classroom-timetables needs NO params — the session identifies
+          // Verified: /classroom-timetables needs NO params â€” the session identifies
           // the student. classroomId param kept as a fallback attempt only.
           let tt = await campxGet(CAMPX_ENDPOINTS.classroomTimetables, token, { timeout: 25000, retries: 0 }).catch(() => null);
           campx = tt && normalizeCampxSessions(tt);
@@ -218,7 +218,7 @@ export default async function(req, res) {
           }
           if (periods) monthMap[ds] = { periods, marks: mk };
         }
-        // Exam day: classwork is suspended — REPLACE periods with the exam schedule
+        // Exam day: classwork is suspended â€” REPLACE periods with the exam schedule
         const exList = examsMap[ds];
         if (exList && exList.length) {
           const examPeriods = {};
@@ -242,7 +242,7 @@ export default async function(req, res) {
       basePeriods = { ...(timetable?.periods || {}) };
     }
 
-    // Exam day: classwork suspended — show ONLY the exam schedule, never classes
+    // Exam day: classwork suspended â€” show ONLY the exam schedule, never classes
     const dateExams = examsMap[dateStr];
     if (dateExams && dateExams.length) {
       const examPeriods = {};
@@ -255,11 +255,11 @@ export default async function(req, res) {
       source = 'exams';
     }
 
-    // 4. Apply Exceptions — only when classes actually exist to modify
+    // 4. Apply Exceptions â€” only when classes actually exist to modify
     //    (never fabricate classes on off days, never on exam days)
     if (exceptions && exceptions.length > 0 && !(dateExams && dateExams.length) && Object.keys(basePeriods).length > 0) {
       exceptions.forEach(ex => {
-        const norm = (s) => (s || '').replace(/\s/g, '').replace(/[–—]/g, '-');
+        const norm = (s) => (s || '').replace(/\s/g, '').replace(/[â€“â€”]/g, '-');
         const targetNorm = norm(ex.time_slot);
         const matchingKey = Object.keys(basePeriods).find(k => norm(k) === targetNorm);
 
