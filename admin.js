@@ -304,37 +304,53 @@ async function renderTable() {
         }
 
         if (!sortedData || sortedData.length === 0) {
-            container.innerHTML = `<div style="padding:40px; text-align:center; color:var(--text-dim);">No data found in <strong>${currentTable}</strong>. Click 'Manual Add' to start.</div>`;
+            container.innerHTML = `<div class="rec-empty"><i class="fa-regular fa-folder-open"></i><strong>No records yet</strong><span>Hit <b>Manual Add</b> to create the first entry in ${currentTable}.</span></div>`;
             return;
         }
 
+        const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         const headers = SCHEMAS[currentTable] || Object.keys(data[0]);
-        let html = `<table class="data-grid">
-            <thead>
-                <tr>
-                    ${headers.map(h => `<th>${HEADER_LABELS[h] || h.replace('_', ' ')}</th>`).join('')}
-                    <th style="width:60px"></th>
-                </tr>
-            </thead>
-            <tbody>
-        `;
+        const titleKey = headers.find(h => /description|title|name|exam_name|subject|semester|message|roll_number/i.test(h)) || headers[0];
 
-        data.forEach((row) => {
-            html += `<tr>
-                ${headers.map(h => `<td>${(typeof row[h] === 'object' ? JSON.stringify(row[h]) : row[h]) || '--'}</td>`).join('')}
-                <td style="display:flex; gap:8px;">
-                    <button class="icon-btn" style="color:var(--accent)" onclick="editRow('${row.id}')">
-                        <i class="fa-solid fa-pencil"></i>
-                    </button>
-                    <button class="icon-btn" style="color:var(--danger)" onclick="deleteRow('${row.id}')">
-                        <i class="fa-solid fa-trash-can"></i>
-                    </button>
-                </td>
-            </tr>`;
-        });
+        const pretty = (v) => {
+            if (v === null || v === undefined || v === '') return null;
+            if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+            if (typeof v === 'object') return JSON.stringify(v);
+            const s = String(v);
+            return s.length > 90 ? s.slice(0, 90) + '…' : s;
+        };
+        const chipClass = (h, s) => {
+            const l = s.toLowerCase();
+            if (/date/i.test(h)) return 'rec-chip-date';
+            if (['allowed', 'pass', 'yes', 'true'].includes(l)) return 'good';
+            if (['banned', 'restricted', 'fail', 'no', 'false'].includes(l)) return 'bad';
+            return '';
+        };
 
-        html += `</tbody></table>`;
-        container.innerHTML = html;
+        const cards = sortedData.map(row => {
+            const rest = headers.filter(h => h !== titleKey);
+            const chips = rest.map(h => {
+                const v = pretty(row[h]);
+                if (v === null) return '';
+                const cls = chipClass(h, v);
+                return `<div class="rec-chip ${cls}"><small>${esc(HEADER_LABELS[h] || h.replace(/_/g, ' '))}</small><b>${esc(v)}</b></div>`;
+            }).join('');
+            const titleVal = pretty(row[titleKey]) || '(untitled)';
+            const isDate = /date/i.test(titleKey);
+            return `
+            <div class="rec-card">
+                <div class="rec-main">
+                    <div class="rec-title">${isDate ? '<i class="fa-regular fa-calendar"></i> ' : ''}${esc(titleVal)}</div>
+                    ${chips ? `<div class="rec-chips">${chips}</div>` : ''}
+                </div>
+                <div class="rec-actions">
+                    <button class="icon-btn rec-edit" title="Edit" onclick="editRow('${row.id}')"><i class="fa-solid fa-pencil"></i></button>
+                    <button class="icon-btn rec-del" title="Delete" onclick="deleteRow('${row.id}')"><i class="fa-solid fa-trash-can"></i></button>
+                </div>
+            </div>`;
+        }).join('');
+
+        container.innerHTML = `<div class="rec-list">${cards}</div>`;
         
     } catch (err) {
         console.error('Render error:', err);
