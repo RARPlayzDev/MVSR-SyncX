@@ -32,3 +32,29 @@
   animation: shimmer 1.4s infinite;
 }
 @keyframes shimmer { to { background-position: -200% 0; } }
+
+/* ===== Admin Hub v3 — shell upgrades ===== */
+.brand { display: flex; align-items: center; gap: 12px; padding: 6px 10px 22px; }
+.brand-mark { width: 44px; height: 44px; border-radius: 14px; background: var(--accent-gradient); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; box-shadow: 0 10px 26px var(--accent-glow); flex-shrink: 0; }
+.brand-text h1 { font-size: 1.2rem; font-weight: 800; margin: 0; letter-spacing: -0.4px; line-height: 1.15; }
+.brand-text small { display: block; font-size: 0.62rem; color: var(--text-faint); text-transform: uppercase; letter-spacing: 1.6px; font-weight: 700; margin-top: 2px; }
+.nav-group-label { font-size: 0.58rem; color: var(--text-faint); text-transform: uppercase; letter-spacing: 1.8px; font-weight: 800; padding: 14px 15px 7px; }
+.side-spacer { margin-top: auto; }
+.side-profile { display: flex; align-items: center; gap: 11px; padding: 12px; border-radius: 15px; background: var(--bg-soft); border: 1px solid var(--border); margin-bottom: 8px; }
+.side-avatar { width: 38px; height: 38px; border-radius: 12px; background: var(--accent-gradient); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.95rem; flex-shrink: 0; }
+.side-profile-info strong { display: block; font-size: 0.82rem; font-weight: 700; color: var(--text); }
+.side-profile-info small { font-size: 0.62rem; color: var(--text-faint); }
+.side-minor, .side-logout { padding: 9px 15px; font-size: 0.8rem; margin-bottom: 2px; }
+.side-logout { color: var(--danger) !important; }
+.side-logout i { color: var(--danger); }
+.side-logout:hover { background: rgba(248,113,113,0.1) !important; }
+.a-topbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: -6px 0 26px; padding-bottom: 18px; border-bottom: 1px solid var(--border); }
+.a-topbar-left { display: flex; align-items: center; gap: 12px; }
+.a-topbar-brand { font-weight: 800; font-size: 0.95rem; letter-spacing: 0.3px; background: linear-gradient(120deg, #f3f4f8, #a5b4fc); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.a-ghost { background: transparent; }
+.a-burger { display: none; }
+@media (max-width: 1024px) {
+.a-topbar { position: sticky; top: 0; z-index: 50; margin: -6px -18px 22px; padding: 14px 18px; background: rgba(9,11,22,0.85); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-bottom: 1px solid var(--border); }
+.a-burger { display: inline-flex; }
+.a-topbar-brand { font-size: 1.05rem; }
+}

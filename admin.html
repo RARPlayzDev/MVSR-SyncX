@@ -392,31 +392,55 @@
         }
     </script>
     <aside class="admin-sidebar">
-        <div class="brand" style="margin-bottom: 30px; padding-left: 10px;">
-            <h1 style="font-size: 1.3rem;">Mvsr<span>Admin</span></h1>
+        <div class="brand">
+            <div class="brand-mark"><i class="fa-solid fa-bolt"></i></div>
+            <div class="brand-text">
+                <h1>Mvsr<span>Admin</span></h1>
+                <small>Command Center</small>
+            </div>
         </div>
-        
+
+        <div class="nav-group-label">Content</div>
         <div class="nav-link active" onclick="switchTable('classes', this)"><i class="fa-solid fa-users"></i> Classes</div>
         <div class="nav-link" onclick="switchTable('holidays', this)"><i class="fa-solid fa-umbrella-beach"></i> Holidays</div>
         <div class="nav-link" onclick="switchTable('schedule_exceptions', this)"><i class="fa-solid fa-calendar-minus"></i> Exceptions</div>
         <div class="nav-link" onclick="switchTable('timetables', this)"><i class="fa-solid fa-table-list"></i> Timetables</div>
         <div class="nav-link" onclick="switchTable('exam_schedules', this)"><i class="fa-solid fa-graduation-cap"></i> Exam Schedule</div>
         <div class="nav-link" onclick="switchTable('almanacs', this)"><i class="fa-solid fa-calendar-days"></i> Almanacs</div>
+
+        <div class="nav-group-label">People & Access</div>
         <div class="nav-link" onclick="switchTable('users_access', this)"><i class="fa-solid fa-users-gear"></i> Portal Access</div>
+        <div class="nav-link" onclick="switchTable('admin_users', this)"><i class="fa-solid fa-shield-halved"></i> Admin Users</div>
+
+        <div class="nav-group-label">System</div>
         <div class="nav-link" onclick="switchTable('feedback_reports', this)"><i class="fa-solid fa-comment-dots"></i> Contact</div>
         <div class="nav-link" onclick="switchTable('announcements', this)"><i class="fa-solid fa-bullhorn"></i> Announcements</div>
         <div class="nav-link" onclick="switchTable('app_settings', this)"><i class="fa-solid fa-gears"></i> App Settings</div>
         <div class="nav-link" onclick="switchTable('bunk_meter_settings', this)"><i class="fa-solid fa-fire"></i> Bunk Meter Settings</div>
-        <div class="nav-link" onclick="switchTable('admin_users', this)"><i class="fa-solid fa-shield-halved"></i> Admin Users</div>
         <div class="nav-link" onclick="switchTable('sem_end_management', this)"><i class="fa-solid fa-chart-bar"></i> Sem Results</div>
-        
-        <div style="margin-top: auto; padding-top: 20px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px;">
-            <a href="/" class="nav-link"><i class="fa-solid fa-arrow-left"></i> Back to App</a>
-            <div class="nav-link" onclick="logoutAdmin()" style="color: #ef4444;"><i class="fa-solid fa-right-from-bracket"></i> Logout</div>
+
+        <div class="side-spacer"></div>
+        <div class="side-profile">
+            <div class="side-avatar">A</div>
+            <div class="side-profile-info">
+                <strong>Administrator</strong>
+                <small>Full access</small>
+            </div>
         </div>
+        <a href="/" class="nav-link side-minor"><i class="fa-solid fa-arrow-left"></i> Back to App</a>
+        <div class="nav-link side-logout" onclick="logoutAdmin()"><i class="fa-solid fa-right-from-bracket"></i> Logout</div>
     </aside>
 
     <main class="admin-main">
+        <div class="a-topbar">
+            <div class="a-topbar-left">
+                <button class="icon-btn a-burger" onclick="toggleSidebar()"><i class="fa-solid fa-bars"></i></button>
+                <span class="a-topbar-brand">Admin Hub</span>
+            </div>
+            <div class="a-topbar-right">
+                <a href="/" class="btn-sm a-ghost"><i class="fa-solid fa-arrow-up-right-from-square"></i> View Site</a>
+            </div>
+        </div>
         <div class="admin-actions">
             <div>
                 <h2 id="table-title">Classes Management</h2>
