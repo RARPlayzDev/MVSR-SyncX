@@ -1,5 +1,5 @@
 ﻿import { createClient } from '@supabase/supabase-js';
-import { CAMPX_ENDPOINTS, campxGet } from './lib/campx.js';
+import { CAMPX_ENDPOINTS, campxGet } from './_lib/campx.js';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY;

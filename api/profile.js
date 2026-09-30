@@ -1,4 +1,4 @@
-import { CAMPX_ENDPOINTS, campxGet, normalizeProfile } from './lib/campx.js';
+import { CAMPX_ENDPOINTS, campxGet, normalizeProfile } from './_lib/campx.js';
 
 export default async function(req, res) {
   res.setHeader('Access-Control-Allow-Credentials', true);

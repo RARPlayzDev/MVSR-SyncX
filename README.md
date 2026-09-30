@@ -89,8 +89,8 @@ vercel dev         # full stack incl. /api routes
 ├── style.css           # glassmorphic design system + motion design
 ├── admin.html/.js      # admin console
 ├── api/                # Vercel serverless routes
-│   ├── lib/campx.js    # CampX client (login, attested headers, normalizers)
-│   └── *.js            # one route per data domain
+│   ├── _lib/campx.js   # shared CampX client (underscore = not deployed as a function)
+│   └── *.js            # one route per data domain — max 12 (Vercel Hobby cap)
 ├── supabase_schema.sql # database schema
 └── vite.config.js
 ```

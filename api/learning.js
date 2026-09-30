@@ -1,4 +1,4 @@
-import { CAMPX_BASE, CAMPX_ENDPOINTS, campxGet, pick } from './lib/campx.js';
+import { CAMPX_BASE, CAMPX_ENDPOINTS, campxGet, campxPost, campxPostForm, pick } from './_lib/campx.js';
 import { normalizeSubjectList } from './attendance.js'; // shared normalizer (one contract)
 
 /* ============================================================
@@ -13,7 +13,7 @@ import { normalizeSubjectList } from './attendance.js'; // shared normalizer (on
             ?assignmentType=Integrated              (chunk 53951, module 93436)
      GET  /student-api/handouts?subjectId=&classroomId=
                                                     (chunk 53951, resources tab)
-   Submission lives in api/assignment.js:
+   Submission (same function, ?action=upload|submit|delete|detail):
      POST /student-api/student-assignments/upload-submission-file
      POST /student-api/student-assignments          {assignmentId, fileKey, isSubmitted:true}
      POST /student-api/student-assignments/delete-submission
@@ -23,6 +23,13 @@ import { normalizeSubjectList } from './attendance.js'; // shared normalizer (on
      { success, source, courses[], assignments[], assessments[],
        content[], meta: { currentSemNo, overall, endpoints } }
    ============================================================ */
+
+// NOTE: assignment submission (upload / submit / delete) is served by this same
+// function through ?action=... — see handleAssignmentAction below. Vercel Hobby
+// allows only 12 Serverless Functions per deployment and every file under /api
+// counts, so these actions deliberately live here (11 functions total).
+// The uploaded bytes are forwarded in-memory (FormData -> fetch); this file
+// contains no filesystem access at all.
 
 const ENDPOINTS = {
   subjects: `${CAMPX_BASE}/student-api/subjects`,
@@ -189,6 +196,70 @@ async function fetchAttendance(token, cookieString) {
   }
 }
 
+// ---------- Assignment submission actions (POST ?action=...) -----------------
+const MAX_FILE_BYTES = 3.2 * 1024 * 1024; // base64 inflation + ~4.5 MB body cap
+
+const badRequest = (error) => ({ status: 400, body: { error } });
+
+async function handleAssignmentAction(action, body, token, cookieString) {
+  // upload: multipart forwarded in-memory, returns the CampX file key
+  if (action === 'upload') {
+    const { assignmentId, fileName, mime, dataBase64 } = body;
+    if (assignmentId == null || assignmentId === '' || !fileName || !dataBase64) {
+      return badRequest('assignmentId, fileName and dataBase64 are required');
+    }
+    const buf = Buffer.from(String(dataBase64), 'base64');
+    if (!buf.length) return badRequest('File is empty');
+    if (buf.length > MAX_FILE_BYTES) {
+      return { status: 413, body: { error: `File too large (${(buf.length / 1048576).toFixed(1)} MB). Max 3.2 MB.` } };
+    }
+    const form = new FormData();
+    form.append('file', new Blob([buf], { type: mime || 'application/octet-stream' }), String(fileName));
+    form.append('assignmentId', String(assignmentId)); // FormData sends strings (matches the web app)
+    const data = await campxPostForm(
+      `${CAMPX_BASE}/student-api/student-assignments/upload-submission-file`,
+      form, token, { cookieString, timeout: 60000 }
+    );
+    const key = (data && typeof data === 'object' && (data.key ?? data?.data?.key)) || null;
+    if (!key) return { status: 502, body: { error: 'CampX accepted the upload but returned no file key' } };
+    return { status: 200, body: { success: true, key, data } };
+  }
+
+  // submit: { assignmentId, fileKey, isSubmitted: true }
+  if (action === 'submit') {
+    const { assignmentId, fileKey } = body;
+    if (assignmentId == null || assignmentId === '' || !fileKey) {
+      return badRequest('assignmentId and fileKey are required');
+    }
+    const data = await campxPost(`${CAMPX_BASE}/student-api/student-assignments`,
+      { assignmentId: String(assignmentId), fileKey, isSubmitted: true },
+      token, { cookieString, timeout: 20000 });
+    return { status: 200, body: { success: true, data } };
+  }
+
+  // delete: { assignmentId }
+  if (action === 'delete') {
+    const { assignmentId } = body;
+    if (assignmentId == null || assignmentId === '') return badRequest('assignmentId is required');
+    const data = await campxPost(`${CAMPX_BASE}/student-api/student-assignments/delete-submission`,
+      { assignmentId: String(assignmentId) }, token, { cookieString, timeout: 20000 });
+    return { status: 200, body: { success: true, data } };
+  }
+
+  return badRequest('Unknown action. Use ?action=detail|upload|submit|delete');
+}
+
+function assignmentError(res, error) {
+  if (error?.code === 'SESSION_EXPIRED') {
+    return res.status(401).json({ error: 'Session expired', sessionExpired: true });
+  }
+  const status = error?.cause?.response?.status ?? null;
+  console.error('[assignment]', error.message);
+  return status
+    ? res.status(502).json({ error: `CampX rejected the request (${status}). Try again.` })
+    : res.status(502).json({ error: 'Could not reach CampX. Try again.' });
+}
+
 export default async function(req, res) {
   res.setHeader('Access-Control-Allow-Credentials', true);
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -199,8 +270,34 @@ export default async function(req, res) {
   const token = req.headers['x-campx-token'] || req.query.token;
   if (!token) return res.status(401).json({ error: 'No CampX session token provided' });
 
+  const cookieString = req.headers['x-campx-cookies'] || null;
+  const action = String(req.query.action || '');
+
+  // ---- POST ?action=upload|submit|delete (assignment submission) ----
+  if (req.method === 'POST') {
+    try {
+      const out = await handleAssignmentAction(action, req.body || {}, token, cookieString);
+      return res.status(out.status).json(out.body);
+    } catch (error) {
+      return assignmentError(res, error);
+    }
+  }
+  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+
+  // ---- GET ?action=detail&id=... (one assignment) ----
+  if (action === 'detail') {
+    const id = req.query.id;
+    if (id == null || id === '') return res.status(400).json({ error: 'id required' });
+    try {
+      const data = await campxGet(`${CAMPX_BASE}/student-api/student-assignments/${encodeURIComponent(id)}`,
+        token, { timeout: 20000, retries: 0, cookieString });
+      return res.status(200).json({ success: true, data });
+    } catch (error) {
+      return assignmentError(res, error);
+    }
+  }
+
   try {
-    const cookieString = req.headers['x-campx-cookies'] || null;
     const semNo = req.query.semNo || null;
     const classroomId = req.query.classroomId || null;
 

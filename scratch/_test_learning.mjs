@@ -1,15 +1,15 @@
-/* Smoke test for api/learning.js + api/assignment.js — invokes the handlers
-   directly.
+/* Smoke test for api/learning.js (LM list + assignment submission actions) —
+   invokes the handler directly.
    Usage: npm run test:learning   (= node --env-file=.env scratch/_test_learning.mjs)
    - learning: no token → 401; OPTIONS → 200; bogus token → 401 sessionExpired
      (proves the live CampX subjects/assignments fetches run with auth handling)
    - normalizer unit tests on payloads shaped like the REAL production contract
      (chunk 73241: /subjects rows; chunk 53951 module 93436: assignment rows;
       resources tab: handout rows)
-   - assignment: validation paths + source-level guarantee that no filesystem
+   - assignment actions (?action=upload|submit|delete|detail) served by the same
+     function: validation paths + source-level guarantee that no filesystem
      access exists (file bytes are never persisted server-side)              */
 import handler from '../api/learning.js';
-import assignmentHandler from '../api/assignment.js';
 import fs from 'node:fs';
 
 function mockRes() {
@@ -105,28 +105,28 @@ assert(contents.length === 2, `toContents: expected 2, got ${contents.length}`);
 assert(contents[0].url === 'https://cdn.example/n.pdf' && contents[0].type === 'Handout', 'toContents: resource.url mapping');
 assert(contents[1].url === 'https://cdn.example/x.pdf', 'toContents: links[0] fallback');
 
-// ================= api/assignment.js =================
+// ================= assignment actions (same function, ?action=...) =================
 
 // 8. No token
-const s1 = await run(assignmentHandler, 'asn-no-token', { method: 'GET', headers: {}, query: { action: 'detail', id: '1' } });
+const s1 = await run(handler, 'asn-no-token', { method: 'GET', headers: {}, query: { action: 'detail', id: '1' } });
 assert(s1.status === 401, `expected 401 without token, got ${s1.status}`);
 
 // 9. OPTIONS preflight
-const s2 = await run(assignmentHandler, 'asn-options', { method: 'OPTIONS', headers: {}, query: {} });
+const s2 = await run(handler, 'asn-options', { method: 'OPTIONS', headers: {}, query: {} });
 assert(s2.status === 200, `expected 200 for OPTIONS, got ${s2.status}`);
 
 // 10. Unknown action → 400 (no network involved)
-const s3 = await run(assignmentHandler, 'asn-unknown', { method: 'POST', headers: { 'x-campx-token': 'bogus' }, query: {}, body: {} });
+const s3 = await run(handler, 'asn-unknown', { method: 'POST', headers: { 'x-campx-token': 'bogus' }, query: {}, body: {} });
 assert(s3.status === 400, `expected 400 for unknown action, got ${s3.status}`);
 
 // 11. Upload validation (all before any network call)
-const s4 = await run(assignmentHandler, 'asn-upload-missing', {
+const s4 = await run(handler, 'asn-upload-missing', {
   method: 'POST', headers: { 'x-campx-token': 'bogus' }, query: { action: 'upload' },
   body: { assignmentId: 5 }
 });
 assert(s4.status === 400, `expected 400 for missing file fields, got ${s4.status}`);
 
-const s5 = await run(assignmentHandler, 'asn-upload-oversize', {
+const s5 = await run(handler, 'asn-upload-oversize', {
   method: 'POST', headers: { 'x-campx-token': 'bogus' }, query: { action: 'upload' },
   body: { assignmentId: 5, fileName: 'big.pdf', mime: 'application/pdf', dataBase64: 'A'.repeat(4600000) }
 });
@@ -134,37 +134,49 @@ assert(s5.status === 413, `expected 413 for >3.2MB file, got ${s5.status}`);
 assert(/too large/i.test(s5.body?.error || ''), 'expected size error message');
 
 // 12. detail without id → 400 (before any network call)
-const s6 = await run(assignmentHandler, 'asn-detail-noid', {
+const s6 = await run(handler, 'asn-detail-noid', {
   method: 'GET', headers: { 'x-campx-token': 'bogus' }, query: { action: 'detail' }
 });
 assert(s6.status === 400, `expected 400 for missing id, got ${s6.status}`);
 
 // 13. submit without fileKey → 400 (before any network call)
-const s7 = await run(assignmentHandler, 'asn-submit-nokey', {
+const s7 = await run(handler, 'asn-submit-nokey', {
   method: 'POST', headers: { 'x-campx-token': 'bogus' }, query: { action: 'submit' },
   body: { assignmentId: 5 }
 });
 assert(s7.status === 400, `expected 400 for missing fileKey, got ${s7.status}`);
 
+// 13b. PUT is rejected
+const s8 = await run(handler, 'asn-bad-method', {
+  method: 'PUT', headers: { 'x-campx-token': 'bogus' }, query: {}, body: {}
+});
+assert(s8.status === 405, `expected 405 for PUT, got ${s8.status}`);
+
 // 14. Source-level guarantee: no server-side file persistence anywhere in the
 //     upload/submit path (requirement: files go straight to CampX).
-for (const f of ['../api/assignment.js', '../api/learning.js', '../api/lib/campx.js']) {
+for (const f of ['../api/learning.js', '../api/_lib/campx.js']) {
   const src = fs.readFileSync(new URL(f, import.meta.url), 'utf8');
   assert(!/node:fs|require\(['"]fs['"]\)|writeFile|createWriteStream|multer|formidable/i.test(src),
     `${f} never touches the filesystem`);
 }
 // ...and the multipart forward happens in-memory via FormData/fetch
-const asnSrc = fs.readFileSync(new URL('../api/assignment.js', import.meta.url), 'utf8');
-assert(asnSrc.includes('upload-submission-file'), 'assignment proxy hits the real upload route');
+const asnSrc = fs.readFileSync(new URL('../api/learning.js', import.meta.url), 'utf8');
+assert(asnSrc.includes('upload-submission-file'), 'handler hits the real upload route');
 assert(asnSrc.includes('isSubmitted: true'), 'submit body matches the extracted contract {assignmentId, fileKey, isSubmitted:true}');
 assert(asnSrc.includes('campxPostForm'), 'upload forwards via the in-memory FormData helper');
 
 // 15. Learning handler must reference only the extracted real endpoints
-const lmSrc = fs.readFileSync(new URL('../api/learning.js', import.meta.url), 'utf8');
+const lmSrc = asnSrc;
 for (const p of ['/student-api/subjects', 'active-assignments', 'completed-assignments', '/student-api/handouts']) {
   assert(lmSrc.includes(p), `api/learning.js uses extracted endpoint ${p}`);
 }
 assert(!/probePaths|CANDIDATE_PATHS|learning-management\/my-courses/.test(lmSrc), 'no guessed/probed paths remain');
+
+// 16. Vercel Hobby budget: <= 12 deployable functions, shared code in api/_lib
+const apiDir = new URL('../api/', import.meta.url); // trailing slash = directory
+const apiFiles = fs.readdirSync(apiDir).filter(f => f.endsWith('.js'));
+assert(apiFiles.length <= 12, `api/ has ${apiFiles.length} function files (Hobby cap is 12)`);
+assert(fs.existsSync(new URL('_lib/campx.js', apiDir)), 'shared client in api/_lib (not counted as a function)');
 
 console.log(`\n${failed === 0 ? 'ALL ASSERTIONS PASSED' : failed + ' ASSERTION(S) FAILED'}`);
 process.exit(failed === 0 ? 0 : 1);

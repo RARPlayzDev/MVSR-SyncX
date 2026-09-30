@@ -62,17 +62,16 @@ page.on('pageerror', e => pageErrors.push(String(e.message || e)));
 // catch-all FIRST, then more specific stubs on top of it.
 await page.route('**/api/**', r => r.fulfill({ json: { success: true, data: { subjects: [], overall: { percentage: 88.5, held: 100, attended: 88 } }, semWise: [] } }));
 await page.route('**/api/app-config*', r => r.fulfill({ json: { success: true, settings: {} } }));
-await page.route('**/api/learning*', r => r.fulfill({ json: PAYLOAD }));
-// Assignment proxy stubs (registered last → matched first)
+// Assignment proxy stubs live on the same /api/learning route
 const uploadBodies = [];
 const submitBodies = [];
-await page.route('**/api/assignment*', async (r) => {
+await page.route('**/api/learning*', r => {
+  // One function serves both the LM list and the submission actions
   const url = r.request().url();
-  const body = r.request().postDataJSON();
+  const body = r.request().postData() ? r.request().postDataJSON() : null;
   if (url.includes('action=upload')) { uploadBodies.push(body); return r.fulfill({ json: { success: true, key: 'stub-key-1' } }); }
   if (url.includes('action=submit')) { submitBodies.push(body); return r.fulfill({ json: { success: true } }); }
-  if (url.includes('action=delete')) return r.fulfill({ json: { success: true } });
-  return r.fulfill({ json: { success: true, data: {} } });
+  return r.fulfill({ json: PAYLOAD });
 });
 
 await page.addInitScript(() => {

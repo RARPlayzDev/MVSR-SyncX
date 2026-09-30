@@ -1387,7 +1387,7 @@ async function lmsConfirmSubmit() {
   lmsSet('lms-status', 'Sending your file straight to CampX…');
   try {
     const dataBase64 = await lmsBlobToBase64(draft.blob);
-    const up = await api('/api/assignment?action=upload', {
+    const up = await api('/api/learning?action=upload', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ assignmentId: a.id, fileName: draft.name, mime: draft.type, dataBase64 })
@@ -1395,7 +1395,7 @@ async function lmsConfirmSubmit() {
     if (!up?.success || !up.key) throw new Error(up?.error || 'Upload failed');
     btn.innerHTML = 'Submitting… <i class="fa-solid fa-circle-notch fa-spin"></i>';
     lmsSet('lms-status', 'File uploaded — marking assignment submitted…');
-    const sub = await api('/api/assignment?action=submit', {
+    const sub = await api('/api/learning?action=submit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ assignmentId: a.id, fileKey: up.key, isSubmitted: true })

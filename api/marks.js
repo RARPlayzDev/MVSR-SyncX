@@ -1,4 +1,4 @@
-import { CAMPX_BASE, campxGet, pick } from './lib/campx.js';
+import { CAMPX_BASE, campxGet, pick } from './_lib/campx.js';
 
 // Marks endpoint — uses the CampX base to try a likely marks/result endpoint for
 // sessional marks. Because the exact path isn't documented yet, we probe a set of

@@ -55,7 +55,7 @@ for (const fn of ['openSubmitModal', 'lmsPickFile', 'lmsOnFile', 'lmsRemoveDraft
   assert(new RegExp(`function ${fn}\\b|async function ${fn}\\b`).test(js), `${fn} defined`);
 }
 assert(js.includes('indexedDB'), 'device-local draft cache uses IndexedDB');
-assert(js.includes('assignment?action=upload') && js.includes('assignment?action=submit'),
+assert(js.includes('/api/learning?action=upload') && js.includes('/api/learning?action=submit'),
   'frontend calls the upload + submit proxy actions');
 
 // 8. LM loads on boot (no sync button)
@@ -63,12 +63,21 @@ assert(/loadAnnouncements\(\), loadLearning\(\)/.test(js), 'bootDashboard loads 
 const lmSection = html.slice(html.indexOf('id="view-learning"'), html.indexOf('id="view-profile"'));
 assert(lmSection.length > 0 && !/sync/i.test(lmSection), 'no "sync" control inside #view-learning');
 
-// 9. Assignment proxy exists, hits real routes, never touches fs
-const asn = fs.readFileSync(new URL('../api/assignment.js', import.meta.url), 'utf8');
+// 9. Assignment submission is served by api/learning.js (?action=...) — real
+//     routes, and no filesystem access anywhere in the upload path.
+const asn = fs.readFileSync(new URL('../api/learning.js', import.meta.url), 'utf8');
 for (const k of ['upload-submission-file', 'delete-submission', 'isSubmitted: true', 'campxPostForm']) {
-  assert(asn.includes(k), `api/assignment.js contains "${k}"`);
+  assert(asn.includes(k), `api/learning.js contains "${k}"`);
 }
-assert(!/node:fs|writeFile/.test(asn), 'api/assignment.js does no file persistence');
+assert(!/node:fs|writeFile/.test(asn), 'api/learning.js does no file persistence');
+
+// 10. Vercel Hobby budget: max 12 Serverless Functions per deployment and every
+//     root-level api/*.js file counts. Shared code must live in api/_lib/.
+const apiDir = new URL('../api/', import.meta.url); // trailing slash = directory
+const apiFiles = fs.readdirSync(apiDir).filter(f => f.endsWith('.js'));
+assert(apiFiles.length <= 12, `api/ has ${apiFiles.length} function files (Hobby cap is 12)`);
+assert(fs.existsSync(new URL('_lib/campx.js', apiDir)), 'shared CampX client lives in api/_lib (excluded from the function count)');
+assert(!fs.existsSync(new URL('lib/campx.js', apiDir)), 'api/lib was renamed to api/_lib');
 
 console.log(failed === 0 ? '\nWIRING CHECK PASSED' : `\n${failed} CHECK(S) FAILED`);
 process.exit(failed === 0 ? 0 : 1);
