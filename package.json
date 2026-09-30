@@ -8,6 +8,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test:learning": "node --env-file=.env scratch/_test_learning.mjs",
+    "test:wiring": "node scratch/_check_wiring.mjs",
+    "test:ui": "node scratch/_ui_test.mjs",
     "api:test": "node scratch/test-api.cjs"
   },
   "dependencies": {

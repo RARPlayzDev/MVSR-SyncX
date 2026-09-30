@@ -16,6 +16,7 @@ const state = {
   lastResults: null,
   lastView: null,
   config: null, // admin-managed app settings
+  learning: null, // Learning Management payload (courses/assessments/content)
 };
 // ---------- Saved credentials (Remember me) ----------
 // CampX session tokens expire after a few hours, so "remember me" stores the
@@ -195,6 +196,7 @@ function switchView(targetId) {
   if (targetId === 'view-results' && state.lastResults) renderSemesterResults(state.lastResults);
   if (targetId === 'view-profile') renderProfile();
   if (targetId === 'view-holidayplanner') loadAlmanac(true);
+  if (targetId === 'view-learning') loadLearning();
 }
 window.switchView = switchView;
 
@@ -1024,6 +1026,191 @@ function closeModals() {
   document.querySelectorAll('.modal').forEach(m => m.style.display = 'none');
 }
 window.closeModals = closeModals;
+
+// ---------- Learning Management (CampX LMS) ----------
+// Served by /api/learning, which probes the CampX LMS routes and falls back
+// to a course list derived from the verified attendance endpoint.
+function lmShow(id, on) {
+  const el = $(id);
+  if (el) el.style.display = on ? '' : 'none';
+}
+function lmKey(v) { return String(v == null ? '' : v).toLowerCase().replace(/[^a-z0-9]/g, ''); }
+function lmTone(pct) { return pct == null ? '' : pct >= 75 ? 'good' : pct >= 65 ? 'warn' : 'bad'; }
+function lmDate(v) {
+  if (!v) return '';
+  const d = new Date(v);
+  if (isNaN(d)) return String(v);
+  return d.toLocaleDateString(undefined, { day: '2-digit', month: 'short' });
+}
+
+async function loadLearning(force = false) {
+  if (!state.token) return;
+  if (state.learning && !force) { renderLearning(state.learning); return; }
+  lmShow('lm-loading', true); lmShow('lm-empty', false); lmShow('lm-body', false);
+  try {
+    const cr = state.profile?.classRoomId ?? state.profile?.classroomId;
+    const sem = state.profile?.semNo;
+    const q = new URLSearchParams();
+    if (cr) q.set('classroomId', cr);
+    if (sem) q.set('semNo', sem);
+    const qs = q.toString();
+    const json = await api(`/api/learning${qs ? `?${qs}` : ''}`);
+    if (!json.success) throw new Error(json.error || 'Failed');
+    state.learning = json;
+    renderLearning(json);
+  } catch (err) {
+    lmShow('lm-loading', false);
+    if (err.message !== 'Session expired') {
+      toast('Could not load learning data', true);
+      lmShow('lm-empty', true);
+    }
+  }
+}
+
+function renderLearning(json) {
+  lmShow('lm-loading', false);
+  const courses = json.courses || [];
+  const assessments = json.assessments || [];
+  const contents = json.content || [];
+  if (!courses.length && !assessments.length && !contents.length) {
+    lmShow('lm-body', false); lmShow('lm-empty', true); return;
+  }
+  lmShow('lm-empty', false); lmShow('lm-body', true);
+
+  const meta = json.meta || {};
+  const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+  set('lm-sem', meta.currentSemNo ?? '—');
+  set('lm-course-count', String(courses.length));
+  const overall = meta.overall != null ? parseFloat(meta.overall) : null;
+  set('lm-overall', overall != null ? `${fmtPct(overall)}%` : '—');
+  const bar = $('lm-overall-bar');
+  if (bar) bar.style.width = `${Math.max(0, Math.min(100, overall || 0))}%`;
+
+  // Source badge: live LMS contract vs derived-from-attendance
+  const chip = $('lm-source');
+  if (chip) {
+    const live = json.source === 'lms';
+    chip.textContent = live ? 'Live LMS' : 'Synced';
+    chip.className = `bm-chip ${live ? 'good' : 'warn'}`;
+    chip.title = live
+      ? `Served by ${meta.endpoints?.courses || 'CampX LMS'}`
+      : 'Course list derived from your CampX attendance (LMS routes are auto-discovered)';
+  }
+
+  const grid = $('lm-courses');
+  if (grid) {
+    grid.innerHTML = courses.map((c, i) => {
+      const a = c.attendance;
+      const pct = a && a.percentage != null ? Math.max(0, Math.min(100, parseFloat(a.percentage) || 0)) : null;
+      const tone = lmTone(pct);
+      const meta1 = c.faculty || (a ? `${a.attended}/${a.held} classes` : 'Details TBA');
+      return `
+        <button class="lm-card" onclick="openCourseDetail(${i})">
+          <div class="lm-card-top">
+            <span class="lm-code">${escapeHtml(c.code || 'Course')}</span>
+            ${pct == null ? '' : `<span class="bm-chip ${tone}">${fmtPct(pct)}%</span>`}
+          </div>
+          <strong>${escapeHtml(c.name)}</strong>
+          <small>${escapeHtml(meta1)}</small>
+          ${pct == null ? '' : `<div class="lm-bar"><span class="${tone}" style="width:${pct}%"></span></div>`}
+        </button>`;
+    }).join('');
+  }
+  lmShow('lm-courses-empty', !courses.length);
+
+  const aList = $('lm-assessments');
+  if (aList) aList.innerHTML = assessments.map(lmAssessmentRow).join('');
+  lmShow('lm-assessments-empty', !assessments.length);
+  lmShow('lm-assessments-panel', assessments.length > 0);
+
+  const cList = $('lm-content');
+  if (cList) cList.innerHTML = contents.map(lmContentRow).join('');
+  lmShow('lm-content-empty', !contents.length);
+  lmShow('lm-content-panel', contents.length > 0);
+}
+function lmAssessmentRow(a) {
+  const isMarks = a.kind === 'marks';
+  let right = '';
+  if (isMarks && a.marks) {
+    const parts = [a.marks.sessional1, a.marks.sessional2, a.marks.sessional3].filter(v => v != null && v !== '');
+    if (parts.length) right = `<b>${escapeHtml(parts.join(' · '))}</b>`;
+    else if (a.score != null) right = `<b>${escapeHtml(String(a.score))}</b>`;
+  } else if (a.score != null) {
+    right = `<b>${escapeHtml(String(a.score))}${a.maxMarks != null ? '/' + escapeHtml(String(a.maxMarks)) : ''}</b>`;
+  } else if (a.status) {
+    right = `<span class="bm-chip">${escapeHtml(a.status)}</span>`;
+  }
+  const date = lmDate(a.date);
+  const sub = [a.courseCode, a.type].filter(Boolean).join(' · ');
+  const subRow = (date || a.status)
+    ? `<div class="bm-row-sub"><span>${escapeHtml(date)}</span><span>${escapeHtml(a.status || '')}</span></div>` : '';
+  return `
+    <div class="bm-row">
+      <div class="bm-row-top">
+        <span><strong>${escapeHtml(a.title)}</strong><br><small class="sub">${escapeHtml(sub)}</small></span>
+        ${right}
+      </div>
+      ${subRow}
+    </div>`;
+}
+
+function lmContentRow(c) {
+  const sub = [c.courseCode, c.type].filter(Boolean).join(' · ');
+  const title = c.url
+    ? `<a href="${escapeHtml(c.url)}" target="_blank" rel="noopener">${escapeHtml(c.title)}</a>`
+    : escapeHtml(c.title);
+  return `
+    <div class="bm-row">
+      <div class="bm-row-top">
+        <span>${title}<br><small class="sub">${escapeHtml(sub)}</small></span>
+        ${c.url ? '<i class="fa-solid fa-arrow-up-right-from-square" style="color:var(--text-faint);font-size:.72rem"></i>' : ''}
+      </div>
+      ${c.updated ? `<div class="bm-row-sub"><span>${escapeHtml(lmDate(c.updated))}</span><span></span></div>` : ''}
+    </div>`;
+}
+
+// Course detail: attendance stats + that course's assessments & content
+function openCourseDetail(index) {
+  const json = state.learning;
+  const c = json?.courses?.[index];
+  if (!c) return;
+  const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+  set('cd-name', c.name || 'Course');
+  set('cd-sub', [c.code, c.faculty].filter(Boolean).join(' · ') || '—');
+
+  const a = c.attendance;
+  const pct = a && a.percentage != null ? Math.max(0, Math.min(100, parseFloat(a.percentage) || 0)) : null;
+  const parts = [];
+  if (a && pct != null) {
+    parts.push(`
+      <div class="cd-stats">
+        <div class="bm-stat"><b style="color:var(--${pct >= 75 ? 'success' : pct >= 65 ? 'warn' : 'danger'})">${fmtPct(pct)}%</b><span>attendance</span></div>
+        <div class="bm-stat"><b>${a.attended}/${a.held}</b><span>classes attended</span></div>
+      </div>`);
+  } else {
+    parts.push('<div class="empty-state">No attendance recorded for this course yet</div>');
+  }
+
+  const rel = (x) => lmKey(x.course) === lmKey(c.name) || (c.code && lmKey(x.courseCode) === lmKey(c.code));
+  const assessments = (json.assessments || []).filter(rel);
+  if (assessments.length) {
+    parts.push(`<h4 class="cd-h"><i class="fa-solid fa-clipboard-list"></i> Assessments</h4><div class="bm-list">${assessments.map(lmAssessmentRow).join('')}</div>`);
+  }
+  const contents = (json.content || []).filter(rel);
+  if (contents.length) {
+    parts.push(`<h4 class="cd-h"><i class="fa-solid fa-folder-open"></i> Content</h4><div class="bm-list">${contents.map(lmContentRow).join('')}</div>`);
+  }
+  if (!assessments.length && !contents.length) {
+    parts.push('<div class="empty-state">No assessments or content linked to this course yet</div>');
+  }
+
+  const body = $('cd-body');
+  if (body) body.innerHTML = parts.join('');
+  const modal = $('course-detail-modal');
+  if (modal) modal.style.display = 'flex';
+}
+window.openCourseDetail = openCourseDetail;
+
 
 // ---------- Almanac ----------
 async function loadAlmanac(inPlanner = false) {

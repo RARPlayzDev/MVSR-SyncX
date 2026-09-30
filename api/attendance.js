@@ -6,7 +6,8 @@
 //   - my-all-semester-attendance?semNo=N    → { semNo, overallAttendance, classAverage,
 //                                               subjects: [{ subjectName, present, numberOfClasses, percentage }] }
 //   - my-secondary-attendance?classroomId&semNo → per-subject fallback
-function normalizeSubjectList(raw) {
+// Exported for reuse by api/learning.js (same normalization, one contract).
+export function normalizeSubjectList(raw) {
   const body = raw && raw.data && !Array.isArray(raw.data) && typeof raw.data === 'object' ? raw.data : raw;
   if (!body || typeof body !== 'object') return { subjects: [], semNo: null, overall: null, classAvg: null };
 

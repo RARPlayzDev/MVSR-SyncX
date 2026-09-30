@@ -301,6 +301,11 @@
                             <div><strong>Holiday Planner</strong><small>Plan bunks wisely</small></div>
                             <i class="fa-solid fa-chevron-right"></i>
                         </button>
+                        <button class="tool-card glass" onclick="switchView('view-learning')">
+                            <div class="tool-ico ic-amber"><i class="fa-solid fa-book-open-reader"></i></div>
+                            <div><strong>Learning Management</strong><small>Courses, assessments &amp; content</small></div>
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </button>
                     </div>
                 </div>
 
@@ -380,6 +385,58 @@
                     </div>
                 </div>
 
+                <div id="view-learning" class="view">
+                    <div class="view-head with-back">
+                        <button class="icon-btn" onclick="switchView('view-more')"><i class="fa-solid fa-arrow-left"></i></button>
+                        <div><h1>Learning Management</h1><p class="sub">Your courses, assessments &amp; content</p></div>
+                    </div>
+
+                    <div id="lm-loading" class="panel glass loading-block" style="display:none">
+                        <div class="spinner"></div><p>Syncing your courses with CampX...</p>
+                    </div>
+
+                    <div id="lm-empty" class="panel glass" style="display:none">
+                        <div class="empty-state">
+                            <i class="fa-solid fa-book-open"></i>
+                            Nothing to show yet. Load your attendance once and your courses will appear here.
+                        </div>
+                    </div>
+
+                    <div id="lm-body" style="display:none">
+                        <div class="panel glass lm-hero">
+                            <div class="lm-hero-top">
+                                <div>
+                                    <small class="sub">Semester <span id="lm-sem">—</span> · <span id="lm-course-count">0</span> courses</small>
+                                    <strong id="lm-overall">—</strong>
+                                </div>
+                                <span id="lm-source" class="bm-chip good">Synced</span>
+                            </div>
+                            <div class="lm-hero-bar"><span id="lm-overall-bar"></span></div>
+                        </div>
+
+                        <div class="panel glass">
+                            <div class="panel-head">
+                                <h3><i class="fa-solid fa-book-open-reader"></i> My courses</h3>
+                                <small class="sub" style="font-size:.7rem">tap a course for details</small>
+                            </div>
+                            <div id="lm-courses" class="lm-grid"></div>
+                            <div id="lm-courses-empty" class="empty-state" style="display:none">No courses found for this semester</div>
+                        </div>
+
+                        <div class="panel glass" id="lm-assessments-panel">
+                            <div class="panel-head"><h3><i class="fa-solid fa-clipboard-list"></i> Assessments</h3></div>
+                            <div id="lm-assessments" class="bm-list"></div>
+                            <div id="lm-assessments-empty" class="empty-state" style="display:none">No assessments published yet</div>
+                        </div>
+
+                        <div class="panel glass" id="lm-content-panel">
+                            <div class="panel-head"><h3><i class="fa-solid fa-folder-open"></i> Course content</h3></div>
+                            <div id="lm-content" class="bm-list"></div>
+                            <div id="lm-content-empty" class="empty-state" style="display:none">No course content shared yet</div>
+                        </div>
+                    </div>
+                </div>
+
                 <div id="view-profile" class="view">
                     <div class="view-head">
                         <h1>Profile</h1>
@@ -429,6 +486,17 @@
                 <button class="icon-btn" onclick="closeModals()"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div id="almanac-timeline" class="almanac-scroll"></div>
+        </div>
+    </div>
+
+    <div id="course-detail-modal" class="modal" style="display:none">
+        <div class="modal-backdrop" onclick="if(event.target===this) closeModals()"></div>
+        <div class="modal-card glass">
+            <div class="modal-head">
+                <div><h3 id="cd-name">Course</h3><small id="cd-sub">—</small></div>
+                <button class="icon-btn" onclick="closeModals()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="cd-body" class="cd-body"></div>
         </div>
     </div>
 

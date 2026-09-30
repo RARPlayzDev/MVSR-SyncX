@@ -28,6 +28,7 @@ semester results, a smart bunk planner, and a full admin console — all in one 
 | 📊 **Attendance** | Per-subject gauges, 75%/85% predictions, **Attendance Booster** simulator (classes/days → projected %) |
 | 🔥 **Bunk Meter** | Safe-skip calculator, subject breakdown with colored bars, **What-If Calculator** (classes/days, medical condonation 65% mode) |
 | 🎓 **Results** | Official semester results via the Skolo portal — per-subject grades, credits, SGPA, pass/fail badges |
+| 📚 **Learning Management** | More Tools entry with course cards (+ attendance), assessments & course content — CampX LMS routes are auto-discovered at runtime, with attendance-derived courses as the fallback |
 | 🧮 **CGPA/SGPA Calculator** | Weighted GPA planning with local persistence |
 | 📣 **Announcements** | Admin-pushed banner notifications with dismiss |
 | 🛠 **Admin Console** | Classes, timetables, schedule exceptions, holidays, exam schedules, announcements, user access control, global settings (maintenance mode, event countdown, final working day) |
@@ -62,6 +63,7 @@ login, token lifecycle, and request attestation so the browser never touches raw
 | `GET /api/holidays` | Merged holiday + exam calendar data |
 | `GET /api/app-config` | Admin-managed settings (maintenance, countdown, gates) |
 | `POST /api/sem-results` | Official results via Skolo portal |
+| `GET /api/learning` | Learning Management: probes CampX LMS course/assessment/content routes (404 = wrong guess, 200 = contract found) and falls back to attendance-derived courses |
 | `/api/profile`, `/api/workspace`, `/api/marks`, `/api/secondary-attendance` | Supporting CampX endpoints |
 
 ## 🛠 Local Development

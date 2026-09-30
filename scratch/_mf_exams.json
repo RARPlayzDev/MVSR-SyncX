@@ -1,0 +1,557 @@
+{
+  "id": "ExamsWeb",
+  "name": "ExamsWeb",
+  "metaData": {
+    "name": "ExamsWeb",
+    "type": "app",
+    "buildInfo": {
+      "buildVersion": "0.1.0",
+      "buildName": "@campx/exams"
+    },
+    "remoteEntry": {
+      "name": "remoteEntry.f52f10c322a7376c.js",
+      "path": "",
+      "type": "global"
+    },
+    "types": {
+      "path": "",
+      "name": "",
+      "zip": "",
+      "api": ""
+    },
+    "globalName": "ExamsWeb",
+    "pluginVersion": "0.16.0",
+    "prefetchInterface": false,
+    "publicPath": "https://microfrontends.campx.in/exams/"
+  },
+  "shared": [
+    {
+      "id": "ExamsWeb:@campx-org/shared",
+      "name": "@campx-org/shared",
+      "version": "3.1.26",
+      "singleton": true,
+      "requiredVersion": "3.1.26",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/4928.73152f94.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "ExamsWeb:@hookform/resolvers",
+      "name": "@hookform/resolvers",
+      "version": "2.9.10",
+      "singleton": true,
+      "requiredVersion": "^2.9.10",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/1577.db1c5d41.js",
+            "static/js/async/3958.9df717a9.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "ExamsWeb:@mui/icons-material",
+      "name": "@mui/icons-material",
+      "version": "7.0.2",
+      "singleton": true,
+      "requiredVersion": "^7.0.2",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/6801.02d33543.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "ExamsWeb:@mui/material",
+      "name": "@mui/material",
+      "version": "7.0.2",
+      "singleton": true,
+      "requiredVersion": "^7.0.2",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/106.e75b7b3e.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "ExamsWeb:@reduxjs/toolkit",
+      "name": "@reduxjs/toolkit",
+      "version": "1.8.1",
+      "singleton": true,
+      "requiredVersion": "^1.8.1",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/8757.e9e8bcdd.js",
+            "static/js/async/4544.3c5206e5.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "ExamsWeb:antd",
+      "name": "antd",
+      "version": "4.20.4",
+      "singleton": true,
+      "requiredVersion": "4.20.4",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/7194.c9058d0f.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "ExamsWeb:i18next",
+      "name": "i18next",
+      "version": "25.10.9",
+      "singleton": true,
+      "requiredVersion": "^25.10.9",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/5976.793390be.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "ExamsWeb:react-dom",
+      "name": "react-dom",
+      "version": "18.3.1",
+      "singleton": true,
+      "requiredVersion": "^18.3.1",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/2275.1a6d58c4.js",
+            "remoteEntry.f52f10c322a7376c.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "ExamsWeb:react-hook-form",
+      "name": "react-hook-form",
+      "version": "7.31.1",
+      "singleton": true,
+      "requiredVersion": "^7.31.1",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/2275.1a6d58c4.js",
+            "remoteEntry.f52f10c322a7376c.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "ExamsWeb:react-i18next",
+      "name": "react-i18next",
+      "version": "16.6.6",
+      "singleton": true,
+      "requiredVersion": "^16.6.6",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/4668.3f349466.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "ExamsWeb:react-query",
+      "name": "react-query",
+      "version": "3.39.3",
+      "singleton": true,
+      "requiredVersion": "^3.39.3",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/2275.1a6d58c4.js",
+            "remoteEntry.f52f10c322a7376c.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "ExamsWeb:react-redux",
+      "name": "react-redux",
+      "version": "8.0.1",
+      "singleton": true,
+      "requiredVersion": "^8.0.1",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/2886.765dcdd6.js",
+            "static/js/async/247.e33a7116.js",
+            "static/js/async/4754.42082702.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "ExamsWeb:react-router-dom",
+      "name": "react-router-dom",
+      "version": "6.23.1",
+      "singleton": true,
+      "requiredVersion": "^6.23.1",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/2275.1a6d58c4.js",
+            "remoteEntry.f52f10c322a7376c.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "ExamsWeb:react",
+      "name": "react",
+      "version": "18.2.0",
+      "singleton": true,
+      "requiredVersion": "^18.2.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/2275.1a6d58c4.js",
+            "remoteEntry.f52f10c322a7376c.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "ExamsWeb:yup",
+      "name": "yup",
+      "version": "0.32.11",
+      "singleton": true,
+      "requiredVersion": "^0.32.11",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/2718.5a206867.js",
+            "static/js/async/6579.53719190.js",
+            "static/js/async/478.6ae63770.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    }
+  ],
+  "remotes": [],
+  "exposes": [
+    {
+      "id": "ExamsWeb:mfRoutes",
+      "name": "mfRoutes",
+      "assets": {
+        "js": {
+          "sync": [
+            "static/js/async/lib-axios.43d49cba.js",
+            "static/js/async/1999.0ffbb58a.js",
+            "static/js/async/339.25e0df52.js",
+            "static/js/async/3957.11587452.js",
+            "static/js/async/133.807181cd.js",
+            "static/js/async/1677.1169207d.js",
+            "static/js/async/3227.77fb8f95.js",
+            "static/js/async/2974.e38a15ee.js",
+            "static/js/async/2357.e65364aa.js",
+            "static/js/async/3765.0b9bd158.js",
+            "static/js/async/__federation_expose_mfRoutes.82fb0ba8.js"
+          ],
+          "async": [
+            "static/js/async/6281.967b0033.js",
+            "static/js/async/7247.e86a1705.js",
+            "static/js/async/5888.3e7be479.js",
+            "static/js/async/9825.214d43c7.js",
+            "static/js/async/8401.a793a3f1.js",
+            "static/js/async/2543.02372b22.js",
+            "static/js/async/6819.43bf43e2.js",
+            "static/js/async/3621.c6a9db7e.js",
+            "static/js/async/2848.7469e783.js",
+            "static/js/async/1196.27952dc9.js",
+            "static/js/async/831.21943c0c.js",
+            "static/js/async/9709.3f0c3e9a.js",
+            "static/js/async/5812.c2b0ab8d.js",
+            "static/js/async/2620.90b45210.js",
+            "static/js/async/3601.ca68dfd9.js",
+            "static/js/async/4825.aa6c1b07.js",
+            "static/js/async/8213.5ac59d81.js",
+            "static/js/async/4705.bf02772a.js",
+            "static/js/async/3625.40288271.js",
+            "static/js/async/8975.82a32463.js",
+            "static/js/async/5577.7a525002.js",
+            "static/js/async/5393.1421798a.js",
+            "static/js/async/6873.dfe6441f.js",
+            "static/js/async/1241.fd012f33.js",
+            "static/js/async/5622.3e053c3b.js",
+            "static/js/async/8364.8f759d1a.js",
+            "static/js/async/4741.52dfecc4.js",
+            "static/js/async/5692.20bf5b5f.js",
+            "static/js/async/2448.793cba31.js",
+            "static/js/async/129.e1c1a9bf.js",
+            "static/js/async/5305.b047bf1e.js",
+            "static/js/async/9550.4f44bf01.js",
+            "static/js/async/6443.754e8e3d.js",
+            "static/js/async/5520.a533a0f8.js",
+            "static/js/async/5403.71a89d3a.js",
+            "static/js/async/1641.636d966f.js",
+            "static/js/async/743.b78bdc15.js",
+            "static/js/async/2399.03a80636.js",
+            "static/js/async/540.3a671c55.js",
+            "static/js/async/7661.1cc6e776.js",
+            "static/js/async/1985.1b89e7b4.js",
+            "static/js/async/3565.610fbc96.js",
+            "static/js/async/9124.e9d9ed00.js",
+            "static/js/async/4252.28fa3087.js",
+            "static/js/async/4769.ad27a15f.js",
+            "static/js/async/9867.9f0390ec.js",
+            "static/js/async/3305.126faef6.js",
+            "static/js/async/5018.5765f10c.js",
+            "static/js/async/3432.2f886aca.js",
+            "static/js/async/3141.f234740e.js",
+            "static/js/async/7267.3a64a45a.js",
+            "static/js/async/447.71bc95aa.js",
+            "static/js/async/4586.19585db1.js",
+            "static/js/async/5966.2bb222e6.js",
+            "static/js/async/5240.a2d50fa3.js",
+            "static/js/async/4437.9f6db88b.js",
+            "static/js/async/9918.f5f428b9.js",
+            "static/js/async/4116.cab42395.js",
+            "static/js/async/8325.9b2bea0a.js",
+            "static/js/async/4346.552267d2.js",
+            "static/js/async/3566.84a58a6f.js",
+            "static/js/async/2813.3f0aec66.js",
+            "static/js/async/3596.9b1dfb31.js",
+            "static/js/async/3506.664b327a.js",
+            "static/js/async/7228.aae4381e.js",
+            "static/js/async/860.5fbf9417.js",
+            "static/js/async/2322.fbf73f9d.js",
+            "static/js/async/4845.8be601c4.js",
+            "static/js/async/2583.ed0f8b6b.js",
+            "static/js/async/2606.420f3300.js",
+            "static/js/async/8788.f6308d98.js",
+            "static/js/async/6649.0fed8d14.js",
+            "static/js/async/453.3b5eaaaa.js",
+            "static/js/async/5409.f9fde1a5.js",
+            "static/js/async/6421.7d4e6d61.js",
+            "static/js/async/4616.e85ff127.js",
+            "static/js/async/2333.8bda9dc4.js",
+            "static/js/async/3387.ef61dabd.js",
+            "static/js/async/1329.cecdee8d.js",
+            "static/js/async/4580.3ab27cc9.js",
+            "static/js/async/8115.dd6bf147.js",
+            "static/js/async/7626.8396fab5.js",
+            "static/js/async/8675.ab057c0a.js",
+            "static/js/async/6774.9e348ba9.js",
+            "static/js/async/9677.95370d8b.js",
+            "static/js/async/2514.674d289f.js",
+            "static/js/async/5974.808964ea.js",
+            "static/js/async/7015.972d6797.js",
+            "static/js/async/9251.0e9eec6a.js",
+            "static/js/async/4925.3f9e5553.js",
+            "static/js/async/3593.43fdc82e.js",
+            "static/js/async/1165.0546a3bd.js",
+            "static/js/async/1933.2bb578cf.js",
+            "static/js/async/5605.f3584c4f.js",
+            "static/js/async/9600.133a357e.js",
+            "static/js/async/3931.0188774e.js",
+            "static/js/async/5195.07ebb349.js",
+            "static/js/async/7950.2b060761.js",
+            "static/js/async/3307.41af562e.js",
+            "static/js/async/4022.e13807a0.js",
+            "static/js/async/6339.950902a1.js",
+            "static/js/async/4715.3192f046.js",
+            "static/js/async/2433.1fdb7a35.js",
+            "static/js/async/3987.8f9b54c1.js",
+            "static/js/async/9009.0c4c95a5.js",
+            "static/js/async/9864.0bd66d9f.js",
+            "static/js/async/7456.579784d6.js",
+            "static/js/async/4385.199dbaa8.js",
+            "static/js/async/1802.988919a9.js",
+            "static/js/async/873.f0dfc3cb.js",
+            "static/js/async/6295.2ad2c759.js",
+            "static/js/async/4677.5fd6a30d.js",
+            "static/js/async/2917.a95bf12a.js",
+            "static/js/async/1213.7f8626b8.js",
+            "static/js/async/5006.8ad3c778.js",
+            "static/js/async/4976.f0cee6da.js",
+            "static/js/async/4399.5a7f17c0.js",
+            "static/js/async/5506.f1d48e2a.js",
+            "static/js/async/5115.45837db6.js",
+            "static/js/async/5487.8a734d97.js",
+            "static/js/async/174.19de8047.js",
+            "static/js/async/9045.f744b8f0.js",
+            "static/js/async/6917.c2359250.js",
+            "static/js/async/7224.8f9d24d0.js",
+            "static/js/async/7885.089a2fcb.js",
+            "static/js/async/1562.bf166800.js",
+            "static/js/async/4340.f96a66cc.js",
+            "static/js/async/1500.9a993491.js",
+            "static/js/async/6937.23bbd796.js",
+            "static/js/async/2305.38ab3b58.js",
+            "static/js/async/1415.d41d3d60.js",
+            "static/js/async/9065.2629e2ba.js",
+            "static/js/async/8570.bd067629.js",
+            "static/js/async/1101.66c2b234.js",
+            "static/js/async/8167.6ba17bfd.js",
+            "static/js/async/4389.078da3b3.js",
+            "static/js/async/2310.d4627e57.js",
+            "static/js/async/4680.71a3cc21.js",
+            "static/js/async/728.5094cf62.js",
+            "static/js/async/8711.75e07182.js",
+            "static/js/async/4644.980a3f3b.js",
+            "static/js/async/3797.2c1aa364.js",
+            "static/js/async/7795.e88ceec8.js",
+            "static/js/async/5826.a85ea96b.js",
+            "static/js/async/1459.eff7908a.js",
+            "static/js/async/5225.aa7d9428.js",
+            "static/js/async/7619.d159b816.js",
+            "static/js/async/568.c56d3889.js",
+            "static/js/async/7486.e44170af.js",
+            "static/js/async/9860.f8d4bade.js",
+            "static/js/async/5229.cc5fd63c.js",
+            "static/js/async/2576.759431c6.js",
+            "static/js/async/2786.76cfe3fe.js",
+            "static/js/async/5495.74a244bf.js",
+            "static/js/async/6607.7a018976.js",
+            "static/js/async/9148.8b27672f.js",
+            "static/js/async/1692.9a22520b.js",
+            "static/js/async/8331.585b56da.js",
+            "static/js/async/6515.65b2636c.js",
+            "static/js/async/7792.ddb8dbd8.js",
+            "static/js/async/2797.5ac28dbb.js",
+            "static/js/async/4950.655d9eb2.js",
+            "static/js/async/8305.889f1b05.js",
+            "static/js/async/3187.d2085268.js",
+            "static/js/async/4764.b0545dfc.js",
+            "static/js/async/6048.470a5d24.js",
+            "static/js/async/8408.6c06a211.js",
+            "static/js/async/7314.1f98b975.js",
+            "static/js/async/3911.ce059624.js",
+            "static/js/async/9426.493d0f51.js",
+            "static/js/async/4184.f6d420ac.js",
+            "static/js/async/9598.7c1f3677.js",
+            "static/js/async/8282.fd9018c1.js",
+            "static/js/async/409.a4a45f4f.js",
+            "static/js/async/8263.7a3d1068.js",
+            "static/js/async/903.afbd4a80.js",
+            "static/js/async/766.f2cea928.js",
+            "static/js/async/712.ee822256.js",
+            "static/js/async/2140.d2acb2d4.js",
+            "static/js/async/4493.6382a464.js",
+            "static/js/async/2244.ed71198e.js",
+            "static/js/async/925.ca556f76.js",
+            "static/js/async/3507.c8553a69.js",
+            "static/js/async/7925.4da71c7b.js",
+            "static/js/async/5724.2762d590.js",
+            "static/js/async/6919.a04e1cb2.js",
+            "static/js/async/8287.5cdfd036.js",
+            "static/js/async/7409.2ef3e19e.js",
+            "static/js/async/9827.e4ef6f94.js",
+            "static/js/async/9431.bd90b784.js",
+            "static/js/async/9180.88847e74.js",
+            "static/js/async/1798.c4ff5357.js",
+            "static/js/async/6326.2f7d7005.js",
+            "static/js/async/6165.b51c7344.js",
+            "static/js/async/5142.2265380e.js",
+            "static/js/async/9589.471cc76f.js",
+            "static/js/async/5971.8b92ddd4.js"
+          ]
+        },
+        "css": {
+          "sync": [
+            "static/css/async/2974.52984285.css"
+          ],
+          "async": [
+            "static/css/async/2310.2b3c017f.css"
+          ]
+        }
+      },
+      "path": "./mfRoutes"
+    }
+  ]
+}

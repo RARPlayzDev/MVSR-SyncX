@@ -179,6 +179,45 @@ async function main() {
     await sleep(150);
   }
 
+  // ---- 4. Learning Management (CampX LMS) battery ------------------------
+  // The LMS ships as a Module-Federation remote at /lms/; its student REST
+  // contract is undocumented. Probe candidates (200 = contract found,
+  // 404 = wrong guess, 400 = needs classroom/semester context) and keep the
+  // JSON so api/learning.js can be pointed at whatever actually answers.
+  {
+    const LP = `${API}/student-api`;
+    const lmsPaths = [
+      // courses / classroom subjects
+      'learning-management/my-courses', 'learning-management/courses/my-courses',
+      'learning-management/courses', 'classroom-subjects/my-classroom-subjects',
+      'classroom-subjects/my-courses', 'classroom-subjects/my', 'classroom-subjects',
+      'students/my-classroom-subjects', 'student-courses/my-courses', 'student-courses/my',
+      'courses/my-courses', 'courses/my', 'my-courses', 'lms/my-courses',
+      // assessments
+      'learning-management/my-assessments', 'learning-management/assessments/my-assessments',
+      'learning-management/assessments', 'classroom-subject-assessments/my-assessments',
+      'classroom-subject-assessments/my', 'assessments/my-assessments', 'assessments/my',
+      'student-assessments/my-assessments', 'my-assessments', 'lms/my-assessments',
+      // course content
+      'learning-management/my-contents', 'learning-management/contents/my-contents',
+      'learning-management/contents', 'classroom-subject-contents/my-contents',
+      'lms-contents/my-contents', 'contents/my', 'my-contents'
+    ];
+    const ctx = {};
+    if (classroomId) ctx.classroomId = classroomId;
+    if (semNo) ctx.semNo = semNo;
+    for (const p of lmsPaths) {
+      const label = `lms_${p}`;
+      const r = await probe(label, `${LP}/${p}`, token);
+      results.push(r);
+      // 404 = path is dead. Anything else → retry with classroom/sem context.
+      if (r.status !== 404 && r.status !== 200 && Object.keys(ctx).length) {
+        results.push(await probe(`${label}_ctx`, `${LP}/${p}`, token, ctx));
+      }
+      await sleep(120);
+    }
+  }
+
   // ---- 4. Save everything ----------------------------------------------
   const summary = [];
   for (const r of results) {

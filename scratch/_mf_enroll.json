@@ -1,0 +1,590 @@
+{
+  "id": "EnrollWeb",
+  "name": "EnrollWeb",
+  "metaData": {
+    "name": "EnrollWeb",
+    "type": "app",
+    "buildInfo": {
+      "buildVersion": "0.1.0",
+      "buildName": "@campx/students"
+    },
+    "remoteEntry": {
+      "name": "remoteEntry.e3a442922863b06a.js",
+      "path": "",
+      "type": "global"
+    },
+    "types": {
+      "path": "",
+      "name": "",
+      "zip": "@mf-types.zip",
+      "api": "@mf-types.d.ts"
+    },
+    "globalName": "EnrollWeb",
+    "pluginVersion": "0.16.0",
+    "prefetchInterface": false,
+    "publicPath": "https://microfrontends.campx.in/enroll/"
+  },
+  "shared": [
+    {
+      "id": "EnrollWeb:react",
+      "name": "react",
+      "version": "18.3.1",
+      "singleton": true,
+      "requiredVersion": "^18.3.1",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.e3a442922863b06a.js",
+            "static/js/4562.1e61900e.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "EnrollWeb:@campx-org/shared",
+      "name": "@campx-org/shared",
+      "version": "3.1.26",
+      "singleton": true,
+      "requiredVersion": "3.1.26",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/6563.889b0c7f.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "EnrollWeb:react-router-dom",
+      "name": "react-router-dom",
+      "version": "6.24.0",
+      "singleton": true,
+      "requiredVersion": "^6.24.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.e3a442922863b06a.js",
+            "static/js/4562.1e61900e.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "EnrollWeb:react-dom",
+      "name": "react-dom",
+      "version": "18.3.1",
+      "singleton": true,
+      "requiredVersion": "^18.3.1",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.e3a442922863b06a.js",
+            "static/js/4562.1e61900e.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "EnrollWeb:@mui/x-date-pickers",
+      "name": "@mui/x-date-pickers",
+      "version": "^8.1.0",
+      "singleton": true,
+      "requiredVersion": "^8.1.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/5698.b544f377.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "EnrollWeb:i18next",
+      "name": "i18next",
+      "version": "25.10.2",
+      "singleton": true,
+      "requiredVersion": "^25.10.2",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/1567.6326f5cd.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "EnrollWeb:react-i18next",
+      "name": "react-i18next",
+      "version": "16.6.0",
+      "singleton": true,
+      "requiredVersion": "^16.6.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/3250.4baedbdb.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "EnrollWeb:@mui/material",
+      "name": "@mui/material",
+      "version": "^7.0.2",
+      "singleton": true,
+      "requiredVersion": "^7.0.2",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/3137.81577e11.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "EnrollWeb:react-query",
+      "name": "react-query",
+      "version": "3.39.3",
+      "singleton": true,
+      "requiredVersion": "^3.39.3",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.e3a442922863b06a.js",
+            "static/js/4562.1e61900e.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "EnrollWeb:@mui/icons-material",
+      "name": "@mui/icons-material",
+      "version": "^7.0.2",
+      "singleton": true,
+      "requiredVersion": "^7.0.2",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/9757.6eb2ee5c.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "EnrollWeb:@hookform/resolvers",
+      "name": "@hookform/resolvers",
+      "version": "^2.9.10",
+      "singleton": true,
+      "requiredVersion": "^2.9.10",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/5869.77a95c4c.js",
+            "static/js/async/9456.ac11189a.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "EnrollWeb:react-hook-form",
+      "name": "react-hook-form",
+      "version": "7.52.0",
+      "singleton": true,
+      "requiredVersion": "^7.52.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "remoteEntry.e3a442922863b06a.js",
+            "static/js/4562.1e61900e.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "EnrollWeb:antd",
+      "name": "antd",
+      "version": "4.20.4",
+      "singleton": true,
+      "requiredVersion": "4.20.4",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/5212.731e6fd4.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    }
+  ],
+  "remotes": [],
+  "exposes": [
+    {
+      "id": "EnrollWeb:mfRoutes",
+      "name": "mfRoutes",
+      "assets": {
+        "js": {
+          "sync": [
+            "static/js/async/lib-axios.4ae4218d.js",
+            "static/js/async/5140.ffa5762e.js",
+            "static/js/async/7659.4c1056dd.js",
+            "static/js/async/6453.b8d300fd.js",
+            "static/js/async/7156.ff6a2002.js",
+            "static/js/async/9301.6319e1f7.js",
+            "static/js/async/6746.35a30bcb.js",
+            "static/js/async/1024.0964b1b5.js",
+            "static/js/async/3049.f0b4715a.js",
+            "static/js/async/483.4e1ab003.js",
+            "static/js/async/969.15a0358c.js",
+            "static/js/async/6919.89354222.js",
+            "static/js/async/3748.0cccd22c.js",
+            "static/js/async/787.314b6053.js",
+            "static/js/async/__federation_expose_mfRoutes.3ca0435b.js"
+          ],
+          "async": [
+            "static/js/async/779.451f1750.js",
+            "static/js/async/lib-axios.4ae4218d.js",
+            "static/js/async/5140.ffa5762e.js",
+            "static/js/async/7659.4c1056dd.js",
+            "static/js/async/6453.b8d300fd.js",
+            "static/js/async/7156.ff6a2002.js",
+            "static/js/async/9301.6319e1f7.js",
+            "static/js/async/6746.35a30bcb.js",
+            "static/js/async/1024.0964b1b5.js",
+            "static/js/async/483.4e1ab003.js",
+            "static/js/async/969.15a0358c.js",
+            "static/js/async/9260.3b13df6d.js",
+            "static/js/async/5743.03c2ada3.js",
+            "static/js/async/3808.ac13d980.js",
+            "static/js/async/2119.c48f2d53.js",
+            "static/js/async/__federation_expose_admissions_counsellor.91d131b4.js",
+            "static/js/async/294.09084673.js",
+            "static/js/async/1934.68d7fbd8.js",
+            "static/js/async/1873.aab42aad.js",
+            "static/js/async/5731.160efb3c.js",
+            "static/js/async/7585.219227f9.js",
+            "static/js/async/3418.013974d3.js",
+            "static/js/async/5530.67fa5f57.js",
+            "static/js/async/9168.79db8776.js",
+            "static/js/async/381.dd48e36d.js",
+            "static/js/async/6881.c543d31a.js",
+            "static/js/async/6267.f1f49bc8.js",
+            "static/js/async/5803.b823168f.js",
+            "static/js/async/2577.9a5f55b5.js",
+            "static/js/async/3367.f024b1fc.js",
+            "static/js/async/9067.8ad4166a.js",
+            "static/js/async/592.6c303b1d.js",
+            "static/js/async/215.75cc6115.js",
+            "static/js/async/1201.f41d9718.js",
+            "static/js/async/5247.b1447a26.js",
+            "static/js/async/3187.23f3f280.js",
+            "static/js/async/9249.f9675580.js",
+            "static/js/async/5193.b481cec0.js",
+            "static/js/async/9190.05059a06.js",
+            "static/js/async/6170.5dfb5eaf.js",
+            "static/js/async/9435.f404f8e9.js",
+            "static/js/async/3572.b6159ee7.js",
+            "static/js/async/4185.7d080b86.js",
+            "static/js/async/9052.bdf98fa8.js",
+            "static/js/async/9927.ac99df45.js",
+            "static/js/async/7444.550b7117.js",
+            "static/js/async/4700.1f771352.js",
+            "static/js/async/4840.807202c4.js"
+          ]
+        },
+        "css": {
+          "sync": [
+            "static/css/async/6746.dafef9db.css"
+          ],
+          "async": [
+            "static/css/async/6746.dafef9db.css",
+            "static/css/async/5731.b9629f45.css"
+          ]
+        }
+      },
+      "path": "./mfRoutes"
+    },
+    {
+      "id": "EnrollWeb:admissions-officer",
+      "name": "admissions-officer",
+      "assets": {
+        "js": {
+          "sync": [
+            "static/js/async/lib-axios.4ae4218d.js",
+            "static/js/async/5140.ffa5762e.js",
+            "static/js/async/6453.b8d300fd.js",
+            "static/js/async/7156.ff6a2002.js",
+            "static/js/async/9301.6319e1f7.js",
+            "static/js/async/6746.35a30bcb.js",
+            "static/js/async/1024.0964b1b5.js",
+            "static/js/async/483.4e1ab003.js",
+            "static/js/async/6919.89354222.js",
+            "static/js/async/5743.03c2ada3.js",
+            "static/js/async/__federation_expose_admissions_officer.950542d9.js"
+          ],
+          "async": [
+            "static/js/async/779.451f1750.js",
+            "static/js/async/lib-axios.4ae4218d.js",
+            "static/js/async/5140.ffa5762e.js",
+            "static/js/async/7659.4c1056dd.js",
+            "static/js/async/6453.b8d300fd.js",
+            "static/js/async/7156.ff6a2002.js",
+            "static/js/async/9301.6319e1f7.js",
+            "static/js/async/6746.35a30bcb.js",
+            "static/js/async/1024.0964b1b5.js",
+            "static/js/async/483.4e1ab003.js",
+            "static/js/async/969.15a0358c.js",
+            "static/js/async/9260.3b13df6d.js",
+            "static/js/async/5743.03c2ada3.js",
+            "static/js/async/3808.ac13d980.js",
+            "static/js/async/2119.c48f2d53.js",
+            "static/js/async/__federation_expose_admissions_counsellor.91d131b4.js",
+            "static/js/async/294.09084673.js",
+            "static/js/async/3049.f0b4715a.js",
+            "static/js/async/6919.89354222.js",
+            "static/js/async/3748.0cccd22c.js",
+            "static/js/async/787.314b6053.js",
+            "static/js/async/__federation_expose_mfRoutes.3ca0435b.js",
+            "static/js/async/1934.68d7fbd8.js",
+            "static/js/async/1873.aab42aad.js",
+            "static/js/async/5731.160efb3c.js",
+            "static/js/async/7585.219227f9.js",
+            "static/js/async/3418.013974d3.js",
+            "static/js/async/5530.67fa5f57.js",
+            "static/js/async/9168.79db8776.js",
+            "static/js/async/381.dd48e36d.js",
+            "static/js/async/6881.c543d31a.js",
+            "static/js/async/6267.f1f49bc8.js",
+            "static/js/async/5803.b823168f.js",
+            "static/js/async/2577.9a5f55b5.js",
+            "static/js/async/3367.f024b1fc.js",
+            "static/js/async/9067.8ad4166a.js",
+            "static/js/async/592.6c303b1d.js",
+            "static/js/async/215.75cc6115.js",
+            "static/js/async/1201.f41d9718.js",
+            "static/js/async/5247.b1447a26.js",
+            "static/js/async/3187.23f3f280.js",
+            "static/js/async/9249.f9675580.js",
+            "static/js/async/5193.b481cec0.js",
+            "static/js/async/9190.05059a06.js",
+            "static/js/async/6170.5dfb5eaf.js",
+            "static/js/async/4840.807202c4.js",
+            "static/js/async/9435.f404f8e9.js",
+            "static/js/async/441.e24698fa.js"
+          ]
+        },
+        "css": {
+          "sync": [
+            "static/css/async/6746.dafef9db.css"
+          ],
+          "async": [
+            "static/css/async/6746.dafef9db.css",
+            "static/css/async/5731.b9629f45.css"
+          ]
+        }
+      },
+      "path": "./admissions-officer"
+    },
+    {
+      "id": "EnrollWeb:admissions-counsellor",
+      "name": "admissions-counsellor",
+      "assets": {
+        "js": {
+          "sync": [
+            "static/js/async/lib-axios.4ae4218d.js",
+            "static/js/async/5140.ffa5762e.js",
+            "static/js/async/7659.4c1056dd.js",
+            "static/js/async/6453.b8d300fd.js",
+            "static/js/async/7156.ff6a2002.js",
+            "static/js/async/779.451f1750.js",
+            "static/js/async/9301.6319e1f7.js",
+            "static/js/async/6746.35a30bcb.js",
+            "static/js/async/1024.0964b1b5.js",
+            "static/js/async/483.4e1ab003.js",
+            "static/js/async/969.15a0358c.js",
+            "static/js/async/9260.3b13df6d.js",
+            "static/js/async/5743.03c2ada3.js",
+            "static/js/async/3808.ac13d980.js",
+            "static/js/async/2119.c48f2d53.js",
+            "static/js/async/__federation_expose_admissions_counsellor.91d131b4.js"
+          ],
+          "async": [
+            "static/js/async/294.09084673.js",
+            "static/js/async/3049.f0b4715a.js",
+            "static/js/async/lib-axios.4ae4218d.js",
+            "static/js/async/5140.ffa5762e.js",
+            "static/js/async/7659.4c1056dd.js",
+            "static/js/async/6453.b8d300fd.js",
+            "static/js/async/7156.ff6a2002.js",
+            "static/js/async/9301.6319e1f7.js",
+            "static/js/async/6746.35a30bcb.js",
+            "static/js/async/1024.0964b1b5.js",
+            "static/js/async/483.4e1ab003.js",
+            "static/js/async/969.15a0358c.js",
+            "static/js/async/6919.89354222.js",
+            "static/js/async/3748.0cccd22c.js",
+            "static/js/async/787.314b6053.js",
+            "static/js/async/__federation_expose_mfRoutes.3ca0435b.js",
+            "static/js/async/9435.f404f8e9.js",
+            "static/js/async/441.e24698fa.js",
+            "static/js/async/7585.219227f9.js",
+            "static/js/async/3418.013974d3.js"
+          ]
+        },
+        "css": {
+          "sync": [
+            "static/css/async/6746.dafef9db.css"
+          ],
+          "async": [
+            "static/css/async/6746.dafef9db.css"
+          ]
+        }
+      },
+      "path": "./admissions-counsellor"
+    },
+    {
+      "id": "EnrollWeb:admissions-director",
+      "name": "admissions-director",
+      "assets": {
+        "js": {
+          "sync": [
+            "static/js/async/lib-axios.4ae4218d.js",
+            "static/js/async/5140.ffa5762e.js",
+            "static/js/async/6453.b8d300fd.js",
+            "static/js/async/7156.ff6a2002.js",
+            "static/js/async/9301.6319e1f7.js",
+            "static/js/async/6746.35a30bcb.js",
+            "static/js/async/1024.0964b1b5.js",
+            "static/js/async/483.4e1ab003.js",
+            "static/js/async/6919.89354222.js",
+            "static/js/async/5743.03c2ada3.js",
+            "static/js/async/__federation_expose_admissions_director.e0b0c581.js"
+          ],
+          "async": [
+            "static/js/async/779.451f1750.js",
+            "static/js/async/lib-axios.4ae4218d.js",
+            "static/js/async/5140.ffa5762e.js",
+            "static/js/async/7659.4c1056dd.js",
+            "static/js/async/6453.b8d300fd.js",
+            "static/js/async/7156.ff6a2002.js",
+            "static/js/async/9301.6319e1f7.js",
+            "static/js/async/6746.35a30bcb.js",
+            "static/js/async/1024.0964b1b5.js",
+            "static/js/async/483.4e1ab003.js",
+            "static/js/async/969.15a0358c.js",
+            "static/js/async/9260.3b13df6d.js",
+            "static/js/async/5743.03c2ada3.js",
+            "static/js/async/3808.ac13d980.js",
+            "static/js/async/2119.c48f2d53.js",
+            "static/js/async/__federation_expose_admissions_counsellor.91d131b4.js",
+            "static/js/async/294.09084673.js",
+            "static/js/async/3049.f0b4715a.js",
+            "static/js/async/6919.89354222.js",
+            "static/js/async/3748.0cccd22c.js",
+            "static/js/async/787.314b6053.js",
+            "static/js/async/__federation_expose_mfRoutes.3ca0435b.js",
+            "static/js/async/1934.68d7fbd8.js",
+            "static/js/async/1873.aab42aad.js",
+            "static/js/async/5731.160efb3c.js",
+            "static/js/async/7585.219227f9.js",
+            "static/js/async/3418.013974d3.js",
+            "static/js/async/5530.67fa5f57.js",
+            "static/js/async/9168.79db8776.js",
+            "static/js/async/381.dd48e36d.js",
+            "static/js/async/6881.c543d31a.js",
+            "static/js/async/6267.f1f49bc8.js",
+            "static/js/async/5803.b823168f.js",
+            "static/js/async/2577.9a5f55b5.js",
+            "static/js/async/3367.f024b1fc.js",
+            "static/js/async/9067.8ad4166a.js",
+            "static/js/async/592.6c303b1d.js",
+            "static/js/async/215.75cc6115.js",
+            "static/js/async/1201.f41d9718.js",
+            "static/js/async/5247.b1447a26.js",
+            "static/js/async/3187.23f3f280.js",
+            "static/js/async/9249.f9675580.js",
+            "static/js/async/5193.b481cec0.js",
+            "static/js/async/9190.05059a06.js",
+            "static/js/async/6170.5dfb5eaf.js",
+            "static/js/async/4840.807202c4.js",
+            "static/js/async/9435.f404f8e9.js",
+            "static/js/async/441.e24698fa.js",
+            "static/js/async/8592.e6a0f282.js"
+          ]
+        },
+        "css": {
+          "sync": [
+            "static/css/async/6746.dafef9db.css"
+          ],
+          "async": [
+            "static/css/async/6746.dafef9db.css",
+            "static/css/async/5731.b9629f45.css"
+          ]
+        }
+      },
+      "path": "./admissions-director"
+    }
+  ]
+}
