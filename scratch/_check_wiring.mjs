@@ -33,14 +33,42 @@ assert(js.includes("targetId === 'view-learning'") && js.includes('loadLearning(
 
 // 4. API contract: frontend reads fields the endpoint provides
 const api = fs.readFileSync(new URL('../api/learning.js', import.meta.url), 'utf8');
-for (const key of ['success', 'courses', 'assessments', 'content', 'meta']) {
+for (const key of ['success', 'courses', 'assignments', 'assessments', 'content', 'meta']) {
   assert(api.includes(key), `api/learning.js returns "${key}"`);
 }
 
 // 5. CSS classes used by the new UI are defined
-for (const cls of ['lm-grid', 'lm-card', 'lm-bar', 'lm-hero-top', 'cd-stats', 'ic-amber']) {
+for (const cls of ['lm-grid', 'lm-card', 'lm-bar', 'lm-hero-top', 'cd-stats', 'ic-amber',
+  'lm-assign-row', 'lm-assign-actions', 'lm-submit-btn', 'lms-pick', 'lms-preview', 'lms-actions']) {
   assert(css.includes('.' + cls), `style.css defines .${cls}`);
 }
+
+// 6. Assignments panel + submission modal markup
+for (const id of ['lm-assignments', 'lm-assignments-panel', 'lm-assignments-empty',
+  'lm-submit-modal', 'lms-file-input', 'lms-pick', 'lms-preview', 'lms-confirm', 'lms-remove']) {
+  assert(htmlIds.has(id), `index.html has #${id}`);
+}
+
+// 7. Submission flow handlers exist and are global
+for (const fn of ['openSubmitModal', 'lmsPickFile', 'lmsOnFile', 'lmsRemoveDraft', 'lmsConfirmSubmit']) {
+  assert(new RegExp(`window\\.${fn} = ${fn}`).test(js), `${fn} exposed on window`);
+  assert(new RegExp(`function ${fn}\\b|async function ${fn}\\b`).test(js), `${fn} defined`);
+}
+assert(js.includes('indexedDB'), 'device-local draft cache uses IndexedDB');
+assert(js.includes('assignment?action=upload') && js.includes('assignment?action=submit'),
+  'frontend calls the upload + submit proxy actions');
+
+// 8. LM loads on boot (no sync button)
+assert(/loadAnnouncements\(\), loadLearning\(\)/.test(js), 'bootDashboard loads learning on boot');
+const lmSection = html.slice(html.indexOf('id="view-learning"'), html.indexOf('id="view-profile"'));
+assert(lmSection.length > 0 && !/sync/i.test(lmSection), 'no "sync" control inside #view-learning');
+
+// 9. Assignment proxy exists, hits real routes, never touches fs
+const asn = fs.readFileSync(new URL('../api/assignment.js', import.meta.url), 'utf8');
+for (const k of ['upload-submission-file', 'delete-submission', 'isSubmitted: true', 'campxPostForm']) {
+  assert(asn.includes(k), `api/assignment.js contains "${k}"`);
+}
+assert(!/node:fs|writeFile/.test(asn), 'api/assignment.js does no file persistence');
 
 console.log(failed === 0 ? '\nWIRING CHECK PASSED' : `\n${failed} CHECK(S) FAILED`);
 process.exit(failed === 0 ? 0 : 1);

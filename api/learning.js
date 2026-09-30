@@ -2,91 +2,43 @@ import { CAMPX_BASE, CAMPX_ENDPOINTS, campxGet, pick } from './lib/campx.js';
 import { normalizeSubjectList } from './attendance.js'; // shared normalizer (one contract)
 
 /* ============================================================
-   Learning Management — CampX LMS proxy
+   Learning Management — proxy over the REAL CampX student API
    ------------------------------------------------------------
-   CampX ships its Learning Management module (courses,
-   assessments, course content) as a Module-Federation micro-
-   frontend at https://mvsr.campx.in/lms/ — the student-facing
-   REST contract behind it is not documented. This function
-   *discovers* it at runtime: it probes a battery of candidate
-   paths (200 = contract found, 404 = wrong guess, 400 = needs
-   classroom/semester context) and, when none answer, derives a
-   course list from the verified attendance endpoint so the UI
-   always has real data to show.
+   Every route below was extracted from the production
+   StudentMicrofrontend bundle (no guessed/probed paths):
+     GET  /student-api/subjects?semNo=              (chunk 73241, module 86048)
+     GET  /student-api/student-assignments/active-assignments
+            ?assignmentType=Integrated              (chunk 53951, module 93436)
+     GET  /student-api/student-assignments/completed-assignments
+            ?assignmentType=Integrated              (chunk 53951, module 93436)
+     GET  /student-api/handouts?subjectId=&classroomId=
+                                                    (chunk 53951, resources tab)
+   Submission lives in api/assignment.js:
+     POST /student-api/student-assignments/upload-submission-file
+     POST /student-api/student-assignments          {assignmentId, fileKey, isSubmitted:true}
+     POST /student-api/student-assignments/delete-submission
+   The % overlay comes from the verified attendance endpoint.
 
    Response shape:
-     { success, source: 'lms'|'attendance', courses[], assessments[],
-       content[], meta: { currentSemNo, overall, endpoints, probed } }
+     { success, source, courses[], assignments[], assessments[],
+       content[], meta: { currentSemNo, overall, endpoints } }
    ============================================================ */
 
-// Candidate student paths (grouped by concern). Ordered: most likely first.
-const COURSE_PATHS = [
-  '/student-api/learning-management/my-courses',
-  '/student-api/learning-management/courses/my-courses',
-  '/student-api/learning-management/courses',
-  '/student-api/classroom-subjects/my-classroom-subjects',
-  '/student-api/classroom-subjects/my-courses',
-  '/student-api/classroom-subjects/my',
-  '/student-api/classroom-subjects',
-  '/student-api/students/my-classroom-subjects',
-  '/student-api/student-courses/my-courses',
-  '/student-api/student-courses/my',
-  '/student-api/courses/my-courses',
-  '/student-api/courses/my',
-  '/student-api/my-courses',
-  '/student-api/lms/my-courses'
-];
+const ENDPOINTS = {
+  subjects: `${CAMPX_BASE}/student-api/subjects`,
+  activeAssignments: `${CAMPX_BASE}/student-api/student-assignments/active-assignments`,
+  completedAssignments: `${CAMPX_BASE}/student-api/student-assignments/completed-assignments`,
+  handouts: `${CAMPX_BASE}/student-api/handouts`
+};
 
-const ASSESSMENT_PATHS = [
-  '/student-api/learning-management/my-assessments',
-  '/student-api/learning-management/assessments/my-assessments',
-  '/student-api/learning-management/assessments',
-  '/student-api/classroom-subject-assessments/my-assessments',
-  '/student-api/classroom-subject-assessments/my',
-  '/student-api/assessments/my-assessments',
-  '/student-api/assessments/my',
-  '/student-api/student-assessments/my-assessments',
-  '/student-api/my-assessments',
-  '/student-api/lms/my-assessments'
-];
-
-const CONTENT_PATHS = [
-  '/student-api/learning-management/my-contents',
-  '/student-api/learning-management/contents/my-contents',
-  '/student-api/learning-management/contents',
-  '/student-api/classroom-subject-contents/my-contents',
-  '/student-api/lms-contents/my-contents',
-  '/student-api/contents/my',
-  '/student-api/my-contents'
-];
-
-// Fallback "assessments" source: same internal-marks candidates as api/marks.js
-const MARKS_PATHS = [
-  '/student-api/student-marks/my-sessional-marks',
-  '/student-api/student-results/my-marks',
-  '/student-api/students/my-marks',
-  '/student-api/exam/my-marks',
-  '/student-api/student-marks/my-marks'
-];
 const str = (v) => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '');
 const normKey = (v) => str(v).toLowerCase().replace(/[^a-z0-9]/g, '');
 
-function sessionExpiredError() {
-  const e = new Error('Session expired');
-  e.code = 'SESSION_EXPIRED';
-  return e;
-}
-
-function statusOf(err) {
-  if (err?.code === 'SESSION_EXPIRED') return 401;
-  return err?.cause?.response?.status ?? err?.response?.status ?? null;
-}
-
 // Pull a usable record list out of whatever envelope CampX answered with.
 const LIST_KEYS = [
-  'subjects', 'courses', 'classroomSubjects', 'classroomSubjectList', 'myCourses',
-  'assessments', 'myAssessments', 'contents', 'content', 'contentList',
-  'items', 'list', 'rows', 'records', 'results', 'data'
+  'assignments', 'handouts', 'subjects', 'courses', 'classroomSubjects',
+  'assessments', 'contents', 'content', 'items', 'list', 'rows',
+  'records', 'results', 'data'
 ];
 export function pickList(raw) {
   const envelopes = [raw, raw?.data, raw?.result, raw?.body, raw?.data?.data];
@@ -94,134 +46,109 @@ export function pickList(raw) {
     if (Array.isArray(b)) return b;
     if (!b || typeof b !== 'object') continue;
     for (const k of LIST_KEYS) {
-      if (Array.isArray(b[k]) && b[k].length) return b[k];
+      if (Array.isArray(b[k])) return b[k];
     }
   }
   return [];
 }
 
-/**
- * Probe candidate paths in order until one yields a non-empty list.
- * 404/405 kills the path (and its param variant); 400/403/422 mean the route
- * likely needs classroom/semester context, so the param variant is still tried.
- */
-async function probePaths(paths, { token, cookieString, params, deadline }) {
-  const tried = [];
-  let emptyHit = null;
-  for (const p of paths) {
-    if (Date.now() > deadline) { tried.push(`TIMEOUT_BUDGET ${p}`); break; }
-    const variants = params && Object.keys(params).length ? [{}, params] : [{}];
-    for (const q of variants) {
-      const qs = new URLSearchParams(q).toString();
-      try {
-        const raw = await campxGet(`${CAMPX_BASE}${p}${qs ? `?${qs}` : ''}`, token, {
-          timeout: 8000, retries: 0, cookieString
-        });
-        const list = pickList(raw);
-        tried.push(`200 ${p}`);
-        if (list.length) return { list, path: p, tried };
-        if (!emptyHit) emptyHit = { list: [], path: p, tried };
-        break; // contract found, just empty — no need for the param variant
-      } catch (err) {
-        if (err?.code === 'SESSION_EXPIRED') throw err;
-        const st = statusOf(err);
-        if (st === 401) throw sessionExpiredError();
-        tried.push(`${st || 'ERR'} ${p}`);
-        if (st === 400 || st === 403 || st === 422) continue; // needs context — try with params
-        break; // 404 / 405 / network error — this path is dead
-      }
-    }
+// Run one CampX GET without letting a non-auth failure abort the batch.
+async function settle(promise) {
+  try {
+    return await promise;
+  } catch (err) {
+    if (err?.code === 'SESSION_EXPIRED') throw err;
+    return null; // network / 404 / 5xx — caller degrades gracefully
   }
-  return emptyHit || { list: [], path: null, tried };
 }
+
 // ---------- Normalizers → stable UI shapes -------------------------------
+// Real /subjects rows (chunk 73241): { id, name, semNo, branchCode,
+// subjectType:{type}, faculties:[{fullName}], credits, classroomId }
 export function toCourses(list) {
   const out = [];
   for (const it of list) {
     if (!it || typeof it !== 'object') continue;
-    const name = str(pick(it, ['subjectName', 'courseName', 'title', 'name', 'subject', 'course'], ''));
-    const code = str(pick(it, ['subjectCode', 'courseCode', 'code', 'subjectShortName'], ''));
+    const name = str(pick(it, ['name', 'subjectName', 'title'], ''));
+    const code = str(pick(it, ['subjectCode', 'code', 'subjectShortName'], ''));
     if (!name && !code) continue;
+    const faculty = Array.isArray(it.faculties)
+      ? it.faculties.map(f => str(f?.fullName, '')).filter(Boolean).join(', ')
+      : str(pick(it, ['facultyName', 'faculty', 'teacher'], ''), '');
     out.push({
-      id: pick(it, ['id', 'classroomSubjectId', 'courseId', 'subjectId', 'uuid', '_id'], null),
+      id: it.id ?? it.subjectId ?? null,
       code,
       name: name || code,
-      faculty: str(pick(it, ['facultyName', 'teacherName', 'instructorName', 'faculty', 'teacher', 'staffName'], '')),
-      semester: pick(it, ['semNo', 'semester', 'sem'], null),
+      faculty,
+      credits: it.credits ?? null,
+      subjectType: it.subjectType && typeof it.subjectType === 'object'
+        ? str(it.subjectType.type, '')
+        : str(it.subjectType, ''),
+      branchCode: str(it.branchCode, ''),
+      semester: it.semNo ?? pick(it, ['semester'], null),
+      classroomId: it.classroomId ?? it.classRoomId ?? null,
       attendance: null // filled from the verified attendance endpoint below
     });
   }
   return out;
 }
 
-export function toAssessments(list) {
+// Assignment rows (chunk 53951: module 93436 fetchers + card renderer):
+// { assignmentId, assignment:{title,status,submissionType,maxMarks,
+//   hasTimeLimit,hasSubmissionLimit,maxSubmissions}, isSubmitted, marks,
+//   submissionStartDate, submissionEndDate, submissionsLeft, submittedAt, file }
+export function toAssignments(list, phase = 'active') {
   const out = [];
   for (const it of list) {
     if (!it || typeof it !== 'object') continue;
-    const title = str(pick(it, ['title', 'assessmentName', 'name', 'examName', 'assessmentTitle'], ''));
-    if (!title) continue;
+    const meta = (it.assignment && typeof it.assignment === 'object') ? it.assignment : {};
+    const id = it.assignmentId ?? it.id ?? meta.id ?? null;
+    const title = str(pick(meta, ['title', 'name'], '')) || str(pick(it, ['title', 'name'], ''));
+    if (id == null || !title) continue;
     out.push({
-      id: pick(it, ['id', 'assessmentId', 'examId', 'uuid'], null),
+      id,
       title,
-      course: str(pick(it, ['subjectName', 'courseName', 'subject', 'course'], '')),
-      courseCode: str(pick(it, ['subjectCode', 'courseCode', 'code'], '')),
-      type: str(pick(it, ['type', 'assessmentType', 'examType', 'kind'], 'Assessment')),
-      date: pick(it, ['assessmentDate', 'examDate', 'scheduledOn', 'dueDate', 'date'], null),
-      maxMarks: pick(it, ['maxMarks', 'maximumMarks', 'totalMarks'], null),
-      score: pick(it, ['score', 'obtainedMarks', 'marksObtained', 'securedMarks'], null),
-      status: str(pick(it, ['status', 'state'], '')),
-      kind: 'lms'
-    });
-  }
-  return out;
-}
-export function toContents(list) {
-  const out = [];
-  for (const it of list) {
-    if (!it || typeof it !== 'object') continue;
-    const title = str(pick(it, ['title', 'name', 'contentName', 'fileName', 'documentName'], ''));
-    if (!title) continue;
-    out.push({
-      id: pick(it, ['id', 'contentId', 'uuid'], null),
-      title,
-      course: str(pick(it, ['subjectName', 'courseName', 'subject', 'course'], '')),
-      courseCode: str(pick(it, ['subjectCode', 'courseCode', 'code'], '')),
-      type: str(pick(it, ['type', 'contentType', 'fileType', 'kind'], 'Content')),
-      url: str(pick(it, ['url', 'link', 'fileUrl', 'documentUrl', 'path'], '')),
-      updated: pick(it, ['updatedAt', 'uploadedOn', 'createdOn', 'date'], null)
+      status: str(meta.status, ''),
+      submissionType: str(meta.submissionType, ''),
+      isSubmitted: it.isSubmitted === true,
+      marks: it.marks ?? null,
+      maxMarks: meta.maxMarks ?? null,
+      startDate: it.submissionStartDate ?? null,
+      dueDate: it.submissionEndDate ?? null,
+      submissionsLeft: it.submissionsLeft ?? null,
+      maxSubmissions: meta.maxSubmissions ?? null,
+      submittedAt: it.submittedAt ?? it.file?.createdAt ?? it.updatedAt ?? null,
+      phase
     });
   }
   return out;
 }
 
-// Sessional / internal marks → assessment rows (fallback when no LMS route answers)
-export function marksToAssessments(list) {
+// Handout rows (resources tab, chunk 53951): { title, units, topics,
+// resource:{url}, links:[url,...] }
+export function toContents(list) {
   const out = [];
-  for (const s of list) {
-    if (!s || typeof s !== 'object') continue;
-    const subject = str(pick(s, ['subjectName', 'subject', 'name', 'courseName'], ''));
-    if (!subject) continue;
+  for (const it of list) {
+    if (!it || typeof it !== 'object') continue;
+    const title = str(pick(it, ['title', 'name', 'fileName'], ''));
+    if (!title) continue;
+    const url = str(it?.resource?.url, '')
+      || (Array.isArray(it.links) && it.links.length ? str(it.links[0], '') : '')
+      || str(pick(it, ['url', 'link', 'fileUrl'], ''), '');
     out.push({
-      id: null,
-      title: subject,
-      course: subject,
-      courseCode: str(pick(s, ['subjectCode', 'code', 'courseCode'], '')),
-      type: 'Internal marks',
-      kind: 'marks',
-      date: null,
-      maxMarks: pick(s, ['maxMarks', 'maximumMarks'], null) ?? 50,
-      score: pick(s, ['total', 'score', 'obtainedMarks'], null),
-      marks: {
-        sessional1: pick(s, ['sessional1', 'sessional_1', 'internal1', 'cia1'], null),
-        sessional2: pick(s, ['sessional2', 'sessional_2', 'internal2', 'cia2'], null),
-        sessional3: pick(s, ['sessional3', 'sessional_3', 'internal3', 'cia3'], null)
-      },
-      status: ''
+      id: it.id ?? null,
+      title,
+      course: '',
+      courseCode: '',
+      type: 'Handout',
+      url,
+      updated: pick(it, ['updatedAt', 'createdAt'], null)
     });
   }
   return out;
 }
-// ---------- Verified attendance endpoint → course list + % ----------------
+
+// ---------- Verified attendance endpoint → course % overlay ---------------
 async function fetchAttendance(token, cookieString) {
   const empty = { subjects: [], overall: null, classAvg: null, currentSemNo: null };
   try {
@@ -257,10 +184,11 @@ async function fetchAttendance(token, cookieString) {
     return { subjects, overall, classAvg, currentSemNo };
   } catch (err) {
     if (err?.code === 'SESSION_EXPIRED') throw err;
-    console.warn('[learning] attendance fallback unavailable:', err.message);
+    console.warn('[learning] attendance overlay unavailable:', err.message);
     return empty;
   }
 }
+
 export default async function(req, res) {
   res.setHeader('Access-Control-Allow-Credentials', true);
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -273,82 +201,103 @@ export default async function(req, res) {
 
   try {
     const cookieString = req.headers['x-campx-cookies'] || null;
-    const classroomId = req.query.classroomId || null;
     const semNo = req.query.semNo || null;
-    const deadline = Date.now() + 42000; // vercel function budget: 60s
-    const params = {};
-    if (classroomId) params.classroomId = classroomId;
-    if (semNo) params.semNo = semNo;
-    const probeOpts = { token, cookieString, params, deadline };
+    const classroomId = req.query.classroomId || null;
 
-    // All three probe groups run in parallel; a 401 anywhere aborts the lot.
-    const [coursesProbe, assessProbe, contentProbe, attendance] = await Promise.all([
-      probePaths(COURSE_PATHS, probeOpts),
-      probePaths(ASSESSMENT_PATHS, probeOpts),
-      probePaths(CONTENT_PATHS, probeOpts),
+    const subjectsUrl = ENDPOINTS.subjects + (semNo ? `?semNo=${encodeURIComponent(semNo)}` : '');
+    const withType = (base) => `${base}?assignmentType=Integrated`;
+
+    const [subjectsRaw, activeRaw, completedRaw, attendance] = await Promise.all([
+      settle(campxGet(subjectsUrl, token, { timeout: 15000, retries: 0, cookieString })),
+      settle(campxGet(withType(ENDPOINTS.activeAssignments), token, { timeout: 15000, retries: 0, cookieString })),
+      settle(campxGet(withType(ENDPOINTS.completedAssignments), token, { timeout: 15000, retries: 0, cookieString })),
       fetchAttendance(token, cookieString)
     ]);
 
-    // Courses: live LMS list, else derived from attendance subjects
-    let courses = toCourses(coursesProbe.list);
-    const source = courses.length ? 'lms' : 'attendance';
-    if (!courses.length && attendance.subjects.length) {
-      courses = attendance.subjects.map(s => ({
-        id: null,
-        code: s.code || '',
-        name: s.subject,
-        faculty: '',
-        semester: attendance.currentSemNo,
-        attendance: { held: s.held, attended: s.attended, percentage: s.percentage }
-      }));
+    // Everything failed → real error (not an empty 200)
+    if (subjectsRaw == null && activeRaw == null && completedRaw == null && !attendance.subjects.length) {
+      throw new Error('All CampX learning endpoints unreachable');
     }
 
-    // Attach per-course attendance (matched on code or name) when both exist
-    if (attendance.subjects.length && courses.some(c => !c.attendance)) {
+    let courses = toCourses(pickList(subjectsRaw));
+    const assignments = toAssignments(pickList(activeRaw), 'active');
+    const completed = toAssignments(pickList(completedRaw), 'completed');
+    let source = 'campx';
+
+    // Attendance overlay by subject name/code (matched both ways)
+    if (attendance.subjects.length) {
       const idx = new Map();
       for (const s of attendance.subjects) {
         if (normKey(s.code)) idx.set(normKey(s.code), s);
         if (normKey(s.subject)) idx.set(normKey(s.subject), s);
       }
       for (const c of courses) {
-        if (c.attendance) continue;
         const s = idx.get(normKey(c.code)) || idx.get(normKey(c.name));
         if (s) c.attendance = { held: s.held, attended: s.attended, percentage: s.percentage };
       }
     }
 
-    // Assessments: live LMS list, else internal-marks rows, else empty
-    let assessments = toAssessments(assessProbe.list);
-    let assessmentSource = assessments.length ? 'lms' : null;
-    if (!assessments.length) {
-      const marksProbe = await probePaths(MARKS_PATHS, probeOpts);
-      assessProbe.tried.push(...marksProbe.tried);
-      assessments = marksToAssessments(marksProbe.list);
-      if (assessments.length) assessmentSource = 'marks';
+    // Subjects route empty/down → derive courses from attendance so the tab never goes blank
+    if (!courses.length && attendance.subjects.length) {
+      source = 'attendance';
+      courses = attendance.subjects.map(s => ({
+        id: null,
+        code: s.code || '',
+        name: s.subject,
+        faculty: '',
+        credits: null,
+        subjectType: '',
+        branchCode: '',
+        semester: attendance.currentSemNo,
+        classroomId: null,
+        attendance: { held: s.held, attended: s.attended, percentage: s.percentage }
+      }));
     }
 
-    const contents = toContents(contentProbe.list);
+    // Completed assignments feed the Assessments panel (real, scored rows)
+    const assessments = completed.map(a => ({
+      id: a.id,
+      title: a.title,
+      course: '',
+      courseCode: '',
+      type: 'Assignment',
+      date: a.submittedAt || a.dueDate,
+      maxMarks: a.maxMarks,
+      score: a.marks,
+      status: a.status || (a.isSubmitted ? 'Submitted' : ''),
+      kind: 'assignment'
+    }));
+
+    // Handouts → content panel (best effort, capped at 6 subjects, needs classroomId)
+    let contents = [];
+    if (classroomId) {
+      const sample = courses.filter(c => c.id != null).slice(0, 6);
+      const results = await Promise.allSettled(sample.map(c => campxGet(
+        `${ENDPOINTS.handouts}?subjectId=${encodeURIComponent(c.id)}&classroomId=${encodeURIComponent(classroomId)}`,
+        token, { timeout: 12000, retries: 0, cookieString }
+      )));
+      for (const r of results) {
+        if (r.status !== 'fulfilled') continue;
+        contents.push(...toContents(pickList(r.value)));
+      }
+    }
 
     return res.status(200).json({
       success: true,
       source,
-      assessmentSource,
       courses,
-      assessments,
-      content: contents,
+      assignments,       // active — actionable in the Assignments panel
+      assessments,       // completed assignments (graded)
+      content: contents, // handouts
       meta: {
-        currentSemNo: attendance.currentSemNo,
+        currentSemNo: attendance.currentSemNo ?? (semNo || null),
         classAverage: attendance.classAvg,
         overall: attendance.overall,
         endpoints: {
-          courses: coursesProbe.path,
-          assessments: assessProbe.path,
-          content: contentProbe.path
-        },
-        probed: {
-          courses: coursesProbe.tried,
-          assessments: assessProbe.tried,
-          content: contentProbe.tried
+          subjects: '/student-api/subjects',
+          activeAssignments: '/student-api/student-assignments/active-assignments',
+          completedAssignments: '/student-api/student-assignments/completed-assignments',
+          handouts: classroomId ? '/student-api/handouts' : null
         }
       }
     });
@@ -360,8 +309,3 @@ export default async function(req, res) {
     return res.status(500).json({ error: 'Failed to fetch learning data from CampX. Service temporarily unavailable.' });
   }
 }
-
-
-
-
-

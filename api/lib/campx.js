@@ -210,6 +210,79 @@ export async function campxGet(url, token, { timeout = 30000, retries = 1, heade
   throw e;
 }
 
+// Single JSON POST — same auth contract as campxGet (401 → SESSION_EXPIRED)
+export async function campxPost(url, body, token, { timeout = 30000, retries = 0, headers = {}, cookieString } = {}) {
+  let lastErr;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeout);
+      try {
+        const resp = await axios.post(url, body, {
+          headers: authHeaders(token, { 'Content-Type': 'application/json', ...headers }, cookieString),
+          signal: controller.signal,
+          validateStatus: (s) => s >= 200 && s < 400
+        });
+        return resp.data;
+      } finally {
+        clearTimeout(timer);
+      }
+    } catch (err) {
+      lastErr = err;
+      if (attempt < retries) await sleep(1500);
+    }
+  }
+  if (lastErr?.response?.status === 401) {
+    const e = new Error('Session expired. Please login again.');
+    e.code = 'SESSION_EXPIRED';
+    throw e;
+  }
+  const e = new Error(lastErr?.message || 'CampX POST failed');
+  e.cause = lastErr;
+  throw e;
+}
+
+// Multipart POST — forwards a FormData purely in-memory via fetch.
+// The file bytes are never written to disk anywhere in this codebase.
+export async function campxPostForm(url, formData, token, { timeout = 60000, cookieString } = {}) {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout);
+    let resp;
+    try {
+      // No Content-Type header here — fetch sets the multipart boundary itself.
+      resp = await fetch(url, {
+        method: 'POST',
+        headers: authHeaders(token, {}, cookieString),
+        body: formData,
+        signal: controller.signal
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+    const text = await resp.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+    if (resp.status === 401) {
+      const e = new Error('Session expired. Please login again.');
+      e.code = 'SESSION_EXPIRED';
+      throw e;
+    }
+    if (!resp.ok) {
+      const e = new Error((data && typeof data === 'object' && data.message) || `CampX upload failed (${resp.status})`);
+      e.cause = { response: { status: resp.status, data } };
+      throw e;
+    }
+    return data;
+  } catch (err) {
+    if (err?.code === 'SESSION_EXPIRED') throw err;
+    if (err?.cause?.response) throw err;
+    const e = new Error(err?.message || 'CampX upload failed');
+    e.cause = err;
+    throw e;
+  }
+}
+
 // Adaptive login â€” sends the exact payload the real CampX web app sends
 export async function campxLogin(username, password) {
   let lastError = null;

@@ -353,7 +353,7 @@ async function bootDashboard() {
   buildDateSlider();
   await loadAppConfig(); // admin settings: maintenance, countdown, gates
   // Cached data paints instantly; fresh data loads underneath
-  await Promise.allSettled([loadAttendance(), loadHomeTimetable(), loadAnnouncements()]);
+  await Promise.allSettled([loadAttendance(), loadHomeTimetable(), loadAnnouncements(), loadLearning()]);
   await loadTimetable();
   // Auto-refresh on every open: force a fresh timetable fetch in the background,
   // then re-render both surfaces when it lands
@@ -1027,9 +1027,9 @@ function closeModals() {
 }
 window.closeModals = closeModals;
 
-// ---------- Learning Management (CampX LMS) ----------
-// Served by /api/learning, which probes the CampX LMS routes and falls back
-// to a course list derived from the verified attendance endpoint.
+// ---------- Learning Management (CampX) ----------
+// Served by /api/learning over the real CampX student API (subjects,
+// integrated assignments, handouts). Loaded during boot — no sync button.
 function lmShow(id, on) {
   const el = $(id);
   if (el) el.style.display = on ? '' : 'none';
@@ -1060,7 +1060,9 @@ async function loadLearning(force = false) {
     renderLearning(json);
   } catch (err) {
     lmShow('lm-loading', false);
-    if (err.message !== 'Session expired') {
+    // Silent on boot; only surface errors when the tab is actually open
+    const lmOpen = document.getElementById('view-learning')?.classList.contains('active');
+    if (err.message !== 'Session expired' && lmOpen) {
       toast('Could not load learning data', true);
       lmShow('lm-empty', true);
     }
@@ -1070,9 +1072,10 @@ async function loadLearning(force = false) {
 function renderLearning(json) {
   lmShow('lm-loading', false);
   const courses = json.courses || [];
+  const assignments = json.assignments || [];
   const assessments = json.assessments || [];
   const contents = json.content || [];
-  if (!courses.length && !assessments.length && !contents.length) {
+  if (!courses.length && !assignments.length && !assessments.length && !contents.length) {
     lmShow('lm-body', false); lmShow('lm-empty', true); return;
   }
   lmShow('lm-empty', false); lmShow('lm-body', true);
@@ -1089,12 +1092,12 @@ function renderLearning(json) {
   // Source badge: live LMS contract vs derived-from-attendance
   const chip = $('lm-source');
   if (chip) {
-    const live = json.source === 'lms';
-    chip.textContent = live ? 'Live LMS' : 'Synced';
+    const live = json.source === 'campx' || json.source === 'lms';
+    chip.textContent = live ? 'Live CampX' : 'Synced';
     chip.className = `bm-chip ${live ? 'good' : 'warn'}`;
     chip.title = live
-      ? `Served by ${meta.endpoints?.courses || 'CampX LMS'}`
-      : 'Course list derived from your CampX attendance (LMS routes are auto-discovered)';
+      ? `Served by ${meta.endpoints?.subjects || 'the CampX student API'}`
+      : 'Course list derived from your CampX attendance';
   }
 
   const grid = $('lm-courses');
@@ -1117,6 +1120,11 @@ function renderLearning(json) {
     }).join('');
   }
   lmShow('lm-courses-empty', !courses.length);
+
+  const asnList = $('lm-assignments');
+  if (asnList) asnList.innerHTML = assignments.map((a, i) => lmAssignmentRow(a, i)).join('');
+  lmShow('lm-assignments-empty', !assignments.length);
+  lmAttachDraftChips(assignments);
 
   const aList = $('lm-assessments');
   if (aList) aList.innerHTML = assessments.map(lmAssessmentRow).join('');
@@ -1168,6 +1176,246 @@ function lmContentRow(c) {
       ${c.updated ? `<div class="bm-row-sub"><span>${escapeHtml(lmDate(c.updated))}</span><span></span></div>` : ''}
     </div>`;
 }
+
+// ---------- Assignments panel + device-local submission drafts ----------
+// The chosen file is cached ONLY on this device (IndexedDB). On confirm it is
+// base64'd to /api/assignment, which forwards the bytes straight to CampX —
+// our server never stores the file. Loading is part of boot: no sync button.
+const LM_MAX_FILE = 3.2 * 1024 * 1024; // must match api/assignment.js
+let lmDbPromise = null;
+const lmMemDrafts = new Map(); // fallback when IndexedDB is unavailable
+
+function lmAssignmentRow(a, i) {
+  const due = lmDate(a.dueDate);
+  const overdue = a.dueDate && !a.isSubmitted && new Date(a.dueDate) < new Date();
+  const chipCls = a.isSubmitted ? 'good' : overdue ? 'bad' : 'warn';
+  const chipTxt = a.isSubmitted ? 'Submitted' : overdue ? 'Deadline passed' : 'Not submitted';
+  const score = (a.marks != null && a.maxMarks != null)
+    ? `<b>${escapeHtml(String(a.marks))}/${escapeHtml(String(a.maxMarks))}</b>` : '';
+  const sub = [a.submissionType, due ? `Due ${due}` : ''].filter(Boolean).join(' · ');
+  const action = a.isSubmitted ? '' :
+    `<button class="btn-primary lm-submit-btn" id="lm-sub-${i}" onclick="openSubmitModal(${i})">Submit file</button>`;
+  return `
+    <div class="bm-row lm-assign-row">
+      <div class="bm-row-top">
+        <span><strong>${escapeHtml(a.title)}</strong><br><small class="sub">${escapeHtml(sub)}</small></span>
+        <span class="lm-assign-right">${score}<span class="bm-chip ${chipCls}">${chipTxt}</span></span>
+      </div>
+      <div class="bm-row-sub lm-assign-actions">
+        <span class="lm-draft-note" id="lm-draft-${i}" style="display:none"><i class="fa-solid fa-hard-drive"></i> Draft on this device</span>
+        ${action}
+      </div>
+    </div>`;
+}
+
+async function lmAttachDraftChips(assignments) {
+  assignments.forEach(async (a, i) => {
+    const d = await lmDraftGet(a.id);
+    if (!d) return;
+    const note = $(`lm-draft-${i}`);
+    if (note) note.style.display = '';
+    const btn = $(`lm-sub-${i}`);
+    if (btn) btn.textContent = 'Resume draft';
+  });
+}
+
+function lmDraftDB() {
+  if (lmDbPromise) return lmDbPromise;
+  lmDbPromise = new Promise((resolve) => {
+    try {
+      if (!('indexedDB' in window)) return resolve(null);
+      const req = indexedDB.open('campx-lm', 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('drafts')) db.createObjectStore('drafts', { keyPath: 'assignmentId' });
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+      req.onblocked = () => resolve(null);
+    } catch { resolve(null); }
+  });
+  return lmDbPromise;
+}
+
+async function lmDraftPut(rec) {
+  const db = await lmDraftDB();
+  if (!db) { lmMemDrafts.set(String(rec.assignmentId), rec); return true; }
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction('drafts', 'readwrite');
+      tx.objectStore('drafts').put(rec);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
+    } catch { resolve(false); }
+  });
+}
+
+async function lmDraftGet(id) {
+  const key = String(id);
+  const db = await lmDraftDB();
+  if (!db) return lmMemDrafts.get(key) || null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction('drafts', 'readonly');
+      const rq = tx.objectStore('drafts').get(key);
+      rq.onsuccess = () => resolve(rq.result || null);
+      rq.onerror = () => resolve(null);
+    } catch { resolve(null); }
+  });
+}
+
+async function lmDraftDelete(id) {
+  const key = String(id);
+  lmMemDrafts.delete(key);
+  const db = await lmDraftDB();
+  if (!db) return true;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction('drafts', 'readwrite');
+      tx.objectStore('drafts').delete(key);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch { resolve(false); }
+  });
+}
+
+function lmsSet(id, v) { const el = $(id); if (el) el.textContent = v; }
+
+function openSubmitModal(idx) {
+  const a = state.learning?.assignments?.[idx];
+  if (!a) return;
+  state.lmsIdx = idx;
+  lmsSet('lms-title', a.title);
+  lmsSet('lms-sub', [a.submissionType, a.dueDate ? `Due ${lmDate(a.dueDate)}` : ''].filter(Boolean).join(' · ') || 'Assignment');
+  const input = $('lms-file-input');
+  if (input) input.value = '';
+  lmsSet('lms-status', '');
+  const btn = $('lms-confirm');
+  if (btn) { btn.disabled = true; btn.textContent = 'Upload & Submit'; }
+  if ($('lms-pick')) $('lms-pick').style.display = '';
+  if ($('lms-preview')) $('lms-preview').style.display = 'none';
+  if ($('lms-remove')) $('lms-remove').style.display = 'none';
+  $('lm-submit-modal').style.display = 'flex';
+  lmDraftGet(a.id).then(d => { if (d) lmsShowDraft(d); });
+}
+window.openSubmitModal = openSubmitModal;
+
+function lmsPickFile() { $('lms-file-input')?.click(); }
+window.lmsPickFile = lmsPickFile;
+
+function lmsShowDraft(draft) {
+  if ($('lms-pick')) $('lms-pick').style.display = 'none';
+  const prev = $('lms-preview');
+  if (prev) prev.style.display = 'flex';
+  lmsSet('lms-file-name', draft.name);
+  lmsSet('lms-file-size', `${(draft.size / 1024).toFixed(0)} KB`);
+  const thumb = $('lms-thumb');
+  if (thumb) {
+    if (draft.type && draft.type.startsWith('image/') && draft.blob) {
+      const url = URL.createObjectURL(draft.blob);
+      thumb.innerHTML = `<img src="${url}" alt="preview" onload="URL.revokeObjectURL(this.src)">`;
+    } else {
+      thumb.innerHTML = '<i class="fa-solid fa-file-lines"></i>';
+    }
+  }
+  if ($('lms-remove')) $('lms-remove').style.display = '';
+  const btn = $('lms-confirm');
+  if (btn) { btn.disabled = false; btn.textContent = 'Upload & Submit'; }
+  lmsSet('lms-status', 'Draft saved on this device — nothing sent yet.');
+}
+
+async function lmsOnFile(ev) {
+  const file = ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const a = state.learning?.assignments?.[state.lmsIdx];
+  if (!a) return;
+  if (file.size > LM_MAX_FILE) {
+    lmsSet('lms-status', `File too large (${(file.size / 1048576).toFixed(1)} MB) — max 3.2 MB.`);
+    toast('File too large — max 3.2 MB', true);
+    ev.target.value = '';
+    return;
+  }
+  const rec = {
+    assignmentId: String(a.id), // IDB key must match the String() used on read
+    name: file.name,
+    type: file.type || 'application/octet-stream',
+    size: file.size,
+    blob: file,
+    savedAt: Date.now()
+  };
+  const ok = await lmDraftPut(rec);
+  lmsShowDraft(rec);
+  if (!ok) lmsSet('lms-status', 'Could not persist the draft — use Upload & Submit now.');
+}
+window.lmsOnFile = lmsOnFile;
+
+async function lmsRemoveDraft() {
+  const a = state.learning?.assignments?.[state.lmsIdx];
+  if (a) await lmDraftDelete(a.id);
+  const input = $('lms-file-input');
+  if (input) input.value = '';
+  if ($('lms-pick')) $('lms-pick').style.display = '';
+  if ($('lms-preview')) $('lms-preview').style.display = 'none';
+  if ($('lms-remove')) $('lms-remove').style.display = 'none';
+  const btn = $('lms-confirm');
+  if (btn) { btn.disabled = true; btn.textContent = 'Upload & Submit'; }
+  lmsSet('lms-status', '');
+}
+window.lmsRemoveDraft = lmsRemoveDraft;
+
+function lmsBlobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(String(fr.result).split(',')[1] || '');
+    fr.onerror = () => reject(new Error('Could not read the file'));
+    fr.readAsDataURL(blob);
+  });
+}
+
+async function lmsConfirmSubmit() {
+  const a = state.learning?.assignments?.[state.lmsIdx];
+  if (!a) return;
+  const draft = await lmDraftGet(a.id);
+  if (!draft || !draft.blob) {
+    lmsSet('lms-status', 'No file selected. Choose a file first.');
+    return;
+  }
+  const btn = $('lms-confirm');
+  btn.disabled = true;
+  btn.innerHTML = 'Uploading… <i class="fa-solid fa-circle-notch fa-spin"></i>';
+  lmsSet('lms-status', 'Sending your file straight to CampX…');
+  try {
+    const dataBase64 = await lmsBlobToBase64(draft.blob);
+    const up = await api('/api/assignment?action=upload', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ assignmentId: a.id, fileName: draft.name, mime: draft.type, dataBase64 })
+    });
+    if (!up?.success || !up.key) throw new Error(up?.error || 'Upload failed');
+    btn.innerHTML = 'Submitting… <i class="fa-solid fa-circle-notch fa-spin"></i>';
+    lmsSet('lms-status', 'File uploaded — marking assignment submitted…');
+    const sub = await api('/api/assignment?action=submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ assignmentId: a.id, fileKey: up.key, isSubmitted: true })
+    });
+    if (!sub?.success) throw new Error(sub?.error || 'Submit failed');
+    await lmDraftDelete(a.id);
+    closeModals();
+    toast('Assignment submitted to CampX ✓');
+    loadLearning(true);
+  } catch (err) {
+    if (err.message === 'Session expired') return;
+    lmsSet('lms-status', `Could not submit: ${err.message}`);
+    toast('Could not submit assignment', true);
+    btn.disabled = false;
+    btn.textContent = 'Upload & Submit';
+  }
+}
+window.lmsConfirmSubmit = lmsConfirmSubmit;
+
+$('lms-file-input')?.addEventListener('change', lmsOnFile);
 
 // Course detail: attendance stats + that course's assessments & content
 function openCourseDetail(index) {

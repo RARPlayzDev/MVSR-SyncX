@@ -392,13 +392,13 @@
                     </div>
 
                     <div id="lm-loading" class="panel glass loading-block" style="display:none">
-                        <div class="spinner"></div><p>Syncing your courses with CampX...</p>
+                        <div class="spinner"></div><p>Loading your courses from CampX...</p>
                     </div>
 
                     <div id="lm-empty" class="panel glass" style="display:none">
                         <div class="empty-state">
                             <i class="fa-solid fa-book-open"></i>
-                            Nothing to show yet. Load your attendance once and your courses will appear here.
+                            No courses or assignments yet. They load automatically from CampX when you sign in.
                         </div>
                     </div>
 
@@ -409,7 +409,7 @@
                                     <small class="sub">Semester <span id="lm-sem">—</span> · <span id="lm-course-count">0</span> courses</small>
                                     <strong id="lm-overall">—</strong>
                                 </div>
-                                <span id="lm-source" class="bm-chip good">Synced</span>
+                                <span id="lm-source" class="bm-chip good">Live</span>
                             </div>
                             <div class="lm-hero-bar"><span id="lm-overall-bar"></span></div>
                         </div>
@@ -421,6 +421,15 @@
                             </div>
                             <div id="lm-courses" class="lm-grid"></div>
                             <div id="lm-courses-empty" class="empty-state" style="display:none">No courses found for this semester</div>
+                        </div>
+
+                        <div class="panel glass" id="lm-assignments-panel">
+                            <div class="panel-head">
+                                <h3><i class="fa-solid fa-file-arrow-up"></i> Assignments</h3>
+                                <small class="sub" style="font-size:.7rem">files upload straight to CampX</small>
+                            </div>
+                            <div id="lm-assignments" class="bm-list"></div>
+                            <div id="lm-assignments-empty" class="empty-state" style="display:none">No active assignments right now</div>
                         </div>
 
                         <div class="panel glass" id="lm-assessments-panel">
@@ -497,6 +506,36 @@
                 <button class="icon-btn" onclick="closeModals()"><i class="fa-solid fa-xmark"></i></button>
             </div>
             <div id="cd-body" class="cd-body"></div>
+        </div>
+    </div>
+
+    <div id="lm-submit-modal" class="modal" style="display:none">
+        <div class="modal-backdrop" onclick="if(event.target===this) closeModals()"></div>
+        <div class="modal-card glass">
+            <div class="modal-head">
+                <div><h3 id="lms-title">Submit assignment</h3><small id="lms-sub">—</small></div>
+                <button class="icon-btn" onclick="closeModals()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <input type="file" id="lms-file-input" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.zip,.rar,.txt" hidden>
+            <button id="lms-pick" class="lms-pick" type="button" onclick="lmsPickFile()">
+                <i class="fa-solid fa-cloud-arrow-up"></i>
+                <strong>Choose file</strong>
+                <small class="sub">PDF, DOC, images or zip · max 3 MB</small>
+            </button>
+            <div id="lms-preview" class="lms-preview" style="display:none">
+                <div id="lms-thumb" class="lms-thumb"><i class="fa-solid fa-file-lines"></i></div>
+                <div class="lms-meta">
+                    <strong id="lms-file-name">—</strong>
+                    <small class="sub" id="lms-file-size">—</small>
+                    <span class="bm-chip warn" id="lms-draft-chip">Draft on this device</span>
+                </div>
+            </div>
+            <p id="lms-status" class="sub lms-status"></p>
+            <div class="lms-actions">
+                <button id="lms-remove" class="btn-primary lms-btn-ghost" type="button" onclick="lmsRemoveDraft()" style="display:none">Remove</button>
+                <button id="lms-confirm" class="btn-primary" type="button" onclick="lmsConfirmSubmit()" disabled>Upload &amp; Submit</button>
+            </div>
+            <small class="sub lms-foot">The draft stays on this device until you confirm — then the file goes directly to CampX. Nothing is stored on our server.</small>
         </div>
     </div>
 
