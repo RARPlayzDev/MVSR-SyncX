@@ -1,0 +1,2 @@
+/*! For license information please see 92579.20929b30.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["92579"],{11598:function(t,e,n){n.r(e),n.d(e,{__iconNode:()=>o,default:()=>h});var d=n(26203);let o=[["path",{d:"M5 15h14",key:"m0yey3"}],["path",{d:"M5 9h14",key:"7tsvo6"}],["path",{d:"m14 20-5-5 6-6-5-5",key:"1jo42i"}]],h=(0,d.A)("rail-symbol",o)}}]);

@@ -1,0 +1,2 @@
+/*! For license information please see 38598.297fb7ce.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["38598"],{92421:function(t,e,d){d.r(e),d.d(e,{__iconNode:()=>o,default:()=>h});var a=d(26203);let o=[["path",{d:"M12 20v-6",key:"1rm09r"}],["path",{d:"M19.656 14H22",key:"170xzr"}],["path",{d:"M2 14h12",key:"d8icqz"}],["path",{d:"m2 2 20 20",key:"1ooewy"}],["path",{d:"M20 20H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2",key:"s23sx2"}],["path",{d:"M9.656 4H20a2 2 0 0 1 2 2v10.344",key:"ovjcvl"}]],h=(0,a.A)("touchpad-off",o)}}]);

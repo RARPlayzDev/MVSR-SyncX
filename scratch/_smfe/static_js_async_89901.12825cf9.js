@@ -1,0 +1,2 @@
+/*! For license information please see 89901.12825cf9.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["89901"],{3036:function(n,t,e){e.r(t),e.d(t,{__iconNode:()=>u,default:()=>c});var d=e(26203);let u=[["path",{d:"M22 2 2 22",key:"y4kqgn"}]],c=(0,d.A)("slash",u)}}]);

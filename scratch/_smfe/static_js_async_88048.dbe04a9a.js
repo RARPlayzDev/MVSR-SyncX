@@ -1,0 +1,2 @@
+/*! For license information please see 88048.dbe04a9a.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["88048"],{23987:function(t,e,n){n.r(e),n.d(e,{__iconNode:()=>u,default:()=>c});var d=n(26203);let u=[["path",{d:"M4 4v16",key:"6qkkli"}],["path",{d:"M9 4v16",key:"81ygyz"}],["path",{d:"M14 4v16",key:"12vmem"}]],c=(0,d.A)("tally-3",u)}}]);

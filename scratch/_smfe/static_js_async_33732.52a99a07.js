@@ -1,0 +1,2 @@
+/*! For license information please see 33732.52a99a07.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["33732"],{70511:function(t,e,n){n.r(e),n.d(e,{__iconNode:()=>c,default:()=>i});var r=n(26203);let c=[["rect",{width:"12",height:"20",x:"6",y:"2",rx:"2",key:"1oxtiu"}]],i=(0,r.A)("rectangle-vertical",c)}}]);

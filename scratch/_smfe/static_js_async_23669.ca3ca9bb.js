@@ -1,0 +1,2 @@
+/*! For license information please see 23669.ca3ca9bb.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["23669"],{41236:function(t,e,n){n.r(e),n.d(e,{__iconNode:()=>r,default:()=>s});var d=n(26203);let r=[["path",{d:"M15 4 5 9",key:"14bkc9"}],["path",{d:"m15 8.5-10 5",key:"1grtsx"}],["path",{d:"M18 12a9 9 0 0 1-9 9V3",key:"1sst7f"}]],s=(0,d.A)("turkish-lira",r)}}]);

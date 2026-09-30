@@ -1,0 +1,2 @@
+/*! For license information please see 99080.d361b978.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["99080"],{65339:function(t,e,r){r.r(e),r.d(e,{__iconNode:()=>d,default:()=>i});var n=r(26203);let d=[["rect",{width:"18",height:"18",x:"3",y:"3",rx:"2",key:"afitv7"}],["rect",{x:"9",y:"9",width:"6",height:"6",rx:"1",key:"1ssd4o"}]],i=(0,n.A)("square-stop",d)}}]);

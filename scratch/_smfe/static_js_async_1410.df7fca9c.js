@@ -1,0 +1,2 @@
+/*! For license information please see 1410.df7fca9c.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["1410"],{25049:function(n,e,t){t.r(e),t.d(e,{__iconNode:()=>d,default:()=>r});var u=t(26203);let d=[["path",{d:"M15 7h2a5 5 0 0 1 0 10h-2m-6 0H7A5 5 0 0 1 7 7h2",key:"1re2ne"}]],r=(0,u.A)("unlink-2",d)}}]);

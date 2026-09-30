@@ -1,0 +1,2 @@
+/*! For license information please see 76161.ad278eea.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["76161"],{5368:function(e,c,n){n.r(c),n.d(c,{__iconNode:()=>r,default:()=>k});var t=n(26203);let r=[["circle",{cx:"19",cy:"5",r:"2",key:"mhkx31"}],["circle",{cx:"5",cy:"19",r:"2",key:"v8kfzx"}],["path",{d:"M5 17A12 12 0 0 1 17 5",key:"1okkup"}]],k=(0,t.A)("spline",r)}}]);

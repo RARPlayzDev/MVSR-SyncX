@@ -1,0 +1,2 @@
+/*! For license information please see 9692.060cab5a.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["9692"],{63415:function(e,t,c){c.r(t),c.d(t,{__iconNode:()=>n,default:()=>o});var r=c(26203);let n=[["circle",{cx:"9",cy:"12",r:"3",key:"u3jwor"}],["rect",{width:"20",height:"14",x:"2",y:"5",rx:"7",key:"g7kal2"}]],o=(0,r.A)("toggle-left",n)}}]);

@@ -1,0 +1,2 @@
+/*! For license information please see 93302.bccbbd24.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["93302"],{78645:function(t,e,n){n.r(e),n.d(e,{__iconNode:()=>r,default:()=>h});var d=n(26203);let r=[["rect",{width:"20",height:"16",x:"2",y:"4",rx:"2",key:"18n3k1"}],["path",{d:"M2 14h20",key:"myj16y"}],["path",{d:"M12 20v-6",key:"1rm09r"}]],h=(0,d.A)("touchpad",r)}}]);

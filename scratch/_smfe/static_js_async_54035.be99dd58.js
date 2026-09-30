@@ -1,0 +1,2 @@
+/*! For license information please see 54035.be99dd58.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["54035"],{16382:function(e,t,c){c.r(t),c.d(t,{__iconNode:()=>d,default:()=>h});var n=c(26203);let d=[["path",{d:"m6 16 6-12 6 12",key:"1b4byz"}],["path",{d:"M8 12h8",key:"1wcyev"}],["path",{d:"m16 20 2 2 4-4",key:"13tcca"}]],h=(0,n.A)("spell-check",d)}}]);

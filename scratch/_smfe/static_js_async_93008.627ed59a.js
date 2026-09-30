@@ -1,0 +1,2 @@
+/*! For license information please see 93008.627ed59a.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["93008"],{90515:function(e,t,n){n.r(t),n.d(t,{__iconNode:()=>i,default:()=>o});var d=n(26203);let i=[["path",{d:"M12 20h.01",key:"zekei9"}]],o=(0,d.A)("wifi-zero",i)}}]);

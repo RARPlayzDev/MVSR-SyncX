@@ -1,0 +1,2 @@
+/*! For license information please see 29754.60a85149.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["29754"],{15105:function(t,e,n){n.r(e),n.d(e,{__iconNode:()=>i,default:()=>c});var d=n(26203);let i=[["path",{d:"M7 21h10",key:"1b0cd5"}],["rect",{width:"20",height:"14",x:"2",y:"3",rx:"2",key:"48i651"}]],c=(0,d.A)("tv-minimal",i)}}]);

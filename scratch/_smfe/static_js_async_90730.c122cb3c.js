@@ -1,0 +1,2 @@
+/*! For license information please see 90730.c122cb3c.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["90730"],{84625:function(e,t,h){h.r(t),h.d(t,{__iconNode:()=>r,default:()=>d});var n=h(26203);let r=[["path",{d:"M7 12h2l2 5 2-10h4",key:"1fxv6h"}],["rect",{x:"3",y:"3",width:"18",height:"18",rx:"2",key:"h1oib"}]],d=(0,n.A)("square-radical",r)}}]);

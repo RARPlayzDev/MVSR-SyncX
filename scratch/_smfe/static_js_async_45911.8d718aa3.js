@@ -1,0 +1,2 @@
+/*! For license information please see 45911.8d718aa3.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["45911"],{1405:function(t,n,e){e.r(n),e.d(n,{__iconNode:()=>d,default:()=>o});var c=e(26203);let d=[["path",{d:"M21 2H3v16h5v4l4-4h5l4-4V2zm-10 9V7m5 4V7",key:"c0yzno"}]],o=(0,c.A)("twitch",d)}}]);

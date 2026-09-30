@@ -1,0 +1,1 @@
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["91381"],{22676:function(n,t,e){e.r(t)}}]);
