@@ -1,0 +1,2 @@
+/*! For license information please see 5412.b5a2c4e7.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["5412"],{11919:function(t,e,d){d.r(e),d.d(e,{__iconNode:()=>n,default:()=>f});var o=d(26203);let n=[["path",{d:"m17 17-5 5V12l-5 5",key:"v5aci6"}],["path",{d:"m2 2 20 20",key:"1ooewy"}],["path",{d:"M14.5 9.5 17 7l-5-5v4.5",key:"1kddfz"}]],f=(0,o.A)("bluetooth-off",n)}}]);

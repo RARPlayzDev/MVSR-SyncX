@@ -1,0 +1,2 @@
+/*! For license information please see 37911.f6d3a2b8.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["37911"],{1834:function(e,t,d){d.r(t),d.d(t,{__iconNode:()=>u,default:()=>h});var n=d(26203);let u=[["path",{d:"M6 3h12",key:"ggurg9"}],["path",{d:"M6 8h12",key:"6g4wlu"}],["path",{d:"m6 13 8.5 8",key:"u1kupk"}],["path",{d:"M6 13h3",key:"wdp6ag"}],["path",{d:"M9 13c6.667 0 6.667-10 0-10",key:"1nkvk2"}]],h=(0,n.A)("indian-rupee",u)}}]);

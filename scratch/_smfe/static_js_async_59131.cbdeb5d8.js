@@ -1,0 +1,2 @@
+/*! For license information please see 59131.cbdeb5d8.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["59131"],{61878:function(c,e,n){n.r(e),n.d(e,{__iconNode:()=>r,default:()=>i});var t=n(26203);let r=[["line",{x1:"6",x2:"6",y1:"3",y2:"15",key:"17qcm7"}],["circle",{cx:"18",cy:"6",r:"3",key:"1h7g24"}],["circle",{cx:"6",cy:"18",r:"3",key:"fqmcym"}],["path",{d:"M18 9a9 9 0 0 1-9 9",key:"n2h4wq"}]],i=(0,t.A)("git-branch",r)}}]);

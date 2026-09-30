@@ -1,0 +1,2 @@
+/*! For license information please see 2801.0c226669.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["2801"],{44168:function(t,e,n){n.r(e),n.d(e,{__iconNode:()=>d,default:()=>s});var o=n(26203);let d=[["path",{d:"M2 16s9-15 20-4C11 23 2 8 2 8",key:"h4oh4o"}]],s=(0,o.A)("fish-symbol",d)}}]);

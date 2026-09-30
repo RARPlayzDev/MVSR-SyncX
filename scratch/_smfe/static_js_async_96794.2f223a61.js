@@ -1,0 +1,2 @@
+/*! For license information please see 96794.2f223a61.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["96794"],{89697:function(t,e,a){a.r(e),a.d(e,{__iconNode:()=>r,default:()=>d});var n=a(26203);let r=[["path",{d:"M13 9a1 1 0 0 1-1-1V5.061a1 1 0 0 0-1.811-.75l-6.835 6.836a1.207 1.207 0 0 0 0 1.707l6.835 6.835a1 1 0 0 0 1.811-.75V16a1 1 0 0 1 1-1h6a1 1 0 0 0 1-1v-4a1 1 0 0 0-1-1z",key:"aztept"}]],d=(0,n.A)("arrow-big-left",r)}}]);

@@ -1,0 +1,2 @@
+/*! For license information please see 50513.82d5ddb2.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["50513"],{93672:function(e,t,n){n.r(t),n.d(t,{__iconNode:()=>r,default:()=>o});var d=n(26203);let r=[["path",{d:"m18 16 4-4-4-4",key:"1inbqp"}],["path",{d:"m6 8-4 4 4 4",key:"15zrgr"}],["path",{d:"m14.5 4-5 16",key:"e7oirm"}]],o=(0,d.A)("code-xml",r)}}]);

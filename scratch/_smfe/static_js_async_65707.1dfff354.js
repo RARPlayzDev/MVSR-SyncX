@@ -1,0 +1,2 @@
+/*! For license information please see 65707.1dfff354.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["65707"],{66246:function(e,t,n){n.r(t),n.d(t,{__iconNode:()=>o,default:()=>d});var c=n(26203);let o=[["path",{d:"M18.6 14.4c.8-.8.8-2 0-2.8l-8.1-8.1a4.95 4.95 0 1 0-7.1 7.1l8.1 8.1c.9.7 2.1.7 2.9-.1Z",key:"1o68ps"}],["path",{d:"m22 22-5.5-5.5",key:"17o70y"}]],d=(0,c.A)("popsicle",o)}}]);

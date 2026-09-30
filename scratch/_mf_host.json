@@ -1,0 +1,380 @@
+{
+  "id": "CampxCommonPortal",
+  "name": "CampxCommonPortal",
+  "metaData": {
+    "name": "CampxCommonPortal",
+    "type": "app",
+    "buildInfo": {
+      "buildVersion": "0.1.0",
+      "buildName": "campx-common-workspace"
+    },
+    "remoteEntry": {
+      "name": "",
+      "path": "",
+      "type": "global"
+    },
+    "types": {
+      "path": "",
+      "name": "",
+      "zip": ".",
+      "api": "."
+    },
+    "globalName": "CampxCommonPortal",
+    "pluginVersion": "0.16.0",
+    "prefetchInterface": false,
+    "publicPath": "/"
+  },
+  "shared": [
+    {
+      "id": "CampxCommonPortal:@campx-org/react-blueprint",
+      "name": "@campx-org/react-blueprint",
+      "version": "5.4.3",
+      "singleton": true,
+      "requiredVersion": "5.4.3",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/42692.dfd0099d.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "CampxCommonPortal:@campx-org/campx-web-utils",
+      "name": "@campx-org/campx-web-utils",
+      "version": "2.9.3",
+      "singleton": true,
+      "requiredVersion": "2.9.3",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/62509.4a2e7579.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "CampxCommonPortal:@campx-org/shared",
+      "name": "@campx-org/shared",
+      "version": "3.2.8",
+      "singleton": true,
+      "requiredVersion": "3.2.8",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/44874.d93f770f.js",
+            "static/js/async/86563.14f8cb02.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": [
+            "static/css/async/44874.dafef9db.css"
+          ]
+        }
+      }
+    },
+    {
+      "id": "CampxCommonPortal:react-dom",
+      "name": "react-dom",
+      "version": "18.3.1",
+      "singleton": true,
+      "requiredVersion": "^18.3.1",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/37458.4750278f.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "CampxCommonPortal:react-redux",
+      "name": "react-redux",
+      "version": "9.1.2",
+      "singleton": true,
+      "requiredVersion": "^9.1.2",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/37458.4750278f.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "CampxCommonPortal:react-router-dom",
+      "name": "react-router-dom",
+      "version": "6.24.0",
+      "singleton": true,
+      "requiredVersion": "^6.24.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/37458.4750278f.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "CampxCommonPortal:@reduxjs/toolkit",
+      "name": "@reduxjs/toolkit",
+      "version": "^2.4.0",
+      "singleton": true,
+      "requiredVersion": "^2.4.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/37458.4750278f.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "CampxCommonPortal:@mui/x-date-pickers",
+      "name": "@mui/x-date-pickers",
+      "version": "^8.1.0",
+      "singleton": true,
+      "requiredVersion": "^8.1.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/25698.4204e58c.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "CampxCommonPortal:i18next",
+      "name": "i18next",
+      "version": "25.10.9",
+      "singleton": true,
+      "requiredVersion": "^25.10.9",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/81567.630ce4a7.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "CampxCommonPortal:react-i18next",
+      "name": "react-i18next",
+      "version": "16.6.6",
+      "singleton": true,
+      "requiredVersion": "^16.6.6",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/36726.6d908c5f.js",
+            "static/js/async/83250.ea660d3c.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "CampxCommonPortal:react",
+      "name": "react",
+      "version": "18.3.1",
+      "singleton": true,
+      "requiredVersion": "^18.3.1",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/37458.4750278f.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "CampxCommonPortal:react-query",
+      "name": "react-query",
+      "version": "3.39.3",
+      "singleton": true,
+      "requiredVersion": "^3.39.3",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/37458.4750278f.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "CampxCommonPortal:react-hook-form",
+      "name": "react-hook-form",
+      "version": "7.52.0",
+      "singleton": true,
+      "requiredVersion": "^7.52.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/37458.4750278f.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "CampxCommonPortal:yup",
+      "name": "yup",
+      "version": "1.4.0",
+      "singleton": true,
+      "requiredVersion": "^1.4.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/47794.c5950059.js",
+            "static/js/async/57457.18c7f4b2.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "CampxCommonPortal:@hookform/resolvers",
+      "name": "@hookform/resolvers",
+      "version": "^3.9.0",
+      "singleton": true,
+      "requiredVersion": "^3.9.0",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/81538.651d56fa.js",
+            "static/js/async/66754.21bc05f4.js",
+            "static/js/async/7809.1e098a5e.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "CampxCommonPortal:@mui/material",
+      "name": "@mui/material",
+      "version": "^7.0.2",
+      "singleton": true,
+      "requiredVersion": "^7.0.2",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/28197.73fc023e.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "CampxCommonPortal:react-toastify",
+      "name": "react-toastify",
+      "version": "9.0.1",
+      "singleton": true,
+      "requiredVersion": "^9.0.1",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/98586.733447ea.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    },
+    {
+      "id": "CampxCommonPortal:@mui/icons-material",
+      "name": "@mui/icons-material",
+      "version": "^7.0.2",
+      "singleton": true,
+      "requiredVersion": "^7.0.2",
+      "assets": {
+        "js": {
+          "async": [],
+          "sync": [
+            "static/js/async/98701.23a00eb8.js"
+          ]
+        },
+        "css": {
+          "async": [],
+          "sync": []
+        }
+      }
+    }
+  ],
+  "remotes": [],
+  "exposes": []
+}

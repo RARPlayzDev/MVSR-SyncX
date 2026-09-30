@@ -1,0 +1,2 @@
+/*! For license information please see 48251.b726201a.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["48251"],{99062:function(e,t,d){d.r(t),d.d(t,{__iconNode:()=>n,default:()=>r});var h=d(26203);let n=[["path",{d:"M12 2v8",key:"1q4o3n"}],["path",{d:"m16 6-4 4-4-4",key:"6wukr"}],["rect",{width:"20",height:"8",x:"2",y:"14",rx:"2",key:"w68u3i"}],["path",{d:"M6 18h.01",key:"uhywen"}],["path",{d:"M10 18h.01",key:"h775k"}]],r=(0,h.A)("hard-drive-download",n)}}]);

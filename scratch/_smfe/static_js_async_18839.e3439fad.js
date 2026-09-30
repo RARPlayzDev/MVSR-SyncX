@@ -1,0 +1,2 @@
+/*! For license information please see 18839.e3439fad.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["18839"],{45418:function(e,c,n){n.r(c),n.d(c,{__iconNode:()=>r,default:()=>d});var t=n(26203);let r=[["circle",{cx:"12",cy:"12",r:"10",key:"1mglay"}],["path",{d:"M12 8v8",key:"napkw2"}],["path",{d:"m8 12 4 4 4-4",key:"k98ssh"}]],d=(0,t.A)("circle-arrow-down",r)}}]);

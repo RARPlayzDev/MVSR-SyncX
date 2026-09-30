@@ -1,0 +1,2 @@
+/*! For license information please see 40965.54f12a38.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["40965"],{88676:function(t,n,e){e.r(n),e.d(n,{__iconNode:()=>o,default:()=>d});var c=e(26203);let o=[["path",{d:"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401",key:"kfwtm"}]],d=(0,c.A)("moon",o)}}]);

@@ -1,0 +1,2 @@
+/*! For license information please see 17060.26ac8dc7.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["17060"],{44431:function(t,e,n){n.r(e),n.d(e,{__iconNode:()=>d,default:()=>r});var c=n(26203);let d=[["path",{d:"M3 3v16a2 2 0 0 0 2 2h16",key:"c24i48"}],["path",{d:"M7 16c.5-2 1.5-7 4-7 2 0 2 3 4 3 2.5 0 4.5-5 5-7",key:"lw07rv"}]],r=(0,c.A)("chart-spline",d)}}]);

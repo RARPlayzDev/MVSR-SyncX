@@ -1,0 +1,2 @@
+/*! For license information please see 52443.f7fb1dd0.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["52443"],{76246:function(e,t,a){a.r(t),a.d(t,{__iconNode:()=>d,default:()=>r});var n=a(26203);let d=[["path",{d:"M3 20a1 1 0 0 1-1-1v-1a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1Z",key:"1pvr1r"}],["path",{d:"M20 16a8 8 0 1 0-16 0",key:"1pa543"}],["path",{d:"M12 4v4",key:"1bq03y"}],["path",{d:"M10 4h4",key:"1xpv9s"}]],r=(0,n.A)("concierge-bell",d)}}]);

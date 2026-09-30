@@ -1,0 +1,2 @@
+/*! For license information please see 86033.05a07acd.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["86033"],{33192:function(t,e,n){n.r(e),n.d(e,{__iconNode:()=>h,default:()=>o});var d=n(26203);let h=[["path",{d:"M6 5h12",key:"fvfigv"}],["path",{d:"M4 12h10",key:"oujl3d"}],["path",{d:"M12 19h8",key:"baeox8"}]],o=(0,d.A)("chart-no-axes-gantt",h)}}]);

@@ -1,0 +1,2 @@
+/*! For license information please see 68867.70f39dd5.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["68867"],{51694:function(t,e,c){c.r(e),c.d(e,{__iconNode:()=>r,default:()=>d});var n=c(26203);let r=[["path",{d:"M12 3v6",key:"1holv5"}],["circle",{cx:"12",cy:"12",r:"3",key:"1v7zrd"}],["path",{d:"M12 15v6",key:"a9ows0"}]],d=(0,n.A)("git-commit-vertical",r)}}]);

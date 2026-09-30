@@ -1,0 +1,2 @@
+/*! For license information please see 20197.ee17b31c.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["20197"],{28068:function(e,t,n){n.r(t),n.d(t,{__iconNode:()=>d,default:()=>i});var h=n(26203);let d=[["rect",{width:"18",height:"18",x:"3",y:"3",rx:"2",key:"afitv7"}],["path",{d:"M7 7h.01",key:"7u93v4"}],["path",{d:"M17 7h.01",key:"14a9sn"}],["path",{d:"M7 17h.01",key:"19xn7k"}],["path",{d:"M17 17h.01",key:"1sd3ek"}]],i=(0,h.A)("inspection-panel",d)}}]);

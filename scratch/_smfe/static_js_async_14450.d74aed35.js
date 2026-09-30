@@ -1,0 +1,2 @@
+/*! For license information please see 14450.d74aed35.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["14450"],{38281:function(e,t,n){n.r(t),n.d(t,{__iconNode:()=>d,default:()=>o});var c=n(26203);let d=[["path",{d:"m17 15-5.5 5.5L9 18",key:"15q87x"}],["path",{d:"M5 17.743A7 7 0 1 1 15.71 10h1.79a4.5 4.5 0 0 1 1.5 8.742",key:"9ho6ki"}]],o=(0,c.A)("cloud-check",d)}}]);

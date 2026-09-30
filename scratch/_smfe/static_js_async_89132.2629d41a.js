@@ -1,0 +1,2 @@
+/*! For license information please see 89132.2629d41a.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["89132"],{83687:function(e,n,t){t.r(n),t.d(n,{__iconNode:()=>d,default:()=>u});var c=t(26203);let d=[["path",{d:"M7 3.5c5-2 7 2.5 3 4C1.5 10 2 15 5 16c5 2 9-10 14-7s.5 13.5-4 12c-5-2.5.5-11 6-2",key:"1lrphd"}]],u=(0,c.A)("line-squiggle",d)}}]);

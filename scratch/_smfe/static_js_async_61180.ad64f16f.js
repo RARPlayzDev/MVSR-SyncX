@@ -1,0 +1,2 @@
+/*! For license information please see 61180.ad64f16f.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["61180"],{81143:function(e,t,n){n.r(t),n.d(t,{__iconNode:()=>c,default:()=>d});var r=n(26203);let c=[["rect",{width:"18",height:"11",x:"3",y:"11",rx:"2",ry:"2",key:"1w4ew1"}],["path",{d:"M7 11V7a5 5 0 0 1 9.9-1",key:"1mm8w8"}]],d=(0,r.A)("lock-open",c)}}]);

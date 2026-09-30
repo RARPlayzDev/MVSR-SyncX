@@ -1,0 +1,2 @@
+/*! For license information please see 48083.cfd1514b.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["48083"],{75038:function(t,e,d){d.r(e),d.d(e,{__iconNode:()=>c,default:()=>h});var n=d(26203);let c=[["path",{d:"M2 8h20",key:"d11cs7"}],["rect",{width:"20",height:"16",x:"2",y:"4",rx:"2",key:"18n3k1"}],["path",{d:"M6 16h12",key:"u522kt"}]],h=(0,n.A)("dock",c)}}]);

@@ -1,0 +1,2 @@
+/*! For license information please see 64015.8153ae2d.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["64015"],{43954:function(t,e,n){n.r(e),n.d(e,{__iconNode:()=>i,default:()=>r});var d=n(26203);let i=[["path",{d:"m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7",key:"132q7q"}],["rect",{x:"2",y:"4",width:"20",height:"16",rx:"2",key:"izxlao"}]],r=(0,d.A)("mail",i)}}]);

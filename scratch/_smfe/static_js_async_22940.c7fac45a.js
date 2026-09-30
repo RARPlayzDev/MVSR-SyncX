@@ -1,0 +1,2 @@
+/*! For license information please see 22940.c7fac45a.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["22940"],{89335:function(t,e,n){n.r(e),n.d(e,{__iconNode:()=>h,default:()=>o});var d=n(26203);let h=[["rect",{width:"18",height:"18",x:"3",y:"3",rx:"2",key:"afitv7"}],["path",{d:"M3 15h18",key:"5xshup"}]],o=(0,d.A)("panel-bottom",h)}}]);

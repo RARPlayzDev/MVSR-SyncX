@@ -1,0 +1,111 @@
+{
+  "apiHost": "https://api.campx.in",
+  "remotesBaseUrl": "https://mf.campx.in",
+  "remotes": {
+    "AccountingMicrofrontend": {
+      "path": "/accounting-microfrontend"
+    },
+    "AdminMicrofrontend": {
+      "path": "/admin-microfrontend"
+    },
+    "AdminWeb": {
+      "path": "/admin"
+    },
+    "AtsWeb": {
+      "path": "/ats"
+    },
+    "AuthWeb": {
+      "path": "/auth"
+    },
+    "AcademicsMicrofrontend": {
+      "path": "/academics-microfrontend"
+    },
+    "ConfigCentral": {
+      "path": "/configurations"
+    },
+    "CommuteWeb": {
+      "path": "/commute"
+    },
+    "CourseCoordinatorWeb": {
+      "path": "/course-coordinator"
+    },
+    "DashboardsWeb": {
+      "path": "/dashboards"
+    },
+    "EnrollWeb": {
+      "path": "/enroll"
+    },
+    "EnrollmentsWeb": {
+      "path": "/enrollx"
+    },
+    "EssWeb": {
+      "path": "/ess"
+    },
+    "ExamsWeb": {
+      "path": "/exams"
+    },
+    "ExamsWebV2": {
+      "path": "/exam-notification"
+    },
+    "ExamConfigurationsWeb": {
+      "path": "/exam-configurations"
+    },
+    "ExamsMicrofrontend": {
+      "path": "/exams-microfrontend"
+    },
+    "FacilityMicrofrontend": {
+      "path": "/facility-microfrontend"
+    },
+    "HomeWeb": {
+      "path": "/home"
+    },
+    "HostelsWeb": {
+      "path": "/hostels"
+    },
+    "HrmsWeb": {
+      "path": "/hrms"
+    },
+    "IntellectMicrofrontend": {
+      "path": "/intellect-microfrontend"
+    },
+    "LmsFacultyWeb": {
+      "path": "/lms"
+    },
+    "LmsWeb": {
+      "path": "/lms-microfrontend"
+    },
+    "PaymentsWeb": {
+      "path": "/payments"
+    },
+    "PlacementsWeb": {
+      "path": "/placements-microfrontend"
+    },
+    "PrintDesigner": {
+      "path": "/print-designer"
+    },
+    "ReportsForgeWeb": {
+      "path": "/reports-forge"
+    },
+    "StudentCentralWeb": {
+      "path": "/student-central"
+    },
+    "StudentMicrofrontend": {
+      "path": "/student-microfrontend"
+    },
+    "UmsWeb": {
+      "path": "/ums"
+    },
+    "EngagementMicrofrontend": {
+      "path": "/engagement-microfrontend"
+    },
+    "MedhaWeb": {
+      "path": "/medha-web"
+    },
+    "WinnifyMicrofrontend": {
+      "path": "/winnify-microfrontend"
+    },
+    "EvaluationMicrofrontend": {
+      "path": "/evaluation-microfrontend"
+    }
+  }
+}

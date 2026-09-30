@@ -1,0 +1,2 @@
+/*! For license information please see 92049.86addcc4.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["92049"],{71464:function(t,e,d){d.r(e),d.d(e,{__iconNode:()=>u,default:()=>o});var n=d(26203);let u=[["path",{d:"M12 13v8",key:"1l5pq0"}],["path",{d:"M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242",key:"1pljnt"}],["path",{d:"m8 17 4-4 4 4",key:"1quai1"}]],o=(0,n.A)("cloud-upload",u)}}]);

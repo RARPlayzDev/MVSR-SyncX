@@ -1,0 +1,2 @@
+/*! For license information please see 71520.41bc4101.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["71520"],{98787:function(t,e,a){a.r(e),a.d(e,{__iconNode:()=>d,default:()=>o});var n=a(26203);let d=[["path",{d:"M2 13a2 2 0 0 0 2-2V7a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0V4a2 2 0 0 1 4 0v13a2 2 0 0 0 4 0v-4a2 2 0 0 1 2-2",key:"57tc96"}]],o=(0,n.A)("audio-waveform",d)}}]);

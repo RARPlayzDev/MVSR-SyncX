@@ -1,0 +1,2 @@
+/*! For license information please see 6312.d48cd6ad.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["6312"],{92443:function(c,e,n){n.r(e),n.d(e,{__iconNode:()=>t,default:()=>l});var r=n(26203);let t=[["circle",{cx:"12",cy:"12",r:"6",key:"1vlfrh"}]],l=(0,r.A)("circle-small",t)}}]);

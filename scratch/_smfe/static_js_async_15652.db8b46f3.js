@@ -1,0 +1,2 @@
+/*! For license information please see 15652.db8b46f3.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["15652"],{49802:function(e,n,t){t.r(n),t.d(n,{__iconNode:()=>h,default:()=>d});var a=t(26203);let h=[["path",{d:"M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3",key:"1xhozi"}]],d=(0,a.A)("headphones",h)}}]);

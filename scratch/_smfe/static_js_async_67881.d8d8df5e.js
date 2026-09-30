@@ -1,0 +1,2 @@
+/*! For license information please see 67881.d8d8df5e.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["67881"],{90704:function(e,t,n){n.r(t),n.d(t,{__iconNode:()=>i,default:()=>o});var c=n(26203);let i=[["circle",{cx:"12",cy:"12",r:"3",key:"1v7zrd"}],["line",{x1:"3",x2:"9",y1:"12",y2:"12",key:"1dyftd"}],["line",{x1:"15",x2:"21",y1:"12",y2:"12",key:"oup4p8"}]],o=(0,c.A)("git-commit-horizontal",i)}}]);

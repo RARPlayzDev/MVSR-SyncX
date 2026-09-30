@@ -1,0 +1,2 @@
+/*! For license information please see 98458.bb37cfa5.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["98458"],{11361:function(e,t,n){n.r(t),n.d(t,{__iconNode:()=>d,default:()=>r});var c=n(26203);let d=[["path",{d:"M22 12a1 1 0 0 1-10 0 1 1 0 0 0-10 0",key:"1lzz15"}],["path",{d:"M7 20.7a1 1 0 1 1 5-8.7 1 1 0 1 0 5-8.6",key:"1gnrpi"}],["path",{d:"M7 3.3a1 1 0 1 1 5 8.6 1 1 0 1 0 5 8.6",key:"u9yy5q"}],["circle",{cx:"12",cy:"12",r:"10",key:"1mglay"}]],r=(0,c.A)("loader-pinwheel",d)}}]);

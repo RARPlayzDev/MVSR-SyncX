@@ -1,0 +1,2 @@
+/*! For license information please see 39071.9c33e866.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["39071"],{38818:function(t,e,n){n.r(e),n.d(e,{__iconNode:()=>d,default:()=>u});var c=n(26203);let d=[["path",{d:"M21 12c.552 0 1.005-.449.95-.998a10 10 0 0 0-8.953-8.951c-.55-.055-.998.398-.998.95v8a1 1 0 0 0 1 1z",key:"pzmjnu"}],["path",{d:"M21.21 15.89A10 10 0 1 1 8 2.83",key:"k2fpak"}]],u=(0,c.A)("chart-pie",d)}}]);

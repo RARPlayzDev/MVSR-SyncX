@@ -1,0 +1,2 @@
+/*! For license information please see 31823.921e9c14.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["31823"],{13426:function(e,t,n){n.r(t),n.d(t,{__iconNode:()=>c,default:()=>i});var r=n(26203);let c=[["rect",{width:"18",height:"18",x:"3",y:"3",rx:"2",ry:"2",key:"1m3agn"}],["polyline",{points:"11 3 11 11 14 8 17 11 17 3",key:"1wcwz3"}]],i=(0,r.A)("album",c)}}]);

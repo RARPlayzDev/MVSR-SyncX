@@ -1,0 +1,2 @@
+/*! For license information please see 25568.a81264d1.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["25568"],{50211:function(e,t,n){n.r(t),n.d(t,{__iconNode:()=>c,default:()=>d});var r=n(26203);let c=[["rect",{width:"20",height:"14",x:"2",y:"5",rx:"2",key:"ynyp8z"}],["line",{x1:"2",x2:"22",y1:"10",y2:"10",key:"1b3vmo"}]],d=(0,r.A)("credit-card",c)}}]);

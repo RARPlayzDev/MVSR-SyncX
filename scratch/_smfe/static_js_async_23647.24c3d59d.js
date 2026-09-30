@@ -1,0 +1,2 @@
+/*! For license information please see 23647.24c3d59d.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["23647"],{67906:function(n,t,e){e.r(t),e.d(t,{__iconNode:()=>s,default:()=>u});var d=e(26203);let s=[["path",{d:"M5 3v14",key:"9nsxs2"}],["path",{d:"M12 3v8",key:"1h2ygw"}],["path",{d:"M19 3v18",key:"1sk56x"}]],u=(0,d.A)("kanban",s)}}]);

@@ -1,0 +1,2 @@
+/*! For license information please see 41478.a2f82fbf.js.LICENSE.txt */
+"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["41478"],{15429:function(t,e,c){c.r(e),c.d(e,{__iconNode:()=>n,default:()=>a});var d=c(26203);let n=[["path",{d:"m12.99 6.74 1.93 3.44",key:"iwagvd"}],["path",{d:"M19.136 12a10 10 0 0 1-14.271 0",key:"ppmlo4"}],["path",{d:"m21 21-2.16-3.84",key:"vylbct"}],["path",{d:"m3 21 8.02-14.26",key:"1ssaw4"}],["circle",{cx:"12",cy:"5",r:"2",key:"f1ur92"}]],a=(0,d.A)("drafting-compass",n)}}]);
