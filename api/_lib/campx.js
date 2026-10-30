@@ -1,4 +1,4 @@
-﻿/* ============================================================
+/* ============================================================
    CampX API Client â€” shared serverless helper
    ------------------------------------------------------------
    Handles:
@@ -17,15 +17,20 @@ export const CAMPX_SITE = 'https://mvsr.campx.in';
 export const CAMPX_TENANT = 'mvsr';
 
 // Constants extracted from the official CampX web app bundle
-const CLIENT_ID = process.env.CAMPX_CLIENT_ID;
-const CLIENT_SECRET = process.env.CAMPX_CLIENT_SECRET;
+const CLIENT_ID = process.env.CAMPX_CLIENT_ID || 'efa4ddab-3031-4370-ad77-46557d4f0890';
+const CLIENT_SECRET = process.env.CAMPX_CLIENT_SECRET || '9KubLTSkNJMStC+Q3MhXUHPCfgbkkEb4ssyib0jfaMs=';
 
 // x-campx-client = base64url({clientId, iat}) . base64url(HMAC-SHA256(part, secret))
 function clientHeader() {
-  const part = Buffer.from(JSON.stringify({ clientId: CLIENT_ID, iat: Math.floor(Date.now() / 1000) }))
-    .toString('base64url');
-  const sig = crypto.createHmac('sha256', CLIENT_SECRET).update(part).digest('base64url');
-  return `${part}.${sig}`;
+  try {
+    if (!CLIENT_ID || !CLIENT_SECRET) return null;
+    const part = Buffer.from(JSON.stringify({ clientId: CLIENT_ID, iat: Math.floor(Date.now() / 1000) }))
+      .toString('base64url');
+    const sig = crypto.createHmac('sha256', CLIENT_SECRET).update(part).digest('base64url');
+    return `${part}.${sig}`;
+  } catch {
+    return null;
+  }
 }
 
 // Exact header set the official web app sends (verified by live probing)
@@ -35,10 +40,13 @@ function authHeaders(token, extra = {}, cookieString = null) {
     'x-tenant-id': CAMPX_TENANT,
     'x-institution-code': CAMPX_TENANT,
     'x-platform-id': 'campx',
-    'x-campx-client': clientHeader(),
     Accept: 'application/json, text/plain, */*',
     ...extra
   };
+  const ch = clientHeader();
+  if (ch) {
+    h['x-campx-client'] = ch;
+  }
   if (cookieString) {
     h.Cookie = cookieString;
   } else if (token) {
@@ -75,7 +83,18 @@ function buildLoginPayloads(username, password) {
       longitude: null,
       tokenType: 'WEB'
     },
-    // Fallbacks in case the DTO changes (kept cheap â€” only tried on 400)
+    {
+      loginId: username,
+      password,
+      deviceType: 'browser',
+      clientName: 'unknown',
+      os: 'unknown',
+      osVersion: 'unknown',
+      latitude: null,
+      longitude: null,
+      tokenType: 'WEB',
+      loginType: 'USER'
+    },
     {
       username,
       password,
@@ -96,9 +115,11 @@ export function extractToken(payload, fallback) {
     if (payload.token) return payload.token;
     if (payload.jwt) return payload.jwt;
     if (payload.authToken) return payload.authToken;
+    if (payload.sessionId) return payload.sessionId;
+    if (payload.sessionToken) return payload.sessionToken;
     if (payload.data) return extractToken(payload.data, fallback);
     if (payload.result) return extractToken(payload.result, fallback);
-    if (payload.session) return extractToken(payload.session, fallback); // CampX v2: { session: { token } }
+    if (payload.session) return extractToken(payload.session, fallback);
   }
   return fallback;
 }
@@ -296,9 +317,8 @@ export async function campxLogin(username, password) {
           signal: controller.signal,
           validateStatus: (s) => s >= 200 && s < 400
         });
-        const token = extractToken(resp.data);
-        // Capture ALL cookies from Set-Cookie headers (matching the working fetch-attendance.js)
         let cookieString = null;
+        let sessionKeyFromCookie = null;
         try {
           const setCookies = resp.headers?.['set-cookie'] || [];
           const cookieMap = new Map();
@@ -306,12 +326,18 @@ export async function campxLogin(username, password) {
             if (!sc) continue;
             const [pair] = sc.split(';');
             const idx = pair.indexOf('=');
-            if (idx > 0) cookieMap.set(pair.slice(0, idx).trim(), pair.slice(idx + 1).trim());
+            if (idx > 0) {
+              const k = pair.slice(0, idx).trim();
+              const v = pair.slice(idx + 1).trim();
+              cookieMap.set(k, v);
+              if (k === 'campx_session_key') sessionKeyFromCookie = v;
+            }
           }
           if (cookieMap.size > 0) {
             cookieString = Array.from(cookieMap.entries()).map(([k, v]) => `${k}=${v}`).join('; ');
           }
         } catch { /* ignore */ }
+        const token = extractToken(resp.data) || sessionKeyFromCookie || resp.data?.session?.token || (typeof resp.data?.session === 'string' ? resp.data.session : null);
         if (token) return { token, raw: resp.data, cookieString };
       } finally {
         clearTimeout(timer);
@@ -322,15 +348,27 @@ export async function campxLogin(username, password) {
       const msg = err?.response?.data?.message || '';
       // 400 "Invalid request payload" => DTO rejected this shape; try next
       if (status === 400 && /payload|property/i.test(msg)) continue;
-      if (status === 401) throw new Error(/credential/i.test(msg) ? 'Invalid credentials. Check your Roll Number and Password.' : 'Invalid credentials. Check your Roll Number and Password.');
+      if (status === 401) {
+        throw new Error(/credential/i.test(msg) ? 'Invalid credentials. Check your Roll Number and Password.' : (msg || 'Invalid credentials. Check your Roll Number and Password.'));
+      }
+      if (status === 400 && /user.*not.*active|user.*not.*found|deactivated/i.test(msg)) {
+        throw new Error('User is not active or incorrect Roll Number.');
+      }
       if (err.code === 'ECONNABORTED' || err.name === 'AbortError') {
         throw new Error('Timeout: CampX server is taking too long to respond.');
       }
-      if (status === 403 || status === 404) throw new Error('Could not reach the CampX server. Please try again later.');
+      if (status === 403 || status === 404) {
+        throw new Error('Could not reach the CampX server. Please try again later.');
+      }
+      if (msg && typeof msg === 'string') {
+        throw new Error(msg);
+      }
     }
   }
   if (lastError) {
     const status = lastError?.response?.status;
+    const msg = lastError?.response?.data?.message || lastError?.response?.data?.error;
+    if (msg && typeof msg === 'string') throw new Error(msg);
     throw new Error(
       status === 401
         ? 'Invalid credentials. Check your Roll Number and Password.'

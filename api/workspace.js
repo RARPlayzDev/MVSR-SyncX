@@ -8,10 +8,11 @@ export default async function(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
 
   const token = req.headers['x-campx-token'] || req.query.token;
+  const cookieString = req.headers['x-campx-cookies'] || null;
   if (!token) return res.status(401).json({ error: 'No CampX session token provided' });
 
   try {
-    const data = await campxGet(CAMPX_ENDPOINTS.workspaces, token, { timeout: 30000 });
+    const data = await campxGet(CAMPX_ENDPOINTS.workspaces, token, { timeout: 30000, cookieString });
     const classroom = extractClassroom(data);
 
     return res.status(200).json({

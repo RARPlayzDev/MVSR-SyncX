@@ -8,6 +8,7 @@ export default async function(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
 
   const token = req.headers['x-campx-token'] || req.query.token;
+  const cookieString = req.headers['x-campx-cookies'] || null;
   const classroomId = req.query.classroomId;
   const semNo = req.query.semNo;
 
@@ -16,7 +17,7 @@ export default async function(req, res) {
 
   try {
     const url = `${CAMPX_ENDPOINTS.secondaryAttendance}?classroomId=${encodeURIComponent(classroomId)}&semNo=${encodeURIComponent(semNo)}`;
-    const raw = await campxGet(url, token, { timeout: 40000, retries: 2 });
+    const raw = await campxGet(url, token, { timeout: 40000, retries: 2, cookieString });
 
     // Normalize nested payload into a flat subject list with optional history
     let body = raw;

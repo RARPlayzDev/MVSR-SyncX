@@ -1,4 +1,4 @@
-﻿import { CAMPX_ENDPOINTS, campxGet, pick } from './_lib/campx.js';
+import { CAMPX_ENDPOINTS, campxGet, pick } from './_lib/campx.js';
 
 // Adaptive attendance fetcher.
 // Verified by live probing:
@@ -57,11 +57,12 @@ export default async function(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
 
   const token = req.headers['x-campx-token'] || req.query.token;
+  const cookieString = req.headers['x-campx-cookies'] || null;
   if (!token) return res.status(401).json({ error: 'No CampX session token provided' });
 
   try {
     // 1. Selector → current semester + list of semesters
-    const selector = await campxGet(CAMPX_ENDPOINTS.allSemesterAttendance, token, { timeout: 12000, retries: 0 });
+    const selector = await campxGet(CAMPX_ENDPOINTS.allSemesterAttendance, token, { timeout: 12000, retries: 0, cookieString });
     const sel = normalizeSubjectList(selector);
     const currentSemNo = sel.semNo;
     const semNos = (selector?.semNos || selector?.data?.semNos || [currentSemNo].filter(Boolean));
@@ -75,7 +76,7 @@ export default async function(req, res) {
       const results = await Promise.allSettled(
         semNos.map(n => campxGet(
           `${CAMPX_ENDPOINTS.allSemesterAttendance}?semNo=${encodeURIComponent(n)}`,
-          token, { timeout: 20000, retries: 0 }
+          token, { timeout: 20000, retries: 0, cookieString }
         ))
       );
       for (const r of results) {
@@ -93,14 +94,14 @@ export default async function(req, res) {
     if (!subjects.length) {
       let classroomId = req.query.classroomId || null;
       if (!classroomId) {
-        const prof = await campxGet(CAMPX_ENDPOINTS.myProfile, token, { timeout: 20000, retries: 0 }).catch(() => null);
+        const prof = await campxGet(CAMPX_ENDPOINTS.myProfile, token, { timeout: 20000, retries: 0, cookieString }).catch(() => null);
         classroomId = prof?.student?.classroomId ?? prof?.classroomId ?? prof?.data?.student?.classroomId ?? null;
       }
       if (classroomId && semNos.length) {
         const results = await Promise.allSettled(
           semNos.map(n => campxGet(
             `${CAMPX_ENDPOINTS.secondaryAttendance}?classroomId=${classroomId}&semNo=${encodeURIComponent(n)}`,
-            token, { timeout: 25000, retries: 0 }
+            token, { timeout: 25000, retries: 0, cookieString }
           ))
         );
         for (const r of results) {

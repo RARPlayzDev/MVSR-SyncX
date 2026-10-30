@@ -1,9 +1,17 @@
-﻿import { createClient } from '@supabase/supabase-js';
+import { createClient } from '@supabase/supabase-js';
 import { campxLogin, normalizeProfile, extractClassroom, CAMPX_ENDPOINTS, campxGet } from './_lib/campx.js';
 
-const SUPABASE_URL = process.env.VITE_SUPABASE_URL;
-const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY;
-const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const SUPABASE_URL = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || 'https://wfhljtpgwopbuxaasfzw.supabase.co';
+const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndmaGxqdHBnd29wYnV4YWFzZnp3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU0MDg2MDgsImV4cCI6MjA5MDk4NDYwOH0.I1WatYsjQUvmgZ1WYLxzg4XMfa0tShCvDEb1KIBbLPw';
+
+let supabase = null;
+try {
+  if (SUPABASE_URL && SUPABASE_ANON_KEY) {
+    supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  }
+} catch (e) {
+  console.warn('[supabase] init failed in login.js:', e.message);
+}
 
 export default async function(req, res) {
   res.setHeader('Access-Control-Allow-Credentials', true);
@@ -13,14 +21,24 @@ export default async function(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
-  const { username, password } = req.body || {};
+  let body = req.body;
+  if (typeof body === 'string') {
+    try { body = JSON.parse(body); } catch {}
+  }
+  const { username, password } = body || {};
   if (!username || !password) return res.status(400).json({ error: 'Username and password required' });
 
-  // 0. START PARALLEL DATABASE CHECKS IMMEDIATELY
-  const dbCheckPromise = Promise.all([
-    supabase.from('app_settings').select('whitelist_enabled').eq('id', 'global').single(),
-    supabase.from('users_access').select('*').eq('roll_number', username).single()
-  ]);
+  // 0. START PARALLEL DATABASE CHECKS IMMEDIATELY (if supabase available)
+  let dbCheckPromise = null;
+  if (supabase) {
+    dbCheckPromise = Promise.all([
+      supabase.from('app_settings').select('whitelist_enabled').eq('id', 'global').single(),
+      supabase.from('users_access').select('*').eq('roll_number', username).single()
+    ]).catch(err => {
+      console.warn('DB check initial error:', err.message);
+      return [null, null];
+    });
+  }
 
   try {
     // 1. CampX JSON Login
@@ -52,29 +70,29 @@ export default async function(req, res) {
 
     // 4. Access control (parallel supabase checks)
     const succeeded = profile.name && profile.roll;
-    if (succeeded) {
+    if (succeeded && dbCheckPromise && supabase) {
       try {
         const [settingsRes, userAccessRes] = await dbCheckPromise;
-        const settings = settingsRes.data;
-        const userAccess = userAccessRes.data;
+        const settings = settingsRes?.data;
+        const userAccess = userAccessRes?.data;
 
         if (userAccess?.status === 'banned') {
           return res.status(403).json({
-            error: 'BAN HAMMER SERVED ðŸ”¨',
+            error: 'BAN HAMMER SERVED 🔨',
             tip: 'You have been served with the ban hammer! Contact the admin to remove your ban.'
           });
         }
 
         if (userAccess?.timeout_until && new Date(userAccess.timeout_until) > new Date()) {
           return res.status(403).json({
-            error: 'TIMED OUT â°',
+            error: 'TIMED OUT ⏱️',
             tip: 'You have been timed-out for 24 hours. See you after 24hr or contact admin if this is a mistake.'
           });
         }
 
         if (settings?.whitelist_enabled && (!userAccess || userAccess.status !== 'allowed')) {
           return res.status(403).json({
-            error: 'RANGE RESTRICTED ðŸ›¡ï¸',
+            error: 'RANGE RESTRICTED 🛡️',
             tip: 'You are currently not in the active range pool or you are restricted. Contact the admin to allow your roll number.'
           });
         }
@@ -85,7 +103,7 @@ export default async function(req, res) {
           name: profile.name,
           section: profile.section,
           last_login: new Date().toISOString()
-        }, { onConflict: 'roll_number' });
+        }, { onConflict: 'roll_number' }).catch(() => {});
       } catch (dbErr) {
         // Non-fatal: don't lock everyone out if Supabase is briefly unavailable
         console.error('DB Access Control Error:', dbErr.message);
