@@ -465,24 +465,21 @@
                         </div>
                     </div>
 
-                    <!-- Smart Long Weekend Suggestions -->
-                    <div class="panel glass" id="hp-suggestions-panel">
-                        <div class="panel-head" style="margin-bottom:10px">
-                            <h3 style="font-size:0.95rem"><i class="fa-solid fa-wand-magic-sparkles" style="color:var(--accent);margin-right:6px"></i> Smart Weekend Bridges</h3>
-                            <small class="sub" style="font-size:0.72rem">Take 1 day off for mega breaks</small>
+                                        <!-- Period Bunk Selector Panel for Selected Day -->
+                    <div class="panel glass" id="hp-day-classes-panel" style="margin-top:14px">
+                        <div class="panel-head" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+                            <div>
+                                <h3 id="hp-day-title" style="font-size:0.95rem;color:#f3f4f6"><i class="fa-regular fa-clock" style="color:var(--accent);margin-right:6px"></i> Day Classes</h3>
+                                <small id="hp-day-subtitle" class="sub" style="font-size:0.72rem">Select individual classes to bunk and track impacts</small>
+                            </div>
+                            <div id="hp-day-actions" style="display:flex;gap:8px">
+                                <button type="button" class="btn-day-bulk" onclick="bulkToggleDayBunks(true)"><i class="fa-solid fa-ban"></i> Bunk All</button>
+                                <button type="button" class="btn-day-bulk" onclick="bulkToggleDayBunks(false)"><i class="fa-solid fa-check"></i> Attend All</button>
+                            </div>
                         </div>
-                        <div id="hp-suggestions-list" class="bm-list"></div>
+                        <div id="hp-day-classes-list" class="hp-classes-list"></div>
                     </div>
-
-                    <!-- Upcoming Official Holidays Timeline -->
-                    <div class="panel glass">
-                        <div class="panel-head" style="margin-bottom:10px">
-                            <h3 style="font-size:0.95rem"><i class="fa-solid fa-umbrella-beach" style="color:var(--success);margin-right:6px"></i> Official College Holidays</h3>
-                        </div>
-                        <div id="hp-holidays-timeline" class="bm-list">
-                            <div class="loading-block"><div class="spinner"></div><p>Loading holidays...</p></div>
-                        </div>
-                    </div>
+                </div>
                 </div>
 
                 <div id="view-learning" class="view">
