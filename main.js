@@ -1548,7 +1548,7 @@ async function lmAttachDraftChips(assignments) {
     const note = $(`lm-draft-${i}`);
     if (note) note.style.display = '';
     const btn = $(`lm-sub-${i}`);
-    if (btn) btn.textContent = 'Resume draft';
+    // keep Coming Soon badge intact
   });
 }
 
@@ -1616,21 +1616,7 @@ async function lmDraftDelete(id) {
 function lmsSet(id, v) { const el = $(id); if (el) el.textContent = v; }
 
 function openSubmitModal(idx) {
-  const a = state.learning?.assignments?.[idx];
-  if (!a) return;
-  state.lmsIdx = idx;
-  lmsSet('lms-title', a.title);
-  lmsSet('lms-sub', [a.submissionType, a.dueDate ? `Due ${lmDate(a.dueDate)}` : ''].filter(Boolean).join(' · ') || 'Assignment');
-  const input = $('lms-file-input');
-  if (input) input.value = '';
-  lmsSet('lms-status', '');
-  const btn = $('lms-confirm');
-  if (btn) { btn.disabled = true; btn.textContent = 'Upload & Submit'; }
-  if ($('lms-pick')) $('lms-pick').style.display = '';
-  if ($('lms-preview')) $('lms-preview').style.display = 'none';
-  if ($('lms-remove')) $('lms-remove').style.display = 'none';
-  $('lm-submit-modal').style.display = 'flex';
-  lmDraftGet(a.id).then(d => { if (d) lmsShowDraft(d); });
+  toast('Assignment submissions via sync are coming soon! Please submit via CampX portal for now.', false);
 }
 window.openSubmitModal = openSubmitModal;
 
@@ -2419,31 +2405,163 @@ function switchResultsTab(tab) {
 }
 window.switchResultsTab = switchResultsTab;
 
-// ---------- Assessments Modal on Home Page ----------
-function openAssessmentsModal() {
-  const m = $('assessments-modal');
-  if (!m) return;
-  m.style.display = 'flex';
+// ---------- Assignments View & Modal Handlers ----------
+function switchAssignmentsViewTab(tab) {
+  const btnAct = $('btn-tab-asm-active');
+  const btnSub = $('btn-tab-asm-submitted');
+  const actPanel = $('lm-assignments-panel');
+  const subPanel = $('lm-submitted-panel');
+  if (tab === 'active') {
+    btnAct?.classList.add('active');
+    btnSub?.classList.remove('active');
+    if (actPanel) actPanel.style.display = 'block';
+    if (subPanel) subPanel.style.display = 'none';
+  } else {
+    btnSub?.classList.add('active');
+    btnAct?.classList.remove('active');
+    if (actPanel) actPanel.style.display = 'none';
+    if (subPanel) subPanel.style.display = 'block';
+  }
+}
+window.switchAssignmentsViewTab = switchAssignmentsViewTab;
+
+function viewSubmissionPdf(url, key, name) {
+  if (url && (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:'))) {
+    window.open(url, '_blank', 'noopener,noreferrer');
+    return;
+  }
+  if (key) {
+    window.open(`https://api.campx.in/student-api/resources/${encodeURIComponent(key)}`, '_blank', 'noopener,noreferrer');
+    return;
+  }
+  toast('Submission file link is not available directly. Please view on CampX portal.', true);
+}
+window.viewSubmissionPdf = viewSubmissionPdf;
+
+function renderAssignmentsView() {
+  const json = state.learning || {};
+  const pool = [
+    ...(json.assignments || []),
+    ...(json.assessments || []),
+    ...(json.completed || [])
+  ];
+
+  const map = new Map();
+  for (const a of pool) {
+    if (a && a.id != null) {
+      if (!map.has(a.id) || (a.isSubmitted && !map.get(a.id).isSubmitted)) {
+        map.set(a.id, a);
+      }
+    }
+  }
+  const unique = [...map.values()];
+  const isSub = (a) => Boolean(
+    a.isSubmitted ||
+    a.phase === 'completed' ||
+    a.submittedAt ||
+    a.score != null ||
+    a.marks != null ||
+    (a.status && /submitted|completed/i.test(a.status))
+  );
+
+  const active = unique.filter(a => !isSub(a));
+  const submitted = unique.filter(isSub);
+
+  const cntAct = $('count-asm-active');
+  const cntSub = $('count-asm-submitted');
+  if (cntAct) cntAct.textContent = active.length;
+  if (cntSub) cntSub.textContent = submitted.length;
+
+  const actList = $('lm-assignments');
+  const actEmpty = $('lm-assignments-empty');
+  if (actList) {
+    if (!active.length) {
+      actList.innerHTML = '';
+      if (actEmpty) actEmpty.style.display = 'block';
+    } else {
+      if (actEmpty) actEmpty.style.display = 'none';
+      actList.innerHTML = active.map((a, i) => {
+        const due = lmDate(a.dueDate);
+        const overdue = a.dueDate && new Date(a.dueDate) < new Date();
+        const chipCls = overdue ? 'bad' : 'warn';
+        const chipTxt = overdue ? 'Deadline passed' : 'Not submitted';
+        const sub = [a.course || a.courseCode, a.submissionType, due ? `Due ${due}` : ''].filter(Boolean).join(' · ');
+        return `
+          <div class="bm-row lm-assign-row" style="background:#101118;border:1px solid #1f212d;border-radius:12px;padding:14px;margin-bottom:10px">
+            <div class="bm-row-top" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+              <div>
+                <strong style="font-size:0.95rem;color:#f3f4f6">${escapeHtml(a.title)}</strong>
+                <br><small class="sub" style="color:var(--text-dim);font-size:0.75rem">${escapeHtml(sub)}</small>
+              </div>
+              <span class="bm-chip ${chipCls}" style="font-size:0.72rem;padding:3px 8px;white-space:nowrap">${chipTxt}</span>
+            </div>
+            <div class="bm-row-sub lm-assign-actions" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center">
+              <span style="font-size:0.72rem;color:var(--text-faint)"><i class="fa-solid fa-circle-info" style="margin-right:4px"></i> Direct CampX submission</span>
+              <button type="button" class="btn-primary lm-submit-btn" onclick="toast('Assignment submissions via sync are coming soon! Please submit via CampX portal for now.', false)" style="background:rgba(245,158,11,0.18);border:1px solid rgba(245,158,11,0.45);color:#f59e0b;font-size:0.75rem;padding:5px 12px;border-radius:8px;font-weight:600;display:inline-flex;align-items:center;gap:5px;cursor:pointer">
+                <i class="fa-solid fa-clock"></i> Coming Soon
+              </button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+  }
+
+  const subList = $('lm-submitted-list');
+  const subEmpty = $('lm-submitted-empty');
+  if (subList) {
+    if (!submitted.length) {
+      subList.innerHTML = '';
+      if (subEmpty) subEmpty.style.display = 'block';
+    } else {
+      if (subEmpty) subEmpty.style.display = 'none';
+      subList.innerHTML = submitted.map((a, i) => {
+        const dateStr = lmDate(a.submittedAt || a.dueDate);
+        const sub = [a.course || a.courseCode, dateStr ? `Submitted ${dateStr}` : 'Submitted'].filter(Boolean).join(' · ');
+        const score = (a.marks != null && a.maxMarks != null)
+          ? `<b>${escapeHtml(String(a.marks))}/${escapeHtml(String(a.maxMarks))}</b>`
+          : (a.score != null ? `<b>${escapeHtml(String(a.score))}</b>` : '');
+        const hasFile = Boolean(a.fileUrl || a.fileKey);
+        const fileBtn = hasFile ? `
+          <button type="button" class="btn-primary" onclick="viewSubmissionPdf('${escapeHtml(a.fileUrl || '')}', '${escapeHtml(a.fileKey || '')}', '${escapeHtml(a.fileName || 'submission.pdf')}')" style="background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.35);color:#10b981;font-size:0.75rem;padding:5px 12px;border-radius:8px;font-weight:600;display:inline-flex;align-items:center;gap:6px;cursor:pointer">
+            <i class="fa-solid fa-file-pdf"></i> View PDF
+          </button>
+        ` : `<span class="bm-chip good" style="font-size:0.72rem;padding:3px 8px"><i class="fa-solid fa-check" style="margin-right:3px"></i> Submitted</span>`;
+
+        return `
+          <div class="bm-row lm-assign-row" style="background:#101118;border:1px solid #1f212d;border-radius:12px;padding:14px;margin-bottom:10px">
+            <div class="bm-row-top" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+              <div>
+                <strong style="font-size:0.95rem;color:#f3f4f6">${escapeHtml(a.title)}</strong>
+                <br><small class="sub" style="color:var(--text-dim);font-size:0.75rem">${escapeHtml(sub)}</small>
+              </div>
+              <div style="text-align:right">
+                ${score ? `<span style="font-size:0.85rem;color:#f3f4f6;margin-right:6px">${score}</span>` : ''}
+                <span class="bm-chip good" style="font-size:0.72rem;padding:3px 8px">Submitted</span>
+              </div>
+            </div>
+            <div class="bm-row-sub lm-assign-actions" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center">
+              <span style="font-size:0.72rem;color:var(--text-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px">
+                <i class="fa-regular fa-file-lines" style="margin-right:4px"></i> ${escapeHtml(a.fileName || 'Verified submission')}
+              </span>
+              ${fileBtn}
+            </div>
+          </div>`;
+      }).join('');
+    }
+  }
+
+  // Also sync legacy modal if open
   renderAssessmentsModal();
+}
+window.renderAssignmentsView = renderAssignmentsView;
+
+function openAssessmentsModal() {
+  switchView('view-assignments');
 }
 window.openAssessmentsModal = openAssessmentsModal;
 
 function switchAssessmentsTab(tab) {
-  const btnAct = $('btn-asm-active');
-  const btnSub = $('btn-asm-submitted');
-  const actList = $('assessments-active-list');
-  const subList = $('assessments-submitted-list');
-  if (tab === 'active') {
-    btnAct?.classList.add('active');
-    btnSub?.classList.remove('active');
-    if (actList) actList.style.display = 'flex';
-    if (subList) subList.style.display = 'none';
-  } else {
-    btnSub?.classList.add('active');
-    btnAct?.classList.remove('active');
-    if (actList) actList.style.display = 'none';
-    if (subList) subList.style.display = 'flex';
-  }
+  switchAssignmentsViewTab(tab);
 }
 window.switchAssessmentsTab = switchAssessmentsTab;
 
@@ -2451,7 +2569,8 @@ function renderAssessmentsModal() {
   const json = state.learning || {};
   const pool = [
     ...(json.assignments || []),
-    ...(json.assessments || [])
+    ...(json.assessments || []),
+    ...(json.completed || [])
   ];
 
   const map = new Map();
@@ -2483,7 +2602,6 @@ function renderAssessmentsModal() {
       actList.innerHTML = '<div class="empty-state"><i class="fa-regular fa-folder-open"></i>No active assignments right now</div>';
     } else {
       actList.innerHTML = active.map((a, i) => lmAssignmentRow(a, i)).join('');
-      lmAttachDraftChips(active);
     }
   }
 
@@ -2498,6 +2616,7 @@ function renderAssessmentsModal() {
     }
   }
 }
+
 
 $('submit-skolo-password')?.addEventListener('click', async () => {
   const pass = $('skolo-custom-password').value.trim();

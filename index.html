@@ -33,42 +33,93 @@
 
     <div id="app">
         <section id="login-screen" class="screen active">
+            <!-- Modern Ambient Mesh Background -->
+            <div class="login-mesh-bg" aria-hidden="true">
+                <div class="mesh-orb orb-primary"></div>
+                <div class="mesh-orb orb-secondary"></div>
+                <div class="mesh-grid-pattern"></div>
+            </div>
+
             <div class="login-shell">
-                <div class="brand-row">
-                    <div class="brand-icon"><i class="fa-solid fa-bolt"></i></div>
+                <!-- Top Status Badge -->
+                <div class="login-status-badge">
+                    <span class="status-dot"></span>
+                    <span>CampX Live Portal Sync · 2024–2025</span>
+                </div>
+
+                <!-- Brand Hero -->
+                <div class="brand-row login-brand-hero">
+                    <div class="brand-icon pulse-glow">
+                        <i class="fa-solid fa-bolt"></i>
+                    </div>
                     <div class="brand-text">
-                        <h1>MVSR<span>Sync</span></h1>
-                        <p>CampX Edition</p>
+                        <h1>MVSR<span class="brand-accent-text">Sync</span></h1>
+                        <p class="brand-tagline">CampX Student Companion</p>
                     </div>
                 </div>
-                <form id="login-form" class="login-card">
+
+                <!-- Main Login Card with Glassmorphism -->
+                <form id="login-form" class="login-card login-card-cool">
+                    <div class="login-card-highlight"></div>
+
                     <div class="login-head">
                         <h2>Welcome back</h2>
-                        <p>Sign in with your CampX student credentials.</p>
+                        <p>Sign in with your official CampX student account</p>
                     </div>
+
                     <div class="field">
-                        <label for="username">Roll Number</label>
+                        <label for="username">
+                            <span>Roll Number</span>
+                            <span class="label-hint">e.g. 2451-22-733-001</span>
+                        </label>
                         <div class="field-wrap">
-                            <i class="fa-solid fa-user"></i>
-                            <input type="text" id="username" placeholder="Your Roll Number Here" required autocomplete="username">
+                            <i class="fa-solid fa-id-card field-icon"></i>
+                            <input type="text" id="username" placeholder="Your Roll Number Here" required autocomplete="username" spellcheck="false" autocapitalize="characters">
                         </div>
                     </div>
+
                     <div class="field">
-                        <label for="password">Password</label>
+                        <label for="password">
+                            <span>Password</span>
+                            <span class="label-hint">CampX portal password</span>
+                        </label>
                         <div class="field-wrap">
-                            <i class="fa-solid fa-lock"></i>
+                            <i class="fa-solid fa-lock field-icon"></i>
                             <input type="password" id="password" placeholder="••••••••••" required autocomplete="current-password">
                             <button type="button" class="eye-toggle" id="toggle-password" aria-label="Toggle password"><i class="fa-solid fa-eye"></i></button>
                         </div>
                     </div>
-                    <label class="remember"><input type="checkbox" id="remember-me" checked> Remember me on this device</label>
-                    <button type="submit" id="login-btn" class="btn-primary btn-block">
+
+                    <div class="login-options-row">
+                        <label class="remember">
+                            <input type="checkbox" id="remember-me" checked>
+                            <span>Remember me on this device</span>
+                        </label>
+                    </div>
+
+                    <button type="submit" id="login-btn" class="btn-primary btn-block btn-cool-login">
                         <span>Sync In</span>
                         <i class="fa-solid fa-arrow-right-to-bracket"></i>
                     </button>
-                    <p class="login-hint">By syncing in you agree that your data stays on this device.</p>
+
+                    <!-- Trust and Privacy Highlights -->
+                    <div class="login-features-strip">
+                        <div class="feat-pill"><i class="fa-solid fa-shield-halved"></i> Direct CampX API</div>
+                        <div class="feat-pill"><i class="fa-solid fa-bolt"></i> Real-Time Sync</div>
+                        <div class="feat-pill"><i class="fa-solid fa-lock"></i> 100% On-Device Auth</div>
+                    </div>
                 </form>
-                <div class="login-foot"><span>MVSR Engineering College</span><span>·</span><span>v1.0</span></div>
+
+                <!-- Footer with College Affiliation & System Status -->
+                <div class="login-foot login-foot-cool">
+                    <div class="foot-affil">
+                        <i class="fa-solid fa-graduation-cap"></i>
+                        <span>Maturi Venkata Subba Rao (MVSR) Engineering College</span>
+                    </div>
+                    <div class="foot-sub">
+                        <span>Autonomous</span><span>·</span><span>Affiliated to Osmania University</span><span>·</span><span>v1.0</span>
+                    </div>
+                </div>
             </div>
         </section>
         <div id="dashboard-screen" class="screen">
