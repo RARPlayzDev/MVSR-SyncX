@@ -491,6 +491,8 @@ async function loadAttendance(force = false) {
   // Re-render timetable so present/absent marks appear once attendance data is in
   state._attIdx = null;
   rerenderTimetables();
+  if (typeof attachSubjectHistories === 'function') attachSubjectHistories();
+  try { updateNextClassHero(); } catch (e) {}
 }
 
 function setRing(el, pct) {
@@ -712,6 +714,10 @@ function fetchTimetableJson(dateKey, force = false) {
       if (json.success) {
         state.ttMarks[dateKey] = json.marks || {};
         state.timetableCache.set(dateKey, { data: json });
+        if (json.subjectHistories && typeof json.subjectHistories === 'object') {
+          state.subjectHistories = { ...(state.subjectHistories || {}), ...json.subjectHistories };
+          if (typeof attachSubjectHistories === 'function') attachSubjectHistories();
+        }
         // Whole-month payload → pre-cache every date so switching is instant
         if (json.month && typeof json.month === 'object') {
           for (const [ds, day] of Object.entries(json.month)) {
@@ -1184,6 +1190,7 @@ function updateNextClassHero(periods, keys, data) {
   const titleEl = $('next-class');
   const detailsEl = $('next-class-details');
   const footerEl = $('next-class-footer');
+  const attEl = $('next-class-att');
 
   if (!titleEl) return;
 
@@ -1192,6 +1199,34 @@ function updateNextClassHero(periods, keys, data) {
   titleEl.textContent = nextInfo.title;
   if (detailsEl) detailsEl.textContent = nextInfo.details;
   if (footerEl) footerEl.textContent = nextInfo.footer;
+
+  if (attEl) {
+    const subName = nextInfo.title || '';
+    const subs = state.attendance?.subjects || [];
+    const norm = s => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const targetNorm = norm(subName);
+
+    const matched = subs.find(s => {
+      const sn = norm(s.subject);
+      const sc = norm(s.code);
+      return sn === targetNorm || (targetNorm && (sn.includes(targetNorm) || targetNorm.includes(sn))) || (sc && targetNorm.includes(sc));
+    });
+
+    if (matched && matched.held > 0) {
+      const pct = matched.percentage != null ? matched.percentage : ((matched.attended / matched.held) * 100);
+      const need75 = Math.max(0, Math.ceil(3 * matched.held - 4 * matched.attended));
+      if (pct >= 75) {
+        attEl.className = 'hero-class-att good';
+        attEl.innerHTML = `<i class="fa-solid fa-chart-simple"></i> <span>${fmtPct(pct)}% · Above 75%</span>`;
+      } else {
+        attEl.className = 'hero-class-att danger';
+        attEl.innerHTML = `<i class="fa-solid fa-chart-simple"></i> <span>${fmtPct(pct)}% · ${need75} ${need75 === 1 ? 'class' : 'classes'} needed for 75%</span>`;
+      }
+      attEl.style.display = 'inline-flex';
+    } else {
+      attEl.style.display = 'none';
+    }
+  }
 }
 function updateTodayStats(count, label) {
   const c = $('today-count'), s = $('today-sub');
@@ -1206,27 +1241,111 @@ function escapeHtml(s) {
 }
 
 // ---------- Subject history modal ----------
-function openSubjectHistory(idx) {
+function attachSubjectHistories() {
+  if (!state.attendance?.subjects) return;
+  const histMap = state.subjectHistories || {};
+  for (const s of state.attendance.subjects) {
+    if (s.history && s.history.length > 0) continue;
+    const k = normKey(s.subject);
+    let matched = histMap[k];
+    if (!matched) {
+      const foundKey = Object.keys(histMap).find(hk => hk && (k.includes(hk) || hk.includes(k)));
+      if (foundKey) matched = histMap[foundKey];
+    }
+    if (matched && matched.length) {
+      s.history = matched;
+    }
+  }
+}
+
+async function openSubjectHistory(idx) {
   const subs = state.attendance?.subjects || [];
   const s = subs[idx];
   if (!s) return;
   $('subject-history-modal').style.display = 'flex';
   $('history-subject-name').textContent = s.subject || 'Subject';
   $('history-subject-stats').textContent = `${s.attended}/${s.held} · ${fmtPct(s.percentage)}%`;
-  const hist = s.history || [];
+
+  let hist = s.history || [];
+
+  if (!hist.length && state.subjectHistories) {
+    const k = normKey(s.subject);
+    hist = state.subjectHistories[k] || Object.entries(state.subjectHistories).find(([hk]) => k.includes(hk) || hk.includes(k))?.[1] || [];
+  }
+
+  // Derive from timetableCache if needed
+  if (!hist.length && state.timetableCache?.size) {
+    const derived = [];
+    const k = normKey(s.subject);
+    for (const [dKey, dayEntry] of state.timetableCache.entries()) {
+      const p = dayEntry?.data?.periods || dayEntry?.periods;
+      const mk = dayEntry?.data?.marks || dayEntry?.marks || {};
+      if (p) {
+        for (const [slot, item] of Object.entries(p)) {
+          const itemKey = normKey(item.subject);
+          if (itemKey === k || itemKey.includes(k) || k.includes(itemKey)) {
+            const st = item.status || mk[itemKey] || (mk[k] ? mk[k] : null);
+            if (st) {
+              derived.push({
+                date: dKey,
+                time: slot,
+                status: st === 'present' ? 'P' : st === 'absent' ? 'A' : st
+              });
+            }
+          }
+        }
+      }
+    }
+    if (derived.length) {
+      derived.sort((a, b) => b.date.localeCompare(a.date));
+      hist = derived;
+      s.history = hist;
+    }
+  }
+
   const list = $('history-list');
   if (!hist.length) {
-    list.innerHTML = '<div class="empty-state"><i class="fa-regular fa-clock"></i>No daily history available</div>';
+    list.innerHTML = `
+      <div class="empty-state" style="padding:24px 16px">
+        <i class="fa-regular fa-clock" style="font-size:1.6rem;margin-bottom:8px"></i>
+        <p style="font-weight:600">No daily logs recorded in timetable yet</p>
+        <small style="color:var(--text-faint)">Session history automatically records as faculty marks attendance in CampX</small>
+      </div>`;
   } else {
-    list.innerHTML = hist.map(h => `
-      <div class="history-item">
-        <span>${escapeHtml(h.date || '')} ${h.time ? '<small class="sub">' + escapeHtml(h.time) + '</small>' : ''}</span>
-        <span class="status ${String(h.status || 'A').toLowerCase() === 'p' ? 'p' : 'a'}">${escapeHtml(h.status) || 'A'}</span>
-      </div>`).join('');
+    const need75 = Math.max(0, Math.ceil(3 * s.held - 4 * s.attended));
+    const isSafe = s.percentage >= 75;
+    const banner = `
+      <div style="display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,0.03);padding:10px 14px;border-radius:10px;margin-bottom:10px;border:1px solid var(--border)">
+        <div>
+          <small style="color:var(--text-faint);display:block;font-size:0.7rem">Attendance Standing</small>
+          <strong style="font-size:0.95rem;color:var(--text-main)">${s.attended} of ${s.held} attended</strong>
+        </div>
+        <span class="bm-chip ${isSafe ? 'good' : 'bad'}" style="font-size:0.75rem;padding:3px 8px">
+          <i class="fa-solid fa-chart-simple" style="margin-right:3px"></i> ${isSafe ? 'Above 75%' : `${need75} needed`}
+        </span>
+      </div>`;
+
+    const items = hist.map(h => {
+      const isPresent = String(h.status || 'P').toLowerCase() === 'p' || String(h.status).toLowerCase() === 'present';
+      const dObj = new Date(h.date + 'T00:00:00');
+      const dateLabel = isNaN(dObj) ? h.date : dObj.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+      return `
+        <div class="history-item">
+          <div>
+            <strong style="color:#f3f4f6">${escapeHtml(dateLabel)}</strong>
+            ${h.time ? `<small class="sub" style="display:block;font-size:0.74rem;color:var(--text-dim);margin-top:1px">${escapeHtml(h.time)}</small>` : ''}
+          </div>
+          <span class="status ${isPresent ? 'p' : 'a'}" style="display:inline-flex;align-items:center;gap:4px">
+            <i class="fa-solid ${isPresent ? 'fa-check' : 'fa-xmark'}"></i>
+            ${isPresent ? 'Present' : 'Absent'}
+          </span>
+        </div>`;
+    }).join('');
+
+    list.innerHTML = banner + items;
   }
 }
 window.openSubjectHistory = openSubjectHistory;
-
 function closeModals() {
   document.querySelectorAll('.modal').forEach(m => m.style.display = 'none');
 }
@@ -1315,11 +1434,18 @@ function renderLearning(json) {
       return `
         <button class="lm-card" onclick="openCourseDetail(${i})">
           <div class="lm-card-top">
-            <span class="lm-code">${escapeHtml(c.code || 'Course')}</span>
+            <div style="display:flex;align-items:center;gap:6px">
+              <span class="lm-code">${escapeHtml(c.code || 'Course')}</span>
+              <span class="lm-tag-type ${String(c.subjectType).toLowerCase().includes('prac') ? 'prac' : 'theory'}">${escapeHtml(c.subjectType || 'Theory')}</span>
+            </div>
             ${pct == null ? '' : `<span class="bm-chip ${tone}">${fmtPct(pct)}%</span>`}
           </div>
           <strong>${escapeHtml(c.name)}</strong>
-          <small>${escapeHtml(meta1)}</small>
+          ${c.faculty ? `<div class="lm-fac"><i class="fa-solid fa-chalkboard-user"></i> <span>${escapeHtml(c.faculty)}</span></div>` : ''}
+          <div class="lm-sub-row">
+            <span>${escapeHtml(c.branchCode || 'CSE')} · Sem ${escapeHtml(String(c.semester || state.profile?.semNo || 3))}</span>
+            ${a ? `<span>${a.attended}/${a.held} classes</span>` : (c.credits ? `<span>${c.credits} Credits</span>` : '')}
+          </div>
           ${pct == null ? '' : `<div class="lm-bar"><span class="${tone}" style="width:${pct}%"></span></div>`}
         </button>`;
     }).join('');
@@ -1662,12 +1788,31 @@ async function openCourseDetail(index) {
 
   const parts = [];
 
-  // Course meta tags
+  // Course meta tags & Attendance Banner
+  const a = c.attendance;
+  if (a && a.held > 0) {
+    const aPct = a.percentage != null ? a.percentage : ((a.attended / a.held) * 100);
+    const need75 = Math.max(0, Math.ceil(3 * a.held - 4 * a.attended));
+    const isSafe = aPct >= 75;
+    parts.push(`
+      <div style="display:flex;justify-content:space-between;align-items:center;background:#101118;padding:12px 14px;border-radius:12px;margin-bottom:14px;border:1px solid #1f212d">
+        <div>
+          <small style="color:var(--text-faint);display:block;font-size:0.72rem">Course Attendance</small>
+          <strong style="font-size:1.05rem;color:#f3f4f6">${a.attended} / ${a.held} classes</strong>
+        </div>
+        <span class="bm-chip ${isSafe ? 'good' : 'bad'}" style="font-size:0.8rem;padding:4px 10px">
+          <i class="fa-solid fa-chart-simple" style="margin-right:3px"></i> ${fmtPct(aPct)}% · ${isSafe ? 'Above 75%' : `${need75} needed`}
+        </span>
+      </div>
+    `);
+  }
+
   const chips = [
     c.code ? `<span style="background:#13151b;padding:4px 9px;border-radius:6px;font-weight:600">${escapeHtml(c.code)}</span>` : '',
+    c.subjectType ? `<span class="lm-tag-type ${String(c.subjectType).toLowerCase().includes('prac') ? 'prac' : 'theory'}">${escapeHtml(c.subjectType)}</span>` : '',
+    `<span style="background:#13151b;padding:4px 9px;border-radius:6px">${escapeHtml(c.branchCode || 'CSE')} · Sem ${escapeHtml(String(c.semester || state.profile?.semNo || 3))}</span>`,
     c.credits ? `<span style="background:#13151b;padding:4px 9px;border-radius:6px;font-weight:600">${escapeHtml(String(c.credits))} Credits</span>` : '',
-    c.faculty ? `<span style="background:#13151b;padding:4px 9px;border-radius:6px"><i class="fa-solid fa-chalkboard-user" style="color:var(--accent);margin-right:4px"></i>${escapeHtml(c.faculty)}</span>` : '',
-    c.subjectType ? `<span style="background:#13151b;padding:4px 9px;border-radius:6px">${escapeHtml(c.subjectType)}</span>` : ''
+    c.faculty ? `<span style="background:#13151b;padding:4px 9px;border-radius:6px"><i class="fa-solid fa-chalkboard-user" style="color:var(--accent);margin-right:4px"></i>${escapeHtml(c.faculty)}</span>` : ''
   ].filter(Boolean);
 
   if (chips.length) {

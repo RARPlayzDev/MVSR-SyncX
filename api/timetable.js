@@ -46,23 +46,36 @@ function normalizeCampxSessions(raw) {
     : null;
   if (!entries) return null;
 
-  const byDate = {}, byDay = {};
+  const byDate = {}, byDay = {}, bySubject = {};
   for (const s of entries) {
     if (!s || typeof s !== 'object') continue;
     const dateStr = String(s.sessionDate || s.date || s.session_date || '').slice(0, 10);
     const start = String(s.fromTime || s.startTime || s.start_time || '').slice(0, 5);
     const end = String(s.toTime || s.endTime || s.end_time || '').slice(0, 5);
-    const subject = s.subject?.name || s.subjectName || s.courseName || (typeof s.subject === 'string' ? s.subject : '') || 'â€”';
+    const subject = s.subject?.name || s.subjectName || s.courseName || (typeof s.subject === 'string' ? s.subject : '') || '—';
+    const rawSt = s.studentAttendance?.status ?? s.studentAttendance ?? s.attendanceStatus;
+    const status = statusOf(rawSt);
     const item = {
       slot: (start && end) ? `${start}-${end}` : (s.timeSlot || s.slot || `Period ${s.periodNo ?? '?'}`),
       subject,
       room: s.roomNumber || s.room || s.classRoom || '',
       faculty: s.facultyName || s.faculty?.name || s.teacherName || '',
-      status: statusOf(s.studentAttendance?.status ?? s.studentAttendance ?? s.attendanceStatus)
+      status
     };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) continue;
 
     (byDate[dateStr] = byDate[dateStr] || []).push(item);
+
+    if (subject && subject !== '—') {
+      const k = normKey(subject);
+      (bySubject[k] = bySubject[k] || []).push({
+        date: dateStr,
+        time: item.slot,
+        room: item.room,
+        faculty: item.faculty,
+        status: status === 'present' ? 'P' : status === 'absent' ? 'A' : (status || 'P')
+      });
+    }
 
     // Weekly grid (merged across dates) for future/unscheduled dates
     const wd = DAYS[new Date(dateStr + 'T00:00:00').getDay()];
@@ -76,7 +89,11 @@ function normalizeCampxSessions(raw) {
   for (const d of Object.keys(byDate)) {
     byDate[d].sort((a, b2) => a.slot.localeCompare(b2.slot));
   }
-  return (Object.keys(byDate).length || Object.keys(byDay).length) ? { byDate, byDay } : null;
+  // Sort each subject history by date descending
+  for (const k of Object.keys(bySubject)) {
+    bySubject[k].sort((a, b2) => b2.date.localeCompare(a.date));
+  }
+  return (Object.keys(byDate).length || Object.keys(byDay).length) ? { byDate, byDay, bySubject } : null;
 }
 
 export default async function(req, res) {
@@ -177,6 +194,7 @@ export default async function(req, res) {
     const holiday = holidayFor(dateStr);
     if (holiday) {
       return res.status(200).json({
+      subjectHistories: campx?.bySubject || {},
         success: true,
         isHoliday: true,
         description: holiday.title,
@@ -224,7 +242,7 @@ export default async function(req, res) {
           if (daySessions && daySessions.length) {
             periods = {};
             for (const it of daySessions) {
-              periods[it.slot] = { subject: it.subject, room: it.room, faculty: it.faculty };
+              periods[it.slot] = { subject: it.subject, room: it.room, faculty: it.faculty, status: it.status };
               if (it.status) mk[normKey(it.subject)] = it.status;
             }
             if (ds === dateStr) { basePeriods = periods; marks = mk; source = 'campx'; }
