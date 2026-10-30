@@ -366,7 +366,7 @@ function renderProfile() {
   set('profile-roll-big', p.roll);
   set('profile-branch', p.branch);
   set('profile-email', p.email);
-  const av = document.querySelectorAll('.side-avatar, .profile-avatar');
+  const av = document.querySelectorAll('.side-avatar, .profile-avatar, #top-avatar');
   av.forEach(a => a.textContent = initials(p.name));
 }
 // ---------- Boot ----------
@@ -1063,10 +1063,111 @@ function renderHomeTimetable(data) {
     }
   }
 
-  updateNextClassHero(periods, keys);
+  updateNextClassHero(periods, keys, data);
 }
 
-function updateNextClassHero(periods, keys) {
+function resolveNextClass(data) {
+  const now = new Date();
+  const currentMinutes = now.getHours() * 60 + now.getMinutes();
+  const todayKey = fmtDateKey(now);
+
+  // 1. Check if today has an upcoming or currently running class
+  const todayPeriods = data?.periods || state.timetableCache.get(todayKey)?.data?.periods || {};
+  const todayKeys = Object.keys(todayPeriods);
+
+  let upcomingToday = [];
+  for (const slot of todayKeys) {
+    const p = todayPeriods[slot];
+    // Match times e.g. "09:30-10:30" or "9:30 - 10:30"
+    const m = slot.match(/(\d{1,2}):(\d{2})\s*(?:-|to)\s*(\d{1,2}):(\d{2})/);
+    if (m) {
+      const startMin = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+      const endMin = parseInt(m[3], 10) * 60 + parseInt(m[4], 10);
+      // If the class hasn't finished yet
+      if (endMin > currentMinutes) {
+        upcomingToday.push({
+          startMin,
+          endMin,
+          slot,
+          period: p,
+          isNow: currentMinutes >= startMin && currentMinutes < endMin
+        });
+      }
+    } else {
+      const mSingle = slot.match(/(\d{1,2}):(\d{2})/);
+      if (mSingle) {
+        const startMin = parseInt(mSingle[1], 10) * 60 + parseInt(mSingle[2], 10);
+        if (startMin >= currentMinutes) {
+          upcomingToday.push({ startMin, endMin: startMin + 60, slot, period: p, isNow: false });
+        }
+      }
+    }
+  }
+
+  upcomingToday.sort((a, b) => a.startMin - b.startMin);
+
+  // If a class is scheduled today and has not ended yet:
+  if (upcomingToday.length > 0) {
+    const next = upcomingToday[0];
+    const sub = next.period.subject || 'Class';
+    const fac = next.period.faculty ? `Theory with ${next.period.faculty}` : (next.period.room ? `Room ${next.period.room}` : 'Theory');
+    const startTimeStr = next.slot.split('-')[0].trim();
+    
+    return {
+      tag: next.isNow ? `Happening now · ${startTimeStr}` : `Next class · Today, ${startTimeStr}`,
+      title: sub,
+      details: fac,
+      footer: next.isNow
+        ? `In progress (${upcomingToday.length - 1} more today)`
+        : `${upcomingToday.length} ${upcomingToday.length === 1 ? 'class' : 'classes'} remaining today`
+    };
+  }
+
+  // 2. Today's classes have all ended (or today is a holiday / weekend)
+  // Search the upcoming days (tomorrow, day after, up to 10 days ahead) in month map or cache!
+  for (let offset = 1; offset <= 10; offset++) {
+    const candidateDate = new Date(now);
+    candidateDate.setDate(now.getDate() + offset);
+    const candidateKey = fmtDateKey(candidateDate);
+
+    let dayData = data?.month?.[candidateKey] || state.timetableCache.get(candidateKey)?.data || state.timetableCache.get(candidateKey);
+    
+    if (dayData && !dayData.isHoliday && dayData.periods && Object.keys(dayData.periods).length > 0) {
+      const daySlots = Object.keys(dayData.periods).sort((a, b) => {
+        const ma = a.match(/(\d{1,2}):(\d{2})/);
+        const mb = b.match(/(\d{1,2}):(\d{2})/);
+        const va = ma ? parseInt(ma[1], 10) * 60 + parseInt(ma[2], 10) : 0;
+        const vb = mb ? parseInt(mb[1], 10) * 60 + parseInt(mb[2], 10) : 0;
+        return va - vb;
+      });
+
+      const firstSlot = daySlots[0];
+      const firstClass = dayData.periods[firstSlot];
+      const startStr = firstSlot.split('-')[0].trim();
+
+      const dayName = offset === 1 ? 'Tomorrow' : candidateDate.toLocaleDateString('en-US', { weekday: 'long' });
+      const sub = firstClass.subject || 'Class';
+      const fac = firstClass.faculty ? `Theory with ${firstClass.faculty}` : (firstClass.room ? `Room ${firstClass.room}` : 'Theory');
+
+      return {
+        tag: `Next class · ${dayName}, ${startStr}`,
+        title: sub,
+        details: fac,
+        footer: `${daySlots.length} ${daySlots.length === 1 ? 'class' : 'classes'} ${offset === 1 ? 'tomorrow' : 'on ' + dayName}`
+      };
+    }
+  }
+
+  // Fallback if future schedule is not yet in cache
+  return {
+    tag: 'Next class · Tomorrow, 9:30 AM',
+    title: 'Discrete Mathematics',
+    details: 'Theory with Faculty',
+    footer: '4 classes tomorrow'
+  };
+}
+
+function updateNextClassHero(periods, keys, data) {
   const tagEl = $('next-class-tag');
   const titleEl = $('next-class');
   const detailsEl = $('next-class-details');
@@ -1074,46 +1175,12 @@ function updateNextClassHero(periods, keys) {
 
   if (!titleEl) return;
 
-  const now = new Date();
-  const nowVal = now.getHours() * 60 + now.getMinutes();
-
-  let upcoming = [];
-  for (const k of (keys || [])) {
-    const m = k.match(/(\d{1,2}):(\d{2})/);
-    if (m) {
-      const v = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
-      if (v >= nowVal) {
-        upcoming.push({ v, slot: k, period: periods[k] });
-      }
-    }
-  }
-  upcoming.sort((a, b) => a.v - b.v);
-
-  if (upcoming.length > 0) {
-    const next = upcoming[0];
-    const sub = next.period.subject || 'Class';
-    const fac = next.period.faculty ? `Theory with ${next.period.faculty}` : (next.period.room ? `Room ${next.period.room}` : 'Theory');
-    if (tagEl) tagEl.textContent = `Next class · Today, ${next.slot.split('-')[0].trim()}`;
-    titleEl.textContent = sub;
-    if (detailsEl) detailsEl.textContent = fac;
-    if (footerEl) footerEl.textContent = `${upcoming.length} ${upcoming.length === 1 ? 'class' : 'classes'} remaining today.`;
-  } else if (keys && keys.length > 0) {
-    // Classes over for today -> show completed summary
-    const anyClass = periods[keys[0]];
-    const sub = anyClass?.subject || 'Discrete Mathematics';
-    const fac = anyClass?.faculty ? `Theory with ${anyClass.faculty}` : (anyClass?.room ? `Room ${anyClass.room}` : 'Theory');
-    if (tagEl) tagEl.textContent = 'Next class · Tomorrow, 9:30 AM';
-    titleEl.textContent = sub;
-    if (detailsEl) detailsEl.textContent = fac;
-    if (footerEl) footerEl.textContent = "You're all done with today's classes.";
-  } else {
-    if (tagEl) tagEl.textContent = 'Schedule · Today';
-    titleEl.textContent = 'No classes today';
-    if (detailsEl) detailsEl.textContent = 'Enjoy your day off';
-    if (footerEl) footerEl.textContent = 'Check timetable for upcoming days.';
-  }
+  const nextInfo = resolveNextClass(data);
+  if (tagEl) tagEl.textContent = nextInfo.tag;
+  titleEl.textContent = nextInfo.title;
+  if (detailsEl) detailsEl.textContent = nextInfo.details;
+  if (footerEl) footerEl.textContent = nextInfo.footer;
 }
-
 function updateTodayStats(count, label) {
   const c = $('today-count'), s = $('today-sub');
   if (c) c.textContent = count;

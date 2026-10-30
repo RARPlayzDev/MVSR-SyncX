@@ -74,13 +74,15 @@
         <div id="dashboard-screen" class="screen">
             <header class="topbar">
                 <div class="topbar-left">
-                    <button class="icon-btn profile-btn" id="profile-btn" title="Profile"><i class="fa-solid fa-user"></i></button>
-                    <div class="topbar-brand"><i class="fa-solid fa-bolt"></i> MVSR<span>Sync</span></div>
+                    <div class="topbar-brand">MVSR Sync</div>
                 </div>
                 <div class="topbar-right">
-                    <button class="icon-btn" id="refresh-btn" title="Refresh data"><i class="fa-solid fa-rotate"></i></button>
-                    <button class="icon-btn" id="theme-toggle" title="Toggle theme"><i class="fa-solid fa-moon"></i></button>
-                    <button class="icon-btn" id="logout-btn" title="Log out"><i class="fa-solid fa-right-from-bracket"></i></button>
+                    <button class="icon-btn" id="refresh-btn" title="Refresh data" style="display:none"><i class="fa-solid fa-rotate"></i></button>
+                    <button class="icon-btn" id="theme-toggle" title="Toggle theme" style="display:none"><i class="fa-solid fa-moon"></i></button>
+                    <button class="icon-btn" id="logout-btn" title="Log out" style="display:none"><i class="fa-solid fa-right-from-bracket"></i></button>
+                    <div class="mobile-avatar" id="mobile-avatar-btn" onclick="switchView('view-profile')">
+                        <span id="top-avatar">GK</span>
+                    </div>
                 </div>
             </header>
 
@@ -121,11 +123,11 @@
             <div id="nav-scrim" class="nav-scrim"></div>
 
             <nav class="bottom-nav" id="bottom-nav" aria-label="Mobile navigation">
-                <a class="nav-item active" data-view="view-home"><i class="fa-solid fa-house"></i><span>Home</span></a>
-                <a class="nav-item" data-view="view-timetable"><i class="fa-solid fa-calendar-day"></i><span>Timetable</span></a>
-                <a class="nav-item" data-view="view-attendance"><i class="fa-solid fa-clipboard-check"></i><span>Attendance</span></a>
-                <a class="nav-item" data-view="view-results"><i class="fa-solid fa-graduation-cap"></i><span>Results</span></a>
-                <a class="nav-item" data-view="view-more"><i class="fa-solid fa-layer-group"></i><span>Tools</span></a>
+                <a class="nav-item active" data-view="view-home"><span>Home</span></a>
+                <a class="nav-item" data-view="view-timetable"><span>Timetable</span></a>
+                <a class="nav-item" data-view="view-attendance"><span>Attendance</span></a>
+                <a class="nav-item" data-view="view-results"><span>Results</span></a>
+                <a class="nav-item" data-view="view-profile"><span>Profile</span></a>
             </nav>
 
             <main class="main-content">
@@ -133,12 +135,12 @@
                     <!-- Greeting Header -->
                     <div class="dash-greeting-wrap">
                         <h1 class="dash-greeting-title">Hi, <span id="dash-greeting-name">Kaarthikeyan</span></h1>
-                        <p class="dash-greeting-sub" id="dash-classes-sub">Friday, 30 October · you have 5 classes today</p>
+                        <p class="dash-greeting-sub" id="dash-classes-sub">Friday, 30 October · 5 classes today</p>
                     </div>
 
-                    <!-- 2x2 Dashboard Cards Grid matching design screenshot -->
-                    <div class="dash-grid-2x2">
-                        <!-- Card 1: Next Class & Sparkline (Top Left) -->
+                    <!-- Cards Layout (Grid on Desktop, Vertical Stack on Mobile matching screenshot) -->
+                    <div class="dash-cards-layout">
+                        <!-- Card 1: Next Class & Sparkline -->
                         <div class="dash-card next-class-card">
                             <div class="card-top-row">
                                 <span class="next-tag" id="next-class-tag">Next class · Tomorrow, 9:30 AM</span>
@@ -155,37 +157,25 @@
                             </div>
                             <h2 class="hero-class-title" id="next-class">Discrete Mathematics</h2>
                             <p class="hero-class-details" id="next-class-details">Theory with Ehteshamuddin Moiz</p>
-                            <p class="hero-class-footer" id="next-class-footer">You have 4 classes tomorrow. Today's are all done.</p>
+                            <p class="hero-class-footer" id="next-class-footer">4 classes tomorrow</p>
                             <span id="next-class-time" style="display:none"></span>
                         </div>
 
-                        <!-- Card 2: Attendance Gauge & Summary (Top Right) -->
+                        <!-- Card 2: Attendance Gauge & Summary -->
                         <div class="dash-card attendance-card" onclick="switchView('view-attendance')">
                             <div class="attendance-gauge-wrap">
                                 <svg class="ring-svg" viewBox="0 0 100 100">
                                     <circle class="ring-track" cx="50" cy="50" r="40"/>
                                     <circle class="ring-progress" id="overall-ring" cx="50" cy="50" r="40"/>
                                 </svg>
-                                <div class="ring-val-center" id="overall-percentage">—</div>
+                                <div class="ring-val-center" id="overall-percentage">82.9%</div>
                             </div>
                             <div class="attendance-info-col">
                                 <div class="att-label">Your attendance</div>
-                                <div class="att-stats-row">
-                                    <div class="att-stat-item">
-                                        <span class="att-stat-label">Conducted</span>
-                                        <strong class="att-stat-val" id="att-conducted">—</strong>
-                                    </div>
-                                    <div class="att-stat-item">
-                                        <span class="att-stat-label">Attended</span>
-                                        <strong class="att-stat-val val-attended" id="att-attended">—</strong>
-                                    </div>
-                                    <div class="att-stat-item">
-                                        <span class="att-stat-label">Missed</span>
-                                        <strong class="att-stat-val val-missed" id="att-missed">—</strong>
-                                    </div>
-                                </div>
-                                <div class="att-diff-badge" id="class-avg-diff">Calculating average...</div>
-                                <!-- Backward-compatibility elements for existing script binders -->
+                                <div class="att-headline">Attended <b id="att-attended">262</b> of <b id="att-conducted">316</b> classes</div>
+                                <div class="att-diff-badge" id="class-avg-diff">9.4 points above class average (73.5%)</div>
+                                <!-- Backward-compatibility elements -->
+                                <span id="att-missed" style="display:none"></span>
                                 <span id="overall-attended-str" style="display:none"></span>
                                 <span id="overall-attended" style="display:none"></span>
                                 <span id="overall-held" style="display:none"></span>
@@ -198,59 +188,45 @@
                             </div>
                         </div>
 
-                        <!-- Card 3: Today's Classes List (Bottom Left) -->
-                        <div class="dash-card classes-list-card">
+                        <!-- Card 3: Worth Revising -->
+                        <div class="dash-card worth-revising-card">
+                            <h3 class="dash-card-heading">Worth revising</h3>
+                            <div id="worth-revising-list" class="revising-list">
+                                <!-- Populated dynamically from missed classes -->
+                            </div>
+                        </div>
+
+                        <!-- Card 4: Jump to (Quick Actions matching mobile screenshot) -->
+                        <div class="dash-card jump-to-card">
+                            <h3 class="dash-card-heading">Jump to</h3>
+                            <div class="jump-to-grid">
+                                <button type="button" class="jump-card" onclick="switchView('view-timetable')">
+                                    <div class="jump-icon"><i class="fa-regular fa-calendar"></i></div>
+                                    <span class="jump-label">Timetable</span>
+                                </button>
+                                <button type="button" class="jump-card" onclick="switchView('view-attendance')">
+                                    <div class="jump-icon"><i class="fa-regular fa-square-check"></i></div>
+                                    <span class="jump-label">Attendance</span>
+                                </button>
+                                <button type="button" class="jump-card" onclick="switchView('view-results')">
+                                    <div class="jump-icon"><i class="fa-solid fa-award"></i></div>
+                                    <span class="jump-label">Results</span>
+                                </button>
+                                <button type="button" class="jump-card" onclick="switchView('view-more')">
+                                    <div class="jump-icon"><i class="fa-solid fa-shapes"></i></div>
+                                    <span class="jump-label">Tools</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Card 5: Today's Classes List -->
+                        <div class="dash-card classes-list-card" id="today-classes-card">
                             <div class="card-head-row">
                                 <h3 class="dash-card-heading">Today's classes</h3>
                                 <button type="button" class="dash-card-link" onclick="switchView('view-timetable')">See full timetable</button>
                             </div>
                             <div id="home-timetable" class="clean-class-list">
                                 <!-- Populated dynamically via renderHomeTimetable -->
-                            </div>
-                        </div>
-
-                        <!-- Card 4: Quick Actions with logos (Bottom Right) -->
-                        <div class="dash-card quick-actions-card">
-                            <div class="card-head-row">
-                                <h3 class="dash-card-heading">Quick actions</h3>
-                            </div>
-                            <div class="quick-actions-grid">
-                                <button type="button" class="qa-btn" onclick="switchView('view-timetable')">
-                                    <div class="qa-btn-icon icon-timetable">
-                                        <i class="fa-solid fa-calendar-day"></i>
-                                    </div>
-                                    <span class="qa-btn-label">Timetable</span>
-                                </button>
-                                <button type="button" class="qa-btn" onclick="switchView('view-attendance')">
-                                    <div class="qa-btn-icon icon-attendance">
-                                        <i class="fa-solid fa-clipboard-check"></i>
-                                    </div>
-                                    <span class="qa-btn-label">Attendance</span>
-                                </button>
-                                <button type="button" class="qa-btn" onclick="switchView('view-learning')">
-                                    <div class="qa-btn-icon icon-learning">
-                                        <i class="fa-solid fa-book-open"></i>
-                                    </div>
-                                    <span class="qa-btn-label">Learning</span>
-                                </button>
-                                <button type="button" class="qa-btn" onclick="switchView('view-results')">
-                                    <div class="qa-btn-icon icon-results">
-                                        <i class="fa-solid fa-graduation-cap"></i>
-                                    </div>
-                                    <span class="qa-btn-label">Results</span>
-                                </button>
-                                <button type="button" class="qa-btn" onclick="openAlmanacModal()">
-                                    <div class="qa-btn-icon icon-almanac">
-                                        <i class="fa-solid fa-calendar-days"></i>
-                                    </div>
-                                    <span class="qa-btn-label">Almanac</span>
-                                </button>
-                                <button type="button" class="qa-btn" onclick="switchView('view-gpacalculator')">
-                                    <div class="qa-btn-icon icon-gpa">
-                                        <i class="fa-solid fa-calculator"></i>
-                                    </div>
-                                    <span class="qa-btn-label">CGPA Calc</span>
-                                </button>
                             </div>
                         </div>
                     </div>
