@@ -81,7 +81,7 @@
                     <button class="icon-btn" id="theme-toggle" title="Toggle theme" style="display:none"><i class="fa-solid fa-moon"></i></button>
                     <button class="icon-btn" id="logout-btn" title="Log out" style="display:none"><i class="fa-solid fa-right-from-bracket"></i></button>
                     <div class="mobile-avatar" id="mobile-avatar-btn" onclick="switchView('view-profile')">
-                        <span id="top-avatar">GK</span>
+                        <span id="top-avatar">—</span>
                     </div>
                 </div>
             </header>
@@ -114,8 +114,8 @@
                     <a class="nav-item" data-view="view-profile"><span>Profile</span></a>
                 </div>
                 <div class="side-user-profile" onclick="switchView('view-profile')">
-                    <div class="side-user-name" id="side-name">G Kaarthikeyan</div>
-                    <div class="side-user-sub" id="side-roll-sub">2451-25-733-042 · CSE-A</div>
+                    <div class="side-user-name" id="side-name">Student</div>
+                    <div class="side-user-sub" id="side-roll-sub">—</div>
                     <span id="side-roll" style="display:none"></span>
                 </div>
             </nav>
@@ -134,8 +134,8 @@
                 <div id="view-home" class="view active">
                     <!-- Greeting Header -->
                     <div class="dash-greeting-wrap">
-                        <h1 class="dash-greeting-title">Hi, <span id="dash-greeting-name">Kaarthikeyan</span></h1>
-                        <p class="dash-greeting-sub" id="dash-classes-sub">Friday, 30 October · 5 classes today</p>
+                        <h1 class="dash-greeting-title">Hi, <span id="dash-greeting-name">Student</span></h1>
+                        <p class="dash-greeting-sub" id="dash-classes-sub">Loading schedule...</p>
                     </div>
 
                     <!-- Cards Layout (Grid on Desktop, Vertical Stack on Mobile matching screenshot) -->
@@ -168,12 +168,12 @@
                                     <circle class="ring-track" cx="50" cy="50" r="40"/>
                                     <circle class="ring-progress" id="overall-ring" cx="50" cy="50" r="40"/>
                                 </svg>
-                                <div class="ring-val-center" id="overall-percentage">82.9%</div>
+                                <div class="ring-val-center" id="overall-percentage">—</div>
                             </div>
                             <div class="attendance-info-col">
                                 <div class="att-label">Your attendance</div>
-                                <div class="att-headline">Attended <b id="att-attended">262</b> of <b id="att-conducted">316</b> classes</div>
-                                <div class="att-diff-badge" id="class-avg-diff">9.4 points above class average (73.5%)</div>
+                                <div class="att-headline">Attended <b id="att-attended">—</b> of <b id="att-conducted">—</b> classes</div>
+                                <div class="att-diff-badge" id="class-avg-diff">Calculating...</div>
                                 <!-- Backward-compatibility elements -->
                                 <span id="att-missed" style="display:none"></span>
                                 <span id="overall-attended-str" style="display:none"></span>
@@ -185,6 +185,17 @@
                                 <span id="profile-name" style="display:none"></span>
                                 <span id="profile-section" style="display:none"></span>
                                 <span id="profile-roll" style="display:none"></span>
+                            </div>
+                        </div>
+
+                        <!-- Card 5: Today's Classes List -->
+                        <div class="dash-card classes-list-card" id="today-classes-card">
+                            <div class="card-head-row">
+                                <h3 class="dash-card-heading">Today's classes</h3>
+                                <button type="button" class="dash-card-link" onclick="switchView('view-timetable')">See full timetable</button>
+                            </div>
+                            <div id="home-timetable" class="clean-class-list">
+                                <!-- Populated dynamically via renderHomeTimetable -->
                             </div>
                         </div>
 
@@ -208,17 +219,6 @@
                                     <div class="jump-icon"><i class="fa-solid fa-shapes"></i></div>
                                     <span class="jump-label">Tools</span>
                                 </button>
-                            </div>
-                        </div>
-
-                        <!-- Card 5: Today's Classes List -->
-                        <div class="dash-card classes-list-card" id="today-classes-card">
-                            <div class="card-head-row">
-                                <h3 class="dash-card-heading">Today's classes</h3>
-                                <button type="button" class="dash-card-link" onclick="switchView('view-timetable')">See full timetable</button>
-                            </div>
-                            <div id="home-timetable" class="clean-class-list">
-                                <!-- Populated dynamically via renderHomeTimetable -->
                             </div>
                         </div>
                     </div>

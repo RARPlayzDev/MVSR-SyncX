@@ -360,6 +360,8 @@ function renderProfile() {
   set('profile-roll', p.roll);
   set('side-name', p.name);
   set('side-roll', p.roll);
+  set('side-roll-sub', p.roll ? (p.roll + ' · ' + (p.section || '')) : '');
+  set('dash-greeting-name', p.name ? p.name.split(' ').pop() : 'Student');
   set('profile-name-big', p.name);
   set('profile-section-big', p.section);
   set('profile-section-big2', p.section);
