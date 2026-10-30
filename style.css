@@ -353,9 +353,39 @@ input, select { font-family: inherit; }
 .sem-badge { font-size: .68rem; font-weight: 800; padding: 5px 11px; border-radius: 99px; }
 .sem-badge.pass { background: rgba(52,211,153,0.14); color: var(--success); }
 .sem-badge.fail { background: rgba(248,113,113,0.14); color: var(--danger); }
-.sem-table { width: 100%; border-collapse: collapse; font-size: .8rem; }
-.sem-table th { text-align: left; color: var(--text-dim); font-weight: 700; padding: 6px 8px; border-bottom: 1px solid var(--border); font-size: .7rem; text-transform: uppercase; letter-spacing: .5px; }
-.sem-table td { padding: 7px 8px; border-bottom: 1px solid var(--border); }
+.sem-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin-top: 4px;
+}
+.sem-table {
+  width: 100%;
+  min-width: 380px;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+.sem-table th {
+  text-align: left;
+  color: var(--text-dim);
+  font-weight: 700;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+.sem-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  vertical-align: middle;
+}
+.sem-table td:first-child {
+  min-width: 160px;
+  font-weight: 600;
+  color: #f3f4f6;
+}
 .grade-chip { font-size: .72rem; font-weight: 800; padding: 3px 9px; border-radius: 7px; background: var(--bg-soft); }
 .grade-chip.pass { color: var(--success); }
 .grade-chip.fail { color: var(--danger); }
@@ -1243,9 +1273,9 @@ input, select { font-family: inherit; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 13px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-  font-size: 0.9rem;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  gap: 10px;
 }
 
 .clean-class-row:last-child {
@@ -1253,26 +1283,31 @@ input, select { font-family: inherit; }
 }
 
 .clean-class-time {
-  color: #6b7280;
-  font-size: 0.84rem;
-  min-width: 95px;
+  color: #9ca3af;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .clean-class-subject {
   color: #ffffff;
-  font-weight: 500;
-  font-size: 0.9rem;
+  font-weight: 600;
+  font-size: 0.88rem;
   flex: 1;
-  margin: 0 16px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
+  margin: 0;
+  white-space: normal;
+  word-break: break-word;
+  line-height: 1.35;
 }
 
 .clean-class-status {
-  font-size: 0.84rem;
-  font-weight: 600;
+  font-size: 0.78rem;
+  font-weight: 700;
   text-align: right;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .clean-class-status.absent {
@@ -1613,28 +1648,32 @@ input, select { font-family: inherit; }
 /* Jump to Section (4 rounded cards matching mobile mockup) */
 .dash-card.jump-to-card {
   min-height: auto;
-  padding: 22px 24px;
+  padding: 18px 16px;
+  overflow: hidden;
 }
 .jump-to-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
   margin-top: 14px;
+  width: 100%;
 }
 .jump-card {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 16px 8px;
+  gap: 6px;
+  padding: 12px 4px;
   background: #0d0e14;
   border: 1px solid #1c1e28;
-  border-radius: 16px;
+  border-radius: 14px;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   color: #e2e8f0;
   width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 .jump-card:hover {
   background: #151622;
@@ -1645,17 +1684,40 @@ input, select { font-family: inherit; }
   transform: scale(0.96);
 }
 .jump-icon {
-  font-size: 1.4rem;
+  font-size: 1.25rem;
   color: #f59e0b;
-  margin-bottom: 2px;
 }
 .jump-label {
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   font-weight: 600;
   color: #9ca3af;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  text-align: center;
 }
 .jump-card:hover .jump-label {
   color: #ffffff;
+}
+
+@media (max-width: 480px) {
+  .dash-card.jump-to-card {
+    padding: 16px 12px;
+  }
+  .jump-to-grid {
+    gap: 6px;
+  }
+  .jump-card {
+    padding: 10px 2px;
+    border-radius: 12px;
+  }
+  .jump-icon {
+    font-size: 1.15rem;
+  }
+  .jump-label {
+    font-size: 0.68rem;
+  }
 }
 
 /* Worth Revising Card */

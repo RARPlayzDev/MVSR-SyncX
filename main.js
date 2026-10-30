@@ -1525,7 +1525,9 @@ function lmAssignmentRow(a, i) {
     ? `<b>${escapeHtml(String(a.marks))}/${escapeHtml(String(a.maxMarks))}</b>` : '';
   const sub = [a.submissionType, due ? `Due ${due}` : ''].filter(Boolean).join(' · ');
   const action = a.isSubmitted ? '' :
-    `<button class="btn-primary lm-submit-btn" id="lm-sub-${i}" onclick="openSubmitModal(${i})">Submit file</button>`;
+    `<button class="btn-primary lm-submit-btn" id="lm-sub-${i}" onclick="openSubmitModal(${i})" style="opacity:0.85;background:rgba(245,158,11,0.15);border:1px solid rgba(245,158,11,0.35);color:#f59e0b">
+      <i class="fa-solid fa-clock" style="margin-right:4px"></i> Coming Soon
+    </button>`;
   return `
     <div class="bm-row lm-assign-row">
       <div class="bm-row-top">
@@ -2540,16 +2542,22 @@ function renderSemesterResults(results) {
           <span class="sem-badge ${status === 'fail' ? 'fail' : 'pass'}">${status.toUpperCase()}</span>
         </div>
       </div>
-      <table class="sem-table">
-        <tr><th>Subject</th><th>Grade</th><th>Credits</th><th>Result</th></tr>
-        ${(r.subjects || []).map(s => `
-          <tr>
-            <td>${escapeHtml(s.name)} ${s.code !== 'N/A' ? `<small class="sub">${escapeHtml(s.code)}</small>` : ''}</td>
-            <td><span class="grade-chip ${String(s.result).toLowerCase().includes('fail') ? 'fail' : 'pass'}">${escapeHtml(s.grade)}</span></td>
-            <td>${s.credits}</td>
-            <td>${escapeHtml(s.result)}</td>
-          </tr>`).join('')}
-      </table>
+      <div class="sem-table-wrap">
+        <table class="sem-table">
+          <thead>
+            <tr><th>Subject</th><th>Grade</th><th>Credits</th><th>Result</th></tr>
+          </thead>
+          <tbody>
+            ${(r.subjects || []).map(s => `
+              <tr>
+                <td>${escapeHtml(s.name)} ${s.code !== 'N/A' ? `<small class="sub" style="display:block;font-size:0.72rem;color:var(--text-faint)">${escapeHtml(s.code)}</small>` : ''}</td>
+                <td><span class="grade-chip ${String(s.result).toLowerCase().includes('fail') ? 'fail' : 'pass'}">${escapeHtml(s.grade)}</span></td>
+                <td>${s.credits}</td>
+                <td><span class="bm-chip ${String(s.result).toLowerCase().includes('fail') ? 'bad' : 'good'}" style="font-size:0.7rem;padding:2px 7px">${escapeHtml(s.result)}</span></td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
     </div>`;
   }).join('');
 }
