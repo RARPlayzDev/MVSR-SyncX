@@ -77,8 +77,12 @@ function supabaseClient() {
 }
 
 // ---------- App config (admin-managed: maintenance, countdown, final day, gates) ----------
-async function loadAppConfig() {
-  if (state._configLoaded) return; // idempotent — boot runs it once, early
+async function loadAppConfig(force = false) {
+  if (state._configLoaded && !force) {
+    applyMaintenance();
+    applyBunkGate();
+    return;
+  }
   state._configLoaded = true;
   try {
     const json = await fetch('/api/app-config').then(r => r.json());
@@ -100,8 +104,12 @@ function maintenanceActive() {
 }
 
 function inList(list) {
-  const roll = state.profile?.roll || '';
-  return String(list || '').split(',').map(s => s.trim()).filter(Boolean).includes(roll);
+  const roll = (state.profile?.roll || state.profile?.rollNo || state.profile?.roll_number || state.profile?.username || '').trim();
+  if (!roll) return false;
+  const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const targetNorm = norm(roll);
+  const items = String(list || '').split(',').map(s => s.trim()).filter(Boolean);
+  return items.some(it => it.toLowerCase() === roll.toLowerCase() || (targetNorm && norm(it) === targetNorm));
 }
 
 function applyMaintenance() {
@@ -154,10 +162,12 @@ function startCountdown() {
 function applyBunkGate() {
   const card = $('tool-bunkmeter');
   if (!card) return;
-  const allowed = !(state.config?.bunk_meter_restricted_to || '').trim() || inList(state.config.bunk_meter_restricted_to);
+  const restriction = (state.config?.bunk_meter_restricted_to || '').trim();
+  const allowed = !restriction || inList(restriction);
   card.style.display = allowed ? '' : 'none';
   if (!allowed && state.lastView === 'view-bunkmeter') switchView('view-more');
 }
+window.applyBunkGate = applyBunkGate;
 
 function concludedCard() {
   return `<div class="panel glass period-card holiday" style="text-align:center;flex-direction:column;gap:10px">
@@ -216,7 +226,7 @@ function switchView(targetId) {
 
   // Lazy loads
   if (targetId === 'view-attendance' && state.attendance) switchAttendanceSeg('overall');
-  if (targetId === 'view-more') {}
+  if (targetId === 'view-more') applyBunkGate();
   if (targetId === 'view-gpacalculator') initGPA();
   if (targetId === 'view-results') {
     if (state.lastResults) renderSemesterResults(state.lastResults);
@@ -265,6 +275,9 @@ async function doLogin(username, password, remember) {
   state.token = json.token;
   state.cookieString = json.cookieString || null;
   state.profile = json.profile || {};
+  if (!state.profile.roll && username) state.profile.roll = username;
+  applyBunkGate();
+  applyMaintenance();
   localStorage.removeItem('campx_signed_out'); // they signed in again — allow auto-restore
   if (remember) {
     saveCreds(username, password);
@@ -391,8 +404,11 @@ async function bootDashboard() {
   applyTheme(state.currentTheme);
   state.selectedDate = new Date();
   buildDateSlider();
-  loadAppConfig(); // non-blocking config load
+  applyBunkGate();
+  applyMaintenance();
+  loadAppConfig(true); // force reload config to verify whitelist for logged-in profile
   await Promise.allSettled([loadAttendance(), loadHomeTimetable(), loadTimetable(), loadAnnouncements(), loadLearning(), fetchSemesterResults()]);
+  applyBunkGate();
 }
 
 // Silent re-login using saved credentials (shared promise to avoid stampede)
@@ -414,6 +430,9 @@ function silentRelogin() {
           state.token = json.token;
           state.cookieString = json.cookieString || state.cookieString;
           state.profile = json.profile || state.profile || {};
+          if (!state.profile.roll && c.username) state.profile.roll = c.username;
+          applyBunkGate();
+          applyMaintenance();
           localStorage.setItem('campx_token', state.token);
           localStorage.setItem('campx_cookie', state.cookieString || '');
           localStorage.setItem('campx_profile', JSON.stringify(state.profile));
