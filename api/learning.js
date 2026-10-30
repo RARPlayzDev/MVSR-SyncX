@@ -119,9 +119,20 @@ export function toAssignments(list, phase = 'active') {
     const isSub = it.isSubmitted === true || phase === 'completed' ||
       st === 'completed' || st === 'submitted' ||
       it.submittedAt != null || it.marks != null;
+    let fileUrl = str(it.file?.url || it.submissionFile?.url || it.studentAssignmentSubmission?.file?.url || it.resource?.url || it.attachmentUrl || it.fileUrl || it.url, '');
+    const fileKey = it.fileKey || it.file?.key || it.submissionFile?.key || it.studentAssignmentSubmission?.fileKey || it.key || null;
+    const fileName = str(it.file?.originalFileName || it.file?.name || it.fileName || it.submissionFile?.name || 'submission.pdf');
+    if (!fileUrl && fileKey) {
+      fileUrl = `${CAMPX_BASE}/student-api/resources/${encodeURIComponent(fileKey)}`;
+    }
+    const course = str(it.subjectName || meta.subjectName || it.courseName || meta.courseName || '');
+    const courseCode = str(it.subjectCode || meta.subjectCode || it.courseCode || '');
+
     out.push({
       id,
       title,
+      course,
+      courseCode,
       status: str(meta.status || it.status, isSub ? 'Submitted' : 'Pending'),
       submissionType: str(meta.submissionType || it.submissionType, ''),
       isSubmitted: isSub,
@@ -132,6 +143,9 @@ export function toAssignments(list, phase = 'active') {
       submissionsLeft: it.submissionsLeft ?? null,
       maxSubmissions: meta.maxSubmissions ?? null,
       submittedAt: it.submittedAt ?? it.file?.createdAt ?? it.updatedAt ?? null,
+      fileUrl,
+      fileKey,
+      fileName,
       phase: isSub ? 'completed' : phase
     });
   }
@@ -422,13 +436,16 @@ export default async function(req, res) {
     const assessments = completed.map(a => ({
       id: a.id,
       title: a.title,
-      course: '',
-      courseCode: '',
+      course: a.course || '',
+      courseCode: a.courseCode || '',
       type: 'Assignment',
       date: a.submittedAt || a.dueDate,
       maxMarks: a.maxMarks,
       score: a.marks,
       status: a.status || (a.isSubmitted ? 'Submitted' : ''),
+      fileUrl: a.fileUrl || '',
+      fileKey: a.fileKey || '',
+      fileName: a.fileName || '',
       kind: 'assignment'
     }));
 
@@ -451,6 +468,7 @@ export default async function(req, res) {
       source,
       courses,
       assignments,       // active — actionable in the Assignments panel
+      completed,         // completed submissions with fileUrl
       assessments,       // completed assignments (graded)
       content: contents, // handouts
       meta: {

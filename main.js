@@ -225,6 +225,10 @@ function switchView(targetId) {
   if (targetId === 'view-profile') renderProfile();
   if (targetId === 'view-holidayplanner') loadHolidayPlanner();
   if (targetId === 'view-learning') loadLearning();
+  if (targetId === 'view-assignments') {
+    if (state.learning) renderAssignmentsView();
+    else loadLearning().then(() => renderAssignmentsView());
+  }
 }
 window.switchView = switchView;
 
@@ -1452,10 +1456,7 @@ function renderLearning(json) {
   }
   lmShow('lm-courses-empty', !courses.length);
 
-  const asnList = $('lm-assignments');
-  if (asnList) asnList.innerHTML = assignments.map((a, i) => lmAssignmentRow(a, i)).join('');
-  lmShow('lm-assignments-empty', !assignments.length);
-  lmAttachDraftChips(assignments);
+  if (typeof renderAssignmentsView === 'function') renderAssignmentsView();
 
   const aList = $('lm-assessments');
   if (aList) aList.innerHTML = assessments.map(lmAssessmentRow).join('');

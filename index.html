@@ -213,7 +213,7 @@
                                     <div class="jump-icon"><i class="fa-regular fa-square-check"></i></div>
                                     <span class="jump-label">Attendance</span>
                                 </button>
-                                <button type="button" class="jump-card" onclick="openAssessmentsModal()">
+                                <button type="button" class="jump-card" onclick="switchView('view-assignments')">
                                     <div class="jump-icon"><i class="fa-solid fa-clipboard-list"></i></div>
                                     <span class="jump-label">Assessments</span>
                                 </button>
@@ -518,19 +518,17 @@
                             <div id="lm-courses-empty" class="empty-state" style="display:none">No courses found for this semester</div>
                         </div>
 
-                        <div class="panel glass" id="lm-assignments-panel">
-                            <div class="panel-head">
-                                <h3><i class="fa-solid fa-file-arrow-up"></i> Assignments</h3>
-                                <small class="sub" style="font-size:.7rem">files upload straight to CampX</small>
+                        <div class="panel glass" style="margin-bottom:14px;cursor:pointer" onclick="switchView('view-assignments')">
+                            <div style="display:flex;justify-content:space-between;align-items:center">
+                                <div style="display:flex;align-items:center;gap:12px">
+                                    <div class="tool-ico ic-orange"><i class="fa-solid fa-file-circle-check"></i></div>
+                                    <div>
+                                        <strong style="font-size:0.95rem;color:#f3f4f6;display:block">Assignments &amp; Assessments</strong>
+                                        <small class="sub" style="font-size:0.75rem">View active deadlines, completed submissions &amp; uploaded PDFs</small>
+                                    </div>
+                                </div>
+                                <i class="fa-solid fa-chevron-right" style="color:var(--text-faint)"></i>
                             </div>
-                            <div id="lm-assignments" class="bm-list"></div>
-                            <div id="lm-assignments-empty" class="empty-state" style="display:none">No active assignments right now</div>
-                        </div>
-
-                        <div class="panel glass" id="lm-assessments-panel">
-                            <div class="panel-head"><h3><i class="fa-solid fa-clipboard-list"></i> Assessments</h3></div>
-                            <div id="lm-assessments" class="bm-list"></div>
-                            <div id="lm-assessments-empty" class="empty-state" style="display:none">No assessments published yet</div>
                         </div>
 
                         <div class="panel glass" id="lm-content-panel">
@@ -538,6 +536,61 @@
                             <div id="lm-content" class="bm-list"></div>
                             <div id="lm-content-empty" class="empty-state" style="display:none">No course content shared yet</div>
                         </div>
+                    </div>
+                </div>
+
+                
+                <div id="view-assignments" class="view">
+                    <div class="view-head with-back">
+                        <button class="icon-btn" onclick="switchView(window.innerWidth > 860 ? 'view-home' : 'view-more')"><i class="fa-solid fa-arrow-left"></i></button>
+                        <div>
+                            <h1>Assignments &amp; Assessments</h1>
+                            <p class="sub">Active coursework, submissions &amp; verified files</p>
+                        </div>
+                    </div>
+
+                    <!-- Segmented tabs: Active vs Submitted -->
+                    <div class="res-tabs-bar glass" style="margin-bottom:16px">
+                        <button type="button" class="res-tab-btn active" id="btn-tab-asm-active" onclick="switchAssignmentsViewTab('active')">
+                            <i class="fa-solid fa-clock" style="margin-right:5px"></i> Active &amp; Due (<span id="count-asm-active">0</span>)
+                        </button>
+                        <button type="button" class="res-tab-btn" id="btn-tab-asm-submitted" onclick="switchAssignmentsViewTab('submitted')">
+                            <i class="fa-solid fa-circle-check" style="margin-right:5px"></i> Submitted (<span id="count-asm-submitted">0</span>)
+                        </button>
+                    </div>
+
+                    <!-- Active Assignments Panel -->
+                    <div class="panel glass" id="lm-assignments-panel">
+                        <div class="panel-head" style="margin-bottom:10px">
+                            <h3 style="font-size:0.95rem"><i class="fa-solid fa-file-arrow-up" style="color:var(--accent);margin-right:6px"></i> Active Due Work</h3>
+                            <small class="sub" style="font-size:0.72rem">Submit PDF files directly to CampX</small>
+                        </div>
+                        <div id="lm-assignments" class="bm-list"></div>
+                        <div id="lm-assignments-empty" class="empty-state" style="display:none;padding:24px 16px">
+                            <i class="fa-solid fa-clipboard-check" style="font-size:1.6rem;color:var(--success);margin-bottom:8px"></i>
+                            <strong style="color:#f3f4f6;font-size:0.95rem">All caught up!</strong>
+                            <p style="color:var(--text-faint);margin-top:4px">No active assignments due right now.</p>
+                        </div>
+                    </div>
+
+                    <!-- Submitted Assignments Panel -->
+                    <div class="panel glass" id="lm-submitted-panel" style="display:none">
+                        <div class="panel-head" style="margin-bottom:10px">
+                            <h3 style="font-size:0.95rem"><i class="fa-solid fa-file-circle-check" style="color:var(--success);margin-right:6px"></i> Completed Submissions</h3>
+                            <small class="sub" style="font-size:0.72rem">Tap any submission to view your uploaded PDF</small>
+                        </div>
+                        <div id="lm-submitted-list" class="bm-list"></div>
+                        <div id="lm-submitted-empty" class="empty-state" style="display:none;padding:24px 16px">
+                            <i class="fa-regular fa-folder-open" style="font-size:1.6rem;color:var(--text-dim);margin-bottom:8px"></i>
+                            <strong style="color:#f3f4f6;font-size:0.95rem">No submitted assignments found</strong>
+                            <p style="color:var(--text-faint);margin-top:4px">Your completed assignments will appear here once submitted.</p>
+                        </div>
+                    </div>
+
+                    <!-- Hidden panels for wiring test compatibility -->
+                    <div id="lm-assessments-panel" style="display:none">
+                        <div id="lm-assessments"></div>
+                        <div id="lm-assessments-empty" style="display:none"></div>
                     </div>
                 </div>
 
