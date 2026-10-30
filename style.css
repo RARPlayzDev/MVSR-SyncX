@@ -1548,7 +1548,7 @@ input, select { font-family: inherit; }
     left: 0;
     right: 0;
     z-index: 100;
-    height: 56px;
+    height: 60px;
     background: #000000 !important;
     border-top: 1px solid #14151b !important;
     padding: 0 4px calc(env(safe-area-inset-bottom) / 2) 4px;
@@ -1561,9 +1561,10 @@ input, select { font-family: inherit; }
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: 10px 4px;
+    gap: 3px;
+    padding: 6px 2px;
     color: #6b7280;
-    font-size: 0.72rem;
+    font-size: 0.65rem;
     font-weight: 500;
     cursor: pointer;
     text-decoration: none;
@@ -1576,7 +1577,18 @@ input, select { font-family: inherit; }
     white-space: nowrap;
   }
   .bottom-nav .nav-item i {
-    display: none !important;
+    display: block !important;
+    font-size: 1.05rem;
+    line-height: 1;
+    margin-bottom: 1px;
+    color: #6b7280;
+    transition: color 0.15s ease;
+  }
+  .bottom-nav .nav-item:hover i {
+    color: #cbd5e1;
+  }
+  .bottom-nav .nav-item.active i {
+    color: #f59e0b !important;
   }
   .bottom-nav .nav-item:hover {
     color: #cbd5e1;

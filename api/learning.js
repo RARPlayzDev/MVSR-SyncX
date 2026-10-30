@@ -115,20 +115,24 @@ export function toAssignments(list, phase = 'active') {
     const id = it.assignmentId ?? it.id ?? meta.id ?? null;
     const title = str(pick(meta, ['title', 'name'], '')) || str(pick(it, ['title', 'name'], ''));
     if (id == null || !title) continue;
+    const st = str(meta.status || it.status, '').toLowerCase();
+    const isSub = it.isSubmitted === true || phase === 'completed' ||
+      st === 'completed' || st === 'submitted' ||
+      it.submittedAt != null || it.marks != null;
     out.push({
       id,
       title,
-      status: str(meta.status, ''),
-      submissionType: str(meta.submissionType, ''),
-      isSubmitted: it.isSubmitted === true,
-      marks: it.marks ?? null,
-      maxMarks: meta.maxMarks ?? null,
-      startDate: it.submissionStartDate ?? null,
-      dueDate: it.submissionEndDate ?? null,
+      status: str(meta.status || it.status, isSub ? 'Submitted' : 'Pending'),
+      submissionType: str(meta.submissionType || it.submissionType, ''),
+      isSubmitted: isSub,
+      marks: it.marks ?? meta.marks ?? null,
+      maxMarks: meta.maxMarks ?? it.maxMarks ?? null,
+      startDate: it.submissionStartDate ?? meta.submissionStartDate ?? null,
+      dueDate: it.submissionEndDate ?? meta.submissionEndDate ?? null,
       submissionsLeft: it.submissionsLeft ?? null,
       maxSubmissions: meta.maxSubmissions ?? null,
       submittedAt: it.submittedAt ?? it.file?.createdAt ?? it.updatedAt ?? null,
-      phase
+      phase: isSub ? 'completed' : phase
     });
   }
   return out;
@@ -140,16 +144,23 @@ export function toContents(list) {
   const out = [];
   for (const it of list) {
     if (!it || typeof it !== 'object') continue;
-    const title = str(pick(it, ['title', 'name', 'fileName'], ''));
+    const title = str(pick(it, ['title', 'name', 'fileName', 'originalFileName'], ''));
     if (!title) continue;
-    const url = str(it?.resource?.url, '')
+    let url = str(it?.resource?.url, '')
+      || str(it?.file?.url, '')
       || (Array.isArray(it.links) && it.links.length ? str(it.links[0], '') : '')
-      || str(pick(it, ['url', 'link', 'fileUrl'], ''), '');
+      || str(pick(it, ['url', 'link', 'fileUrl', 'attachmentUrl', 'documentUrl', 'downloadUrl'], ''), '');
+    if (url && !url.startsWith('http://') && !url.startsWith('https://') && !url.startsWith('data:')) {
+      url = `${CAMPX_BASE}${url.startsWith('/') ? '' : '/'}${url}`;
+    } else if (!url && (it.resource?.key || it.key)) {
+      const k = it.resource?.key || it.key;
+      url = `${CAMPX_BASE}/student-api/resources/${encodeURIComponent(k)}`;
+    }
     out.push({
       id: it.id ?? null,
       title,
-      course: '',
-      courseCode: '',
+      course: str(it.subjectName || it.courseName || '', ''),
+      courseCode: str(it.subjectCode || it.courseCode || '', ''),
       type: 'Handout',
       url,
       updated: pick(it, ['updatedAt', 'createdAt'], null)
@@ -334,10 +345,21 @@ export default async function(req, res) {
     const subjectsUrl = ENDPOINTS.subjects + (semNo ? `?semNo=${encodeURIComponent(semNo)}` : '');
     const withType = (base) => `${base}?assignmentType=Integrated`;
 
-    const [subjectsRaw, activeRaw, completedRaw, attendance] = await Promise.all([
+    const [
+      subjectsRaw,
+      activeRaw,
+      activeRawPlain,
+      completedRaw,
+      completedRawPlain,
+      allAssignmentsRaw,
+      attendance
+    ] = await Promise.all([
       settle(campxGet(subjectsUrl, token, { timeout: 15000, retries: 0, cookieString })),
       settle(campxGet(withType(ENDPOINTS.activeAssignments), token, { timeout: 15000, retries: 0, cookieString })),
+      settle(campxGet(ENDPOINTS.activeAssignments, token, { timeout: 15000, retries: 0, cookieString })),
       settle(campxGet(withType(ENDPOINTS.completedAssignments), token, { timeout: 15000, retries: 0, cookieString })),
+      settle(campxGet(ENDPOINTS.completedAssignments, token, { timeout: 15000, retries: 0, cookieString })),
+      settle(campxGet(`${CAMPX_BASE}/student-api/student-assignments`, token, { timeout: 15000, retries: 0, cookieString })),
       fetchAttendance(token, cookieString)
     ]);
 
@@ -347,8 +369,23 @@ export default async function(req, res) {
     }
 
     let courses = toCourses(pickList(subjectsRaw));
-    const assignments = toAssignments(pickList(activeRaw), 'active');
-    const completed = toAssignments(pickList(completedRaw), 'completed');
+    const rawAll = [
+      ...toAssignments(pickList(activeRaw), 'active'),
+      ...toAssignments(pickList(activeRawPlain), 'active'),
+      ...toAssignments(pickList(completedRaw), 'completed'),
+      ...toAssignments(pickList(completedRawPlain), 'completed'),
+      ...toAssignments(pickList(allAssignmentsRaw), 'active')
+    ];
+
+    const assMap = new Map();
+    for (const a of rawAll) {
+      if (!assMap.has(a.id) || (a.isSubmitted && !assMap.get(a.id).isSubmitted)) {
+        assMap.set(a.id, a);
+      }
+    }
+    const allUnique = [...assMap.values()];
+    const assignments = allUnique.filter(a => !a.isSubmitted && a.phase !== 'completed');
+    const completed = allUnique.filter(a => a.isSubmitted || a.phase === 'completed');
     let source = 'campx';
 
     // Attendance overlay by subject name/code (matched both ways)

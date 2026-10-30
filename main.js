@@ -1368,14 +1368,13 @@ function lmAssessmentRow(a) {
 
 function lmContentRow(c) {
   const sub = [c.courseCode, c.type].filter(Boolean).join(' · ');
-  const title = c.url
-    ? `<a href="${escapeHtml(c.url)}" target="_blank" rel="noopener">${escapeHtml(c.title)}</a>`
-    : escapeHtml(c.title);
+  const hasUrl = Boolean(c.url && c.url !== '#' && c.url !== '');
+  const clickAttr = hasUrl ? `onclick="window.open('${escapeHtml(c.url)}', '_blank', 'noopener,noreferrer')"` : '';
   return `
-    <div class="bm-row">
+    <div class="bm-row" ${clickAttr} style="${hasUrl ? 'cursor:pointer' : ''}">
       <div class="bm-row-top">
-        <span>${title}<br><small class="sub">${escapeHtml(sub)}</small></span>
-        ${c.url ? '<i class="fa-solid fa-arrow-up-right-from-square" style="color:var(--text-faint);font-size:.72rem"></i>' : ''}
+        <span><strong>${escapeHtml(c.title)}</strong><br><small class="sub">${escapeHtml(sub)}</small></span>
+        ${hasUrl ? '<i class="fa-solid fa-arrow-up-right-from-square" style="color:var(--accent);font-size:.85rem"></i>' : ''}
       </div>
       ${c.updated ? `<div class="bm-row-sub"><span>${escapeHtml(lmDate(c.updated))}</span><span></span></div>` : ''}
     </div>`;
@@ -1843,8 +1842,32 @@ window.switchAssessmentsTab = switchAssessmentsTab;
 
 function renderAssessmentsModal() {
   const json = state.learning || {};
-  const active = json.assignments || [];
-  const submitted = json.assessments || [];
+  const pool = [
+    ...(json.assignments || []),
+    ...(json.assessments || [])
+  ];
+
+  const map = new Map();
+  for (const a of pool) {
+    if (a && a.id != null) {
+      if (!map.has(a.id) || (a.isSubmitted && !map.get(a.id).isSubmitted)) {
+        map.set(a.id, a);
+      }
+    }
+  }
+  const unique = [...map.values()];
+  const isSub = (a) => Boolean(
+    a.isSubmitted ||
+    a.phase === 'completed' ||
+    a.submittedAt ||
+    a.score != null ||
+    a.marks != null ||
+    (a.status && /submitted|completed/i.test(a.status))
+  );
+
+  const submitted = unique.filter(isSub);
+  const active = unique.filter(a => !isSub(a));
+
   const actList = $('assessments-active-list');
   const subList = $('assessments-submitted-list');
 
@@ -1861,7 +1884,10 @@ function renderAssessmentsModal() {
     if (!submitted.length) {
       subList.innerHTML = '<div class="empty-state"><i class="fa-regular fa-clipboard"></i>No submitted assignments yet</div>';
     } else {
-      subList.innerHTML = submitted.map(lmAssessmentRow).join('');
+      subList.innerHTML = submitted.map((a, i) => {
+        a.isSubmitted = true;
+        return lmAssignmentRow(a, 1000 + i);
+      }).join('');
     }
   }
 }
