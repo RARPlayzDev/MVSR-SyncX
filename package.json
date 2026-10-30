@@ -1,6 +1,6 @@
 {
   "name": "mvsr-sync-campx",
-  "version": "1.0.0",
+  "version": "3.0.0",
   "private": true,
   "description": "MVSR Sync — CampX Edition. A modern academic companion for MVSR Engineering College powered by the CampX API.",
   "type": "module",
