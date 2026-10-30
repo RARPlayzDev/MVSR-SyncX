@@ -10,7 +10,7 @@ const state = {
   remember: localStorage.getItem('campx_remember') !== 'false',
   attendance: null,
   timetableCache: new Map(),
-  ttMarks: {}, // dateKey â†’ { normSubject: 'present'|'absent' } from CampX sessions
+  ttMarks: {}, // dateKey → { normSubject: 'present'|'absent' } from CampX sessions
   selectedDate: new Date(),
   currentTheme: localStorage.getItem('campx_theme') || 'dark',
   lastResults: null,
@@ -18,6 +18,22 @@ const state = {
   config: null, // admin-managed app settings
   learning: null, // Learning Management payload (courses/assessments/content)
 };
+
+// Immediate live prefetch on Frame 0: start fetching live attendance right as script loads
+let _fastAttendancePromise = null;
+if (state.token) {
+  const cr = state.profile?.classRoomId ?? state.profile?.classroomId;
+  const sem = state.profile?.semNo;
+  const q = [];
+  if (cr) q.push('classroomId=' + encodeURIComponent(cr));
+  if (sem) q.push('semNo=' + encodeURIComponent(sem));
+  // Fire immediately to eliminate waterfall
+  setTimeout(() => {
+    if (state.token && !_fastAttendancePromise) {
+      _fastAttendancePromise = api('/api/attendance' + (q.length ? '?' + q.join('&') : '')).catch(() => null);
+    }
+  }, 0);
+}
 // ---------- Saved credentials (Remember me) ----------
 // CampX session tokens expire after a few hours, so "remember me" stores the
 // login credentials (encoded) and silently re-logs-in when a session dies.
@@ -351,8 +367,7 @@ async function bootDashboard() {
   applyTheme(state.currentTheme);
   state.selectedDate = new Date();
   buildDateSlider();
-  await loadAppConfig(); // admin settings: maintenance, countdown, gates
-  // Cached data paints instantly; fresh data loads underneath
+  loadAppConfig(); // non-blocking config load
   await Promise.allSettled([loadAttendance(), loadHomeTimetable(), loadAnnouncements(), loadLearning()]);
   await loadTimetable();
   // Auto-refresh on every open: force a fresh timetable fetch in the background,
@@ -435,11 +450,21 @@ async function loadAttendance(force = false) {
   if (!state.token) return;
   let json = null;
   try {
-    const cr = state.profile?.classRoomId ?? state.profile?.classroomId;
-    json = await api(`/api/attendance${cr ? `?classroomId=${encodeURIComponent(cr)}` : ''}`);
+    if (_fastAttendancePromise && !force) {
+      json = await _fastAttendancePromise;
+      _fastAttendancePromise = null;
+    }
+    if (!json || !json.success) {
+      const cr = state.profile?.classRoomId ?? state.profile?.classroomId;
+      const sem = state.profile?.semNo;
+      const q = [];
+      if (cr) q.push(`classroomId=${encodeURIComponent(cr)}`);
+      if (sem) q.push(`semNo=${encodeURIComponent(sem)}`);
+      json = await api(`/api/attendance${q.length ? `?${q.join('&')}` : ''}`);
+    }
     if (!json.success) throw new Error(json.error || 'Failed');
   } catch (err) {
-    // Only FETCH failures should toast â€” never render errors
+    // Only FETCH failures should toast — never render errors
     if (err.message !== 'Session expired') toast('Could not load attendance', true);
     return;
   }
@@ -1905,10 +1930,10 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModals(
 // Boot
 applyTheme(state.currentTheme);
 (async () => {
-  // App config FIRST â€” maintenance overlay must apply on the login screen too
-  await loadAppConfig();
+  const configPromise = loadAppConfig();
   // Physically logged out â†’ stay on login (prefilled), never auto-restore
   if (localStorage.getItem('campx_signed_out') === '1') {
+    await configPromise;
     showScreen('login-screen');
     return;
   }

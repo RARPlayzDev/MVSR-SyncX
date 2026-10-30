@@ -11,6 +11,9 @@
    ============================================================ */
 import axios from 'axios';
 import crypto from 'node:crypto';
+import https from 'node:https';
+
+const httpsAgent = new https.Agent({ keepAlive: true, maxSockets: 50, maxFreeSockets: 10, timeout: 30000 });
 
 export const CAMPX_BASE = 'https://api.campx.in';
 export const CAMPX_SITE = 'https://mvsr.campx.in';
@@ -209,6 +212,7 @@ export async function campxGet(url, token, { timeout = 30000, retries = 1, heade
         const resp = await axios.get(url, {
           headers: authHeaders(token, headers, cookieString),
           signal: controller.signal,
+          httpsAgent,
           validateStatus: (s) => s >= 200 && s < 400
         });
         return resp.data;
@@ -242,6 +246,7 @@ export async function campxPost(url, body, token, { timeout = 30000, retries = 0
         const resp = await axios.post(url, body, {
           headers: authHeaders(token, { 'Content-Type': 'application/json', ...headers }, cookieString),
           signal: controller.signal,
+          httpsAgent,
           validateStatus: (s) => s >= 200 && s < 400
         });
         return resp.data;
@@ -315,6 +320,7 @@ export async function campxLogin(username, password) {
         const resp = await axios.post(CAMPX_ENDPOINTS.login, body, {
           headers: authHeaders(null, { 'Content-Type': 'application/json' }),
           signal: controller.signal,
+          httpsAgent,
           validateStatus: (s) => s >= 200 && s < 400
         });
         let cookieString = null;
