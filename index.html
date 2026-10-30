@@ -311,7 +311,7 @@
 
                 <div id="view-bunkmeter" class="view">
                     <div class="view-head with-back">
-                        <button class="icon-btn" onclick="switchView('view-more')"><i class="fa-solid fa-arrow-left"></i></button>
+                        <button class="icon-btn" onclick="switchView(window.innerWidth > 860 ? 'view-home' : 'view-more')"><i class="fa-solid fa-arrow-left"></i></button>
                         <div><h1>Bunk Meter</h1><p class="sub">Know exactly where you stand</p></div>
                     </div>
                     <div id="bunk-empty" class="panel glass" style="display:none">

@@ -1,4 +1,7 @@
 import { CAMPX_BASE, CAMPX_ENDPOINTS, campxGet, campxPost, campxPostForm, pick } from './_lib/campx.js';
+import https from 'node:https';
+
+const httpsAgent = new https.Agent({ keepAlive: true, maxSockets: 50, timeout: 30000 });
 import { normalizeSubjectList } from './attendance.js'; // shared normalizer (one contract)
 
 /* ============================================================
@@ -156,7 +159,7 @@ export function toContents(list) {
 }
 
 // ---------- Verified attendance endpoint → course % overlay ---------------
-async function fetchAttendance(token, cookieString) {
+async function fetchAttendance(token, cookieString, semNo) {
   const empty = { subjects: [], overall: null, classAvg: null, currentSemNo: null };
   try {
     const selector = await campxGet(CAMPX_ENDPOINTS.allSemesterAttendance, token, {

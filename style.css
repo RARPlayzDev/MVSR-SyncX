@@ -137,7 +137,7 @@ input, select { font-family: inherit; }
 .topbar {
   position: sticky; top: 0; z-index: 60; height: var(--topbar-h);
   display: flex; align-items: center; justify-content: space-between; padding: 0 14px 0 8px;
-  background: rgba(7,7,13,0.72); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  background: rgba(0,0,0,0.85); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
   border-bottom: 1px solid var(--border);
 }
 [data-theme="light"] .topbar { background: rgba(244,245,251,0.78); }
@@ -157,7 +157,7 @@ input, select { font-family: inherit; }
 /* ---- Sidebar ---- */
 .side-nav {
   position: fixed; left: 0; top: 0; bottom: 0; z-index: 80; width: var(--nav-w);
-  display: flex; flex-direction: column; background: rgba(7,7,13,0.6);
+  display: flex; flex-direction: column; background: #08080a;
   border-right: 1px solid var(--border); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
   transition: transform .3s cubic-bezier(.4,0,.2,1);
 }
@@ -177,7 +177,13 @@ input, select { font-family: inherit; }
 }
 .nav-item i { width: 20px; text-align: center; font-size: .95rem; }
 .nav-item:hover { background: var(--surface); color: var(--text); }
-.nav-item.active { background: var(--accent-gradient); color: #fff; box-shadow: 0 6px 16px var(--accent-glow); }
+.nav-item.active {
+  background: #16161c;
+  color: var(--accent);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.12);
+}
+.nav-item.active i { color: var(--accent); }
 .side-nav-foot { padding: 14px 16px; border-top: 1px solid var(--border); color: var(--text-faint); font-size: .72rem; }
 
 .main-content { margin-left: var(--nav-w); min-height: 100vh; }
@@ -824,7 +830,22 @@ input, select { font-family: inherit; }
 @keyframes navItemIn { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
 
 /* Bottom nav slides up on mobile */
-.bottom-nav { animation: bottomNavIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both; }
+.bottom-nav {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 65; height: 62px;
+  display: none; align-items: center; justify-content: space-around;
+  background: rgba(8, 8, 11, 0.94); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid var(--border); padding: 0 6px;
+  animation: bottomNavIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.15s both;
+}
+.bottom-nav .nav-item {
+  flex-direction: column; gap: 4px; padding: 6px 12px; font-size: .72rem;
+  border-radius: 10px; color: var(--text-dim);
+}
+.bottom-nav .nav-item i { font-size: 1.05rem; }
+.bottom-nav .nav-item.active {
+  background: transparent; color: var(--accent); box-shadow: none; border: none;
+}
+.bottom-nav .nav-item.active i { color: var(--accent); }
 @keyframes bottomNavIn { from { opacity: 0; transform: translateY(70px); } to { opacity: 1; transform: none; } }
 
 /* Micro-interactions: cards float, buttons press */

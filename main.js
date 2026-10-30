@@ -19,18 +19,26 @@ const state = {
   learning: null, // Learning Management payload (courses/assessments/content)
 };
 
-// Immediate live prefetch on Frame 0: start fetching live attendance right as script loads
+// Immediate live prefetch on Frame 0: start fetching live attendance & timetable right as script loads
 let _fastAttendancePromise = null;
+let _fastTimetablePromise = null;
 if (state.token) {
   const cr = state.profile?.classRoomId ?? state.profile?.classroomId;
   const sem = state.profile?.semNo;
+  const sec = state.profile?.section;
   const q = [];
   if (cr) q.push('classroomId=' + encodeURIComponent(cr));
   if (sem) q.push('semNo=' + encodeURIComponent(sem));
   // Fire immediately to eliminate waterfall
   setTimeout(() => {
-    if (state.token && !_fastAttendancePromise) {
-      _fastAttendancePromise = api('/api/attendance' + (q.length ? '?' + q.join('&') : '')).catch(() => null);
+    if (state.token) {
+      if (!_fastAttendancePromise) {
+        _fastAttendancePromise = api('/api/attendance' + (q.length ? '?' + q.join('&') : '')).catch(() => null);
+      }
+      if (!_fastTimetablePromise && sec) {
+        const todayKey = fmtDateKey(new Date());
+        _fastTimetablePromise = fetchTimetableJson(todayKey).catch(() => null);
+      }
     }
   }, 0);
 }
@@ -368,13 +376,7 @@ async function bootDashboard() {
   state.selectedDate = new Date();
   buildDateSlider();
   loadAppConfig(); // non-blocking config load
-  await Promise.allSettled([loadAttendance(), loadHomeTimetable(), loadAnnouncements(), loadLearning()]);
-  await loadTimetable();
-  // Auto-refresh on every open: force a fresh timetable fetch in the background,
-  // then re-render both surfaces when it lands
-  fetchTimetableJson(fmtDateKey(new Date()), true)
-    .then(json => { if (json && json.success) rerenderTimetables(); })
-    .catch(() => {});
+  await Promise.allSettled([loadAttendance(), loadHomeTimetable(), loadTimetable(), loadAnnouncements(), loadLearning()]);
 }
 
 // Silent re-login using saved credentials (shared promise to avoid stampede)
@@ -727,8 +729,14 @@ async function loadHomeTimetable() {
   const cached = state.timetableCache.get(todayKey);
   if (cached) { renderHomeTimetable(cached.data || cached); return; }
   try {
-    const json = await fetchTimetableJson(todayKey);
-    if (json.success) renderHomeTimetable(json);
+    let json;
+    if (_fastTimetablePromise) {
+      json = await _fastTimetablePromise;
+      _fastTimetablePromise = null;
+    } else {
+      json = await fetchTimetableJson(todayKey);
+    }
+    if (json && json.success) renderHomeTimetable(json);
   } catch (err) {
     if (err.message !== 'Session expired' && home) {
       home.innerHTML = '<div class="empty-state"><i class="fa-regular fa-calendar-xmark"></i>Could not load today</div>';

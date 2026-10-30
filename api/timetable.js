@@ -96,41 +96,94 @@ export default async function(req, res) {
     const dayName = date ? days[targetDate.getUTCDay()] : days[targetDate.getDay()];
     const dateStr = date || targetDate.toISOString().split('T')[0];
 
-    // 1. Holidays for the WHOLE MONTH (almanacs table: type 'Holiday', single or range)
-    //    â€” one query covers the requested date and every date in the month map below.
     const monthStart = dateStr.slice(0, 8) + '01';
     const [y, m] = dateStr.split('-').map(Number);
     const monthEnd = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
-    const [almRes, legRes] = await Promise.all([
-      supabase.from('almanacs').select('*').eq('type', 'Holiday')
-        .lte('start_date', monthEnd)
-        .or(`end_date.is.null,end_date.gte.${monthStart}`),
-      // Legacy holidays table â€” this is what the admin console's Holidays tab writes
-      supabase.from('holidays').select('*')
-        .gte('holiday_date', monthStart)
-        .lte('holiday_date', monthEnd)
-    ]);
-    const monthHolidays = almRes.data;
-    const legacyHolidays = legRes.data || [];
+
+    const token = req.headers['x-campx-token'] || req.query.token;
+    const cookieString = req.headers['x-campx-cookies'] || null;
+
+    // Parallel execution: CampX timetable + all Supabase metadata in parallel!
+    const campxPromise = (async () => {
+      if (!token) return null;
+      try {
+        if (ttCache.campx && ttCache.key === token && (Date.now() - ttCache.at) < TT_CACHE_TTL) {
+          return ttCache.campx;
+        }
+        let tt = await campxGet(CAMPX_ENDPOINTS.classroomTimetables, token, { timeout: 15000, retries: 0, cookieString }).catch(() => null);
+        let parsed = tt && normalizeCampxSessions(tt);
+        if (!parsed && req.query.classroomId) {
+          tt = await campxGet(
+            `${CAMPX_ENDPOINTS.classroomTimetables}?classroomId=${req.query.classroomId}`,
+            token, { timeout: 12000, retries: 0, cookieString }
+          ).catch(() => null);
+          parsed = tt && normalizeCampxSessions(tt);
+        }
+        if (parsed) ttCache = { key: token, campx: parsed, at: Date.now() };
+        return parsed;
+      } catch (e) {
+        console.warn('[campx] timetable fetch failed:', e.message);
+        return null;
+      }
+    })();
+
+    const sbPromise = (async () => {
+      if (!supabase) return { monthHolidays: [], legacyHolidays: [], monthExams: [], exceptions: [] };
+      try {
+        const [almRes, legRes, examRes, excRes] = await Promise.allSettled([
+          supabase.from('almanacs').select('*').eq('type', 'Holiday')
+            .lte('start_date', monthEnd)
+            .or(`end_date.is.null,end_date.gte.${monthStart}`),
+          supabase.from('holidays').select('*')
+            .gte('holiday_date', monthStart)
+            .lte('holiday_date', monthEnd),
+          supabase.from('exam_schedules').select('*')
+            .gte('date', monthStart)
+            .lte('date', monthEnd),
+          supabase.from('schedule_exceptions').select('*')
+            .eq('specific_date', dateStr)
+            .eq('class_id', section)
+        ]);
+
+        return {
+          monthHolidays: almRes.status === 'fulfilled' ? almRes.value?.data || [] : [],
+          legacyHolidays: legRes.status === 'fulfilled' ? legRes.value?.data || [] : [],
+          monthExams: examRes.status === 'fulfilled' ? examRes.value?.data || [] : [],
+          exceptions: excRes.status === 'fulfilled' ? excRes.value?.data || [] : []
+        };
+      } catch (e) {
+        console.warn('[supabase] metadata fetch failed:', e.message);
+        return { monthHolidays: [], legacyHolidays: [], monthExams: [], exceptions: [] };
+      }
+    })();
+
+    const [campx, sbData] = await Promise.all([campxPromise, sbPromise]);
+
+    const monthHolidays = sbData.monthHolidays;
+    const legacyHolidays = sbData.legacyHolidays;
+    const monthExams = sbData.monthExams;
+    const exceptions = sbData.exceptions;
 
     const holidayFor = (ds) => {
       const a = (monthHolidays || []).find(h =>
         ds >= String(h.start_date).slice(0, 10) && (!h.end_date || ds <= String(h.end_date).slice(0, 10))
       );
       if (a) return { title: a.title || 'Holiday' };
-      const l = legacyHolidays.find(h => String(h.holiday_date).slice(0, 10) === ds);
+      const l = (legacyHolidays || []).find(h => String(h.holiday_date).slice(0, 10) === ds);
       if (l) return { title: l.description || 'Holiday' };
       return null;
     };
 
     const holiday = holidayFor(dateStr);
+    if (holiday) {
+      return res.status(200).json({
+        success: true,
+        isHoliday: true,
+        description: holiday.title,
+        periods: {}
+      });
+    }
 
-    // Exam schedules for this month (Supabase: exam_name, date, subject, start_time, end_time, room)
-    const { data: monthExams } = await supabase
-      .from('exam_schedules')
-      .select('*')
-      .gte('date', monthStart)
-      .lte('date', monthEnd);
     const examsMap = {};
     const examsFor = (ds) => (monthExams || [])
       .filter(e => String(e.date).slice(0, 10) === ds)
@@ -148,54 +201,9 @@ export default async function(req, res) {
       if (ex.length) examsMap[ds] = ex;
     }
 
-    if (holiday) {
-      return res.status(200).json({
-        success: true,
-        isHoliday: true,
-        description: holiday.title,
-        periods: {}
-      });
-    }
-
-    // 2. Fetch Schedule Exceptions
-    const { data: exceptions } = await supabase
-      .from('schedule_exceptions')
-      .select('*')
-      .eq('specific_date', dateStr)
-      .eq('class_id', section);
-
-    // 3. Source the base day: CampX native first, Supabase fallback
     let basePeriods = null;
     let marks = null; // { normSubjectKey: 'present' | 'absent' } for the requested date
-    let source = 'supabase';
-    let campx = null;
-    const token = req.headers['x-campx-token'] || req.query.token;
-  const cookieString = req.headers['x-campx-cookies'] || null;
-
-    if (token) {
-      try {
-        // Warm-invocation memory cache: same token within TTL â†’ zero CampX calls
-        if (ttCache.campx && ttCache.key === token && (Date.now() - ttCache.at) < TT_CACHE_TTL) {
-          campx = ttCache.campx;
-        } else {
-          // Verified: /classroom-timetables needs NO params â€” the session identifies
-          // the student. classroomId param kept as a fallback attempt only.
-          let tt = await campxGet(CAMPX_ENDPOINTS.classroomTimetables, token, { timeout: 25000, retries: 0 }).catch(() => null);
-          campx = tt && normalizeCampxSessions(tt);
-          if (!campx) {
-            const classroomId = req.query.classroomId || null;
-            if (classroomId) {
-              tt = await campxGet(
-                `${CAMPX_ENDPOINTS.classroomTimetables}?classroomId=${classroomId}`,
-                token, { timeout: 20000, retries: 0 }
-              ).catch(() => null);
-              campx = tt && normalizeCampxSessions(tt);
-            }
-          }
-          if (campx) ttCache = { key: token, campx, at: Date.now() };
-        }
-      } catch { campx = null; /* fall through to Supabase */ }
-    }
+    let source = campx ? 'campx' : 'supabase';
 
     // Build the WHOLE MONTH map in one shot so the client never re-fetches
     // within the same month (instant date switching).
