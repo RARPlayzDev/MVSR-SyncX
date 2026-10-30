@@ -97,7 +97,10 @@
 
             <nav class="side-nav" id="side-nav">
                 <div class="side-brand-wrap">
-                    <div class="side-brand-tag">MVSR Sync</div>
+                    <div class="side-brand-tag">
+                        <i class="fa-solid fa-bolt"></i>
+                        <span>MVSR</span> <span class="brand-accent">Sync</span>
+                    </div>
                 </div>
                 <div class="side-nav-links">
                     <a class="nav-item active" data-view="view-home"><span>Home</span></a>
@@ -163,13 +166,27 @@
                                     <circle class="ring-track" cx="50" cy="50" r="40"/>
                                     <circle class="ring-progress" id="overall-ring" cx="50" cy="50" r="40"/>
                                 </svg>
-                                <div class="ring-val-center" id="overall-percentage">82.9%</div>
+                                <div class="ring-val-center" id="overall-percentage">—</div>
                             </div>
                             <div class="attendance-info-col">
                                 <div class="att-label">Your attendance</div>
-                                <div class="att-headline">You've attended <b id="overall-attended-str">262 of 316</b> classes.</div>
-                                <div class="att-diff-badge" id="class-avg-diff">9.4 points above the class average of 73.5%</div>
+                                <div class="att-stats-row">
+                                    <div class="att-stat-item">
+                                        <span class="att-stat-label">Conducted</span>
+                                        <strong class="att-stat-val" id="att-conducted">—</strong>
+                                    </div>
+                                    <div class="att-stat-item">
+                                        <span class="att-stat-label">Attended</span>
+                                        <strong class="att-stat-val val-attended" id="att-attended">—</strong>
+                                    </div>
+                                    <div class="att-stat-item">
+                                        <span class="att-stat-label">Missed</span>
+                                        <strong class="att-stat-val val-missed" id="att-missed">—</strong>
+                                    </div>
+                                </div>
+                                <div class="att-diff-badge" id="class-avg-diff">Calculating average...</div>
                                 <!-- Backward-compatibility elements for existing script binders -->
+                                <span id="overall-attended-str" style="display:none"></span>
                                 <span id="overall-attended" style="display:none"></span>
                                 <span id="overall-held" style="display:none"></span>
                                 <span id="class-avg" style="display:none"></span>
@@ -192,11 +209,48 @@
                             </div>
                         </div>
 
-                        <!-- Card 4: Worth Revising Recommendations (Bottom Right) -->
-                        <div class="dash-card worth-revising-card">
-                            <h3 class="dash-card-heading">Worth revising</h3>
-                            <div id="worth-revising-list" class="revising-list">
-                                <!-- Populated dynamically from missed classes -->
+                        <!-- Card 4: Quick Actions with logos (Bottom Right) -->
+                        <div class="dash-card quick-actions-card">
+                            <div class="card-head-row">
+                                <h3 class="dash-card-heading">Quick actions</h3>
+                            </div>
+                            <div class="quick-actions-grid">
+                                <button type="button" class="qa-btn" onclick="switchView('view-timetable')">
+                                    <div class="qa-btn-icon icon-timetable">
+                                        <i class="fa-solid fa-calendar-day"></i>
+                                    </div>
+                                    <span class="qa-btn-label">Timetable</span>
+                                </button>
+                                <button type="button" class="qa-btn" onclick="switchView('view-attendance')">
+                                    <div class="qa-btn-icon icon-attendance">
+                                        <i class="fa-solid fa-clipboard-check"></i>
+                                    </div>
+                                    <span class="qa-btn-label">Attendance</span>
+                                </button>
+                                <button type="button" class="qa-btn" onclick="switchView('view-learning')">
+                                    <div class="qa-btn-icon icon-learning">
+                                        <i class="fa-solid fa-book-open"></i>
+                                    </div>
+                                    <span class="qa-btn-label">Learning</span>
+                                </button>
+                                <button type="button" class="qa-btn" onclick="switchView('view-results')">
+                                    <div class="qa-btn-icon icon-results">
+                                        <i class="fa-solid fa-graduation-cap"></i>
+                                    </div>
+                                    <span class="qa-btn-label">Results</span>
+                                </button>
+                                <button type="button" class="qa-btn" onclick="openAlmanacModal()">
+                                    <div class="qa-btn-icon icon-almanac">
+                                        <i class="fa-solid fa-calendar-days"></i>
+                                    </div>
+                                    <span class="qa-btn-label">Almanac</span>
+                                </button>
+                                <button type="button" class="qa-btn" onclick="switchView('view-gpacalculator')">
+                                    <div class="qa-btn-icon icon-gpa">
+                                        <i class="fa-solid fa-calculator"></i>
+                                    </div>
+                                    <span class="qa-btn-label">CGPA Calc</span>
+                                </button>
                             </div>
                         </div>
                     </div>

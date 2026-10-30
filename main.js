@@ -6,6 +6,7 @@ const $ = (id) => document.getElementById(id);
 
 const state = {
   token: localStorage.getItem('campx_token'),
+  cookieString: localStorage.getItem('campx_cookie') || '',
   profile: JSON.parse(localStorage.getItem('campx_profile') || 'null'),
   remember: localStorage.getItem('campx_remember') !== 'false',
   attendance: null,
@@ -494,22 +495,46 @@ function renderAttendanceHome() {
   const d = state.attendance;
   if (!d || !d.overall) return;
   const set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
-  set('overall-percentage', fmtPct(d.overall.percentage) + '%');
+  const pctStr = fmtPct(d.overall.percentage) + '%';
+  set('overall-percentage', pctStr);
   set('overall-attended', d.overall.attended);
   set('overall-held', d.overall.held);
-  set('attendance-big', fmtPct(d.overall.percentage) + '%');
+  set('overall-attended-str', `${d.overall.attended} of ${d.overall.held}`);
+  set('attendance-big', pctStr);
+
+  // User requested: Conducted, Attended, Missed
+  set('att-conducted', d.overall.held);
+  set('att-attended', d.overall.attended);
+  const missed = Math.max(0, d.overall.held - d.overall.attended);
+  set('att-missed', missed);
+
+  if ($('overall-ring')) {
+    setRing($('overall-ring'), d.overall.percentage);
+    $('overall-ring').style.stroke = '#f59e0b';
+  }
   if ($('attendance-big-ring')) {
     setRing($('attendance-big-ring'), d.overall.percentage);
     $('attendance-big-ring').style.stroke = `var(--${attColor(d.overall.percentage)})`;
   }
+
+  // Class average comparison pill
+  const avg = d.classAverage;
+  const avgEl = $('class-avg-diff');
+  if (avgEl) {
+    if (avg != null) {
+      const diff = +(d.overall.percentage - avg).toFixed(1);
+      const sign = diff >= 0 ? `${diff} points above` : `${Math.abs(diff)} points below`;
+      avgEl.textContent = `${sign} the class average of ${fmtPct(avg)}%`;
+      avgEl.style.color = diff >= 0 ? '#38bdf8' : '#f87171';
+    } else {
+      avgEl.textContent = 'Class average pending';
+    }
+  }
+
   set('system-held', d.overall.held);
   set('system-attended', d.overall.attended);
-  set('system-missed', Math.max(0, d.overall.held - d.overall.attended));
-  if ($('overall-ring')) {
-    setRing($('overall-ring'), d.overall.percentage);
-    $('overall-ring').style.stroke = `var(--${attColor(d.overall.percentage)})`;
-  }
-  set('class-avg', d.classAverage != null ? fmtPct(d.classAverage) + '%' : 'â€”');
+  set('system-missed', missed);
+  set('class-avg', d.classAverage != null ? fmtPct(d.classAverage) + '%' : '—');
   renderPredictions(d.overall);
   updateBooster();
 }
@@ -724,22 +749,27 @@ async function loadTimetable(force = false) {
 // HOME â€” always TODAY, independent of the timetable view's selected date
 async function loadHomeTimetable() {
   const home = $('home-timetable');
-  if (!home || !state.profile?.section) return;
+  if (!home) return;
   const todayKey = fmtDateKey(new Date());
   const cached = state.timetableCache.get(todayKey);
   if (cached) { renderHomeTimetable(cached.data || cached); return; }
   try {
-    let json;
+    let json = null;
     if (_fastTimetablePromise) {
       json = await _fastTimetablePromise;
       _fastTimetablePromise = null;
-    } else {
+    }
+    if (!json || !json.success) {
       json = await fetchTimetableJson(todayKey);
     }
-    if (json && json.success) renderHomeTimetable(json);
+    if (json && json.success) {
+      renderHomeTimetable(json);
+    } else {
+      renderHomeTimetable({ periods: {} });
+    }
   } catch (err) {
     if (err.message !== 'Session expired' && home) {
-      home.innerHTML = '<div class="empty-state"><i class="fa-regular fa-calendar-xmark"></i>Could not load today</div>';
+      home.innerHTML = '<div class="clean-empty-row"><i class="fa-solid fa-calendar-xmark"></i> Could not load timetable</div>';
     }
   }
 }
@@ -760,6 +790,9 @@ function rerenderTimetables() {
 // Builds: { 'YYYY-MM-DD': { normalizedSubjectName: 'present' | 'absent' } }
 function normSub(s) {
   return (s || '').toString().toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+function normKey(s) {
+  return normSub(s);
 }
 function normStatus(raw) {
   if (raw == null) return null;
@@ -993,6 +1026,8 @@ function renderHomeTimetable(data) {
       cntEl.textContent = `${dayStr} · Holiday (${data.description || 'No classes'})`;
     } else if (data.isExam) {
       cntEl.textContent = `${dayStr} · ${keys.length} ${keys.length === 1 ? 'exam' : 'exams'} scheduled today`;
+    } else if (keys.length === 0) {
+      cntEl.textContent = `${dayStr} · No classes scheduled today`;
     } else {
       cntEl.textContent = `${dayStr} · you have ${keys.length} ${keys.length === 1 ? 'class' : 'classes'} today`;
     }
@@ -1003,11 +1038,11 @@ function renderHomeTimetable(data) {
     if (data.isHoliday) {
       home.innerHTML = `<div class="clean-empty-row"><i class="fa-solid fa-umbrella-beach"></i> ${escapeHtml(data.description || 'Holiday — No classes today')}</div>`;
     } else if (!keys.length) {
-      home.innerHTML = '<div class="clean-empty-row">No classes scheduled today</div>';
+      home.innerHTML = '<div class="clean-empty-row"><i class="fa-solid fa-calendar-check" style="color: #10b981; margin-right: 8px;"></i>No classes scheduled today</div>';
     } else {
       home.innerHTML = keys.map(k => {
         const p = periods[k];
-        const markKey = normKey(p.subject);
+        const markKey = normSub(p.subject);
         const todayKey = fmtDateKey(new Date());
         const status = state.ttMarks[todayKey]?.[markKey] || p.status;
         let statusHtml = '<span class="clean-class-status scheduled">Scheduled</span>';
@@ -1043,7 +1078,7 @@ function updateNextClassHero(periods, keys) {
   const nowVal = now.getHours() * 60 + now.getMinutes();
 
   let upcoming = [];
-  for (const k of keys) {
+  for (const k of (keys || [])) {
     const m = k.match(/(\d{1,2}):(\d{2})/);
     if (m) {
       const v = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
@@ -1062,15 +1097,20 @@ function updateNextClassHero(periods, keys) {
     titleEl.textContent = sub;
     if (detailsEl) detailsEl.textContent = fac;
     if (footerEl) footerEl.textContent = `${upcoming.length} ${upcoming.length === 1 ? 'class' : 'classes'} remaining today.`;
-  } else {
-    // Classes over for today -> show upcoming summary
-    const anyClass = keys.length > 0 ? periods[keys[0]] : null;
+  } else if (keys && keys.length > 0) {
+    // Classes over for today -> show completed summary
+    const anyClass = periods[keys[0]];
     const sub = anyClass?.subject || 'Discrete Mathematics';
-    const fac = anyClass?.faculty ? `Theory with ${anyClass.faculty}` : (anyClass?.room ? `Room ${anyClass.room}` : 'Theory with Faculty');
+    const fac = anyClass?.faculty ? `Theory with ${anyClass.faculty}` : (anyClass?.room ? `Room ${anyClass.room}` : 'Theory');
     if (tagEl) tagEl.textContent = 'Next class · Tomorrow, 9:30 AM';
     titleEl.textContent = sub;
     if (detailsEl) detailsEl.textContent = fac;
     if (footerEl) footerEl.textContent = "You're all done with today's classes.";
+  } else {
+    if (tagEl) tagEl.textContent = 'Schedule · Today';
+    titleEl.textContent = 'No classes today';
+    if (detailsEl) detailsEl.textContent = 'Enjoy your day off';
+    if (footerEl) footerEl.textContent = 'Check timetable for upcoming days.';
   }
 }
 
