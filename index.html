@@ -96,22 +96,23 @@
             </div>
 
             <nav class="side-nav" id="side-nav">
-                <div class="side-nav-head">
-                    <div class="side-avatar">MS</div>
-                    <div>
-                        <strong id="side-name">Student</strong>
-                        <small id="side-roll">—</small>
-                    </div>
+                <div class="side-brand-wrap">
+                    <div class="side-brand-tag">MVSR Sync</div>
                 </div>
                 <div class="side-nav-links">
-                    <a class="nav-item active" data-view="view-home"><i class="fa-solid fa-house"></i><span>Home</span></a>
-                    <a class="nav-item" data-view="view-timetable"><i class="fa-solid fa-calendar-day"></i><span>Timetable</span></a>
-                    <a class="nav-item" data-view="view-attendance"><i class="fa-solid fa-clipboard-check"></i><span>Attendance</span></a>
-                    <a class="nav-item" data-view="view-results"><i class="fa-solid fa-graduation-cap"></i><span>Results</span></a>
-                    <a class="nav-item" data-view="view-more"><i class="fa-solid fa-layer-group"></i><span>Tools</span></a>
-                    <a class="nav-item" data-view="view-profile"><i class="fa-solid fa-id-badge"></i><span>Profile</span></a>
+                    <a class="nav-item active" data-view="view-home"><span>Home</span></a>
+                    <a class="nav-item" data-view="view-timetable"><span>Timetable</span></a>
+                    <a class="nav-item" data-view="view-attendance"><span>Attendance</span></a>
+                    <a class="nav-item" data-view="view-learning"><span>Learning</span></a>
+                    <a class="nav-item" data-view="view-results"><span>Results</span></a>
+                    <a class="nav-item" data-view="view-more"><span>Tools</span></a>
+                    <a class="nav-item" data-view="view-profile"><span>Profile</span></a>
                 </div>
-                <div class="side-nav-foot"><p>© 2026 MVSR Sync</p></div>
+                <div class="side-user-profile" onclick="switchView('view-profile')">
+                    <div class="side-user-name" id="side-name">G Kaarthikeyan</div>
+                    <div class="side-user-sub" id="side-roll-sub">2451-25-733-042 · CSE-A</div>
+                    <span id="side-roll" style="display:none"></span>
+                </div>
             </nav>
 
             <div id="nav-scrim" class="nav-scrim"></div>
@@ -126,67 +127,82 @@
 
             <main class="main-content">
                 <div id="view-home" class="view active">
-                    <div class="view-head">
-                        <h1>Hi, <span id="profile-name">Student</span></h1>
-                        <p class="sub"><span id="profile-section">—</span> · <span id="profile-roll">—</span></p>
+                    <!-- Greeting Header -->
+                    <div class="dash-greeting-wrap">
+                        <h1 class="dash-greeting-title">Hi, <span id="dash-greeting-name">Kaarthikeyan</span></h1>
+                        <p class="dash-greeting-sub" id="dash-classes-sub">Friday, 30 October · you have 5 classes today</p>
                     </div>
-                    <div class="stat-grid">
-                        <div class="stat-card glass">
-                            <div class="stat-ring-wrap">
-                                <svg class="ring" viewBox="0 0 120 120">
-                                    <circle class="ring-bg" cx="60" cy="60" r="52"></circle>
-                                    <circle class="ring-fg" cx="60" cy="60" r="52" id="overall-ring"></circle>
+
+                    <!-- 2x2 Dashboard Cards Grid matching design screenshot -->
+                    <div class="dash-grid-2x2">
+                        <!-- Card 1: Next Class & Sparkline (Top Left) -->
+                        <div class="dash-card next-class-card">
+                            <div class="card-top-row">
+                                <span class="next-tag" id="next-class-tag">Next class · Tomorrow, 9:30 AM</span>
+                                <div class="sparkline-wrap" aria-hidden="true">
+                                    <svg class="sparkline-svg" width="115" height="34" viewBox="0 0 115 34" fill="none">
+                                        <polyline points="5,24 28,14 50,19 75,6 102,12" stroke="#4b5563" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                                        <circle cx="5" cy="24" r="2.5" fill="#9ca3af"/>
+                                        <circle cx="28" cy="14" r="2.5" fill="#9ca3af"/>
+                                        <circle cx="50" cy="19" r="2.5" fill="#9ca3af"/>
+                                        <circle cx="75" cy="6" r="4.5" fill="#f59e0b" class="sparkline-pulse"/>
+                                        <circle cx="102" cy="12" r="2.5" fill="#9ca3af"/>
+                                    </svg>
+                                </div>
+                            </div>
+                            <h2 class="hero-class-title" id="next-class">Discrete Mathematics</h2>
+                            <p class="hero-class-details" id="next-class-details">Theory with Ehteshamuddin Moiz</p>
+                            <p class="hero-class-footer" id="next-class-footer">You have 4 classes tomorrow. Today's are all done.</p>
+                            <span id="next-class-time" style="display:none"></span>
+                        </div>
+
+                        <!-- Card 2: Attendance Gauge & Summary (Top Right) -->
+                        <div class="dash-card attendance-card" onclick="switchView('view-attendance')">
+                            <div class="attendance-gauge-wrap">
+                                <svg class="ring-svg" viewBox="0 0 100 100">
+                                    <circle class="ring-track" cx="50" cy="50" r="40"/>
+                                    <circle class="ring-progress" id="overall-ring" cx="50" cy="50" r="40"/>
                                 </svg>
-                                <div class="stat-ring-center"><strong id="overall-percentage">—</strong><small>overall</small></div>
+                                <div class="ring-val-center" id="overall-percentage">82.9%</div>
+                            </div>
+                            <div class="attendance-info-col">
+                                <div class="att-label">Your attendance</div>
+                                <div class="att-headline">You've attended <b id="overall-attended-str">262 of 316</b> classes.</div>
+                                <div class="att-diff-badge" id="class-avg-diff">9.4 points above the class average of 73.5%</div>
+                                <!-- Backward-compatibility elements for existing script binders -->
+                                <span id="overall-attended" style="display:none"></span>
+                                <span id="overall-held" style="display:none"></span>
+                                <span id="class-avg" style="display:none"></span>
+                                <span id="today-count" style="display:none"></span>
+                                <span id="today-sub" style="display:none"></span>
+                                <span id="profile-name" style="display:none"></span>
+                                <span id="profile-section" style="display:none"></span>
+                                <span id="profile-roll" style="display:none"></span>
                             </div>
                         </div>
-                        <div class="stat-card glass">
-                            <div class="stat-title">Classes today</div>
-                            <strong class="stat-value" id="today-count">—</strong>
-                            <span class="stat-sub" id="today-sub">Tap to view schedule</span>
-                            <div class="stat-mini">
-                                <span><i class="fa-regular fa-calendar-check"></i> <b id="overall-attended">0</b> attended</span>
-                                <span><i class="fa-regular fa-calendar-xmark"></i> <b id="overall-held">0</b> held</span>
+
+                        <!-- Card 3: Today's Classes List (Bottom Left) -->
+                        <div class="dash-card classes-list-card">
+                            <div class="card-head-row">
+                                <h3 class="dash-card-heading">Today's classes</h3>
+                                <button type="button" class="dash-card-link" onclick="switchView('view-timetable')">See full timetable</button>
+                            </div>
+                            <div id="home-timetable" class="clean-class-list">
+                                <!-- Populated dynamically via renderHomeTimetable -->
                             </div>
                         </div>
-                        <div class="stat-card glass">
-                            <div class="stat-title">Next class</div>
-                            <strong class="stat-value stat-subject" id="next-class">—</strong>
-                            <span class="stat-sub" id="next-class-time"></span>
-                        </div>
-                        <div class="stat-card glass">
-                            <div class="stat-title">Class average</div>
-                            <strong class="stat-value" id="class-avg">—</strong>
-                            <span class="stat-sub">your class overall</span>
-                        </div>
-                    </div>
-                    <div id="countdown-panel" class="panel glass countdown-panel" style="display:none">
-                        <div class="panel-head"><h3><i class="fa-solid fa-stopwatch"></i> <span id="countdown-title">Upcoming Event</span></h3></div>
-                        <div class="cd-grid">
-                            <div class="cd-box"><b id="cd-d">0</b><span>days</span></div>
-                            <div class="cd-box"><b id="cd-h">0</b><span>hrs</span></div>
-                            <div class="cd-box"><b id="cd-m">0</b><span>min</span></div>
-                            <div class="cd-box"><b id="cd-s">0</b><span>sec</span></div>
-                        </div>
-                    </div>
-                    <div class="panel glass">
-                        <div class="panel-head">
-                            <h3><i class="fa-solid fa-calendar-day"></i> Today's timetable</h3>
-                            <button class="link-btn" onclick="switchView('view-timetable')">Full view <i class="fa-solid fa-arrow-right"></i></button>
-                        </div>
-                        <div id="home-timetable" class="period-list"></div>
-                    </div>
-                    <div class="panel glass">
-                        <div class="panel-head"><h3><i class="fa-solid fa-bolt"></i> Quick actions</h3></div>
-                        <div class="quick-grid">
-                            <button class="quick-tile" onclick="switchView('view-attendance')"><i class="fa-solid fa-chart-simple"></i><span>Attendance</span></button>
-                            <button class="quick-tile" onclick="openAlmanacModal()"><i class="fa-solid fa-calendar-days"></i><span>Almanac</span></button>
-                            <button class="quick-tile" onclick="switchView('view-results')"><i class="fa-solid fa-graduation-cap"></i><span>Results</span></button>
-                            <button class="quick-tile" onclick="switchView('view-gpacalculator')"><i class="fa-solid fa-calculator"></i><span>CGPA/SGPA</span></button>
+
+                        <!-- Card 4: Worth Revising Recommendations (Bottom Right) -->
+                        <div class="dash-card worth-revising-card">
+                            <h3 class="dash-card-heading">Worth revising</h3>
+                            <div id="worth-revising-list" class="revising-list">
+                                <!-- Populated dynamically from missed classes -->
+                            </div>
                         </div>
                     </div>
                 </div>
-<div id="view-timetable" class="view">
+
+                <div id="view-timetable" class="view">
                     <div class="view-head">
                         <h1>Timetable</h1>
                         <p class="sub">Holidays, exams and schedule overrides handled automatically</p>

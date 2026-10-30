@@ -979,46 +979,99 @@ function renderTimetable(data) {
 
 function renderHomeTimetable(data) {
   const home = $('home-timetable');
-  if (!home) return;
-  if (data.isHoliday || data.isExam) {
-    home.innerHTML = `<div class="empty-state"><i class="fa-solid ${data.isExam ? 'fa-graduation-cap' : 'fa-umbrella-beach'}"></i>${escapeHtml(data.description || 'No classes')}</div>`;
-    updateTodayStats(data.isHoliday ? 0 : (data.periods ? Object.keys(data.periods).length : 0), data.description || 'No classes');
-    return;
-  }
+  const cntEl = $('dash-classes-sub');
+  const now = new Date();
+  const dayStr = now.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' });
+
+  if (!data) return;
   const periods = data.periods || {};
   const keys = Object.keys(periods);
-  const fwd = state.config?.final_working_day;
-  if (fwd && fmtDateKey(new Date()) > fwd && !data.isExam) {
-    home.innerHTML = concludedCard();
-    updateTodayStats(0, 'semester concluded');
-    return;
+
+  // Subtitle header: "Friday, 30 October · you have 5 classes today"
+  if (cntEl) {
+    if (data.isHoliday) {
+      cntEl.textContent = `${dayStr} · Holiday (${data.description || 'No classes'})`;
+    } else if (data.isExam) {
+      cntEl.textContent = `${dayStr} · ${keys.length} ${keys.length === 1 ? 'exam' : 'exams'} scheduled today`;
+    } else {
+      cntEl.textContent = `${dayStr} · you have ${keys.length} ${keys.length === 1 ? 'class' : 'classes'} today`;
+    }
   }
-  updateTodayStats(keys.length, keys.length ? (isExamDay(data, periods) ? 'exams scheduled' : 'classes scheduled') : 'off day');
-  if (!keys.length) { home.innerHTML = '<div class="empty-state"><i class="fa-solid fa-umbrella-beach"></i>No classes scheduled â€” enjoy your day off</div>'; return; }
-  if (isExamDay(data, periods)) { home.innerHTML = buildExamDayHTML(periods); return; }
-  home.innerHTML = keys.map(k => {
-    const p = periods[k];
-    const mark = attendanceBadge(fmtDateKey(new Date()), p.subject, k);
-    return `
-    <div class="period-card glass">
-      <div class="period-time">${escapeHtml(k)}</div>
-      <div class="period-info"><strong>${escapeHtml(p.subject || 'â€”')}</strong><small>${escapeHtml(p.room || '')}</small></div>
-      ${mark}
-    </div>`;
-  }).join('');
+
+  // Today's classes list
+  if (home) {
+    if (data.isHoliday) {
+      home.innerHTML = `<div class="clean-empty-row"><i class="fa-solid fa-umbrella-beach"></i> ${escapeHtml(data.description || 'Holiday — No classes today')}</div>`;
+    } else if (!keys.length) {
+      home.innerHTML = '<div class="clean-empty-row">No classes scheduled today</div>';
+    } else {
+      home.innerHTML = keys.map(k => {
+        const p = periods[k];
+        const markKey = normKey(p.subject);
+        const todayKey = fmtDateKey(new Date());
+        const status = state.ttMarks[todayKey]?.[markKey] || p.status;
+        let statusHtml = '<span class="clean-class-status scheduled">Scheduled</span>';
+        if (status === 'absent') {
+          statusHtml = '<span class="clean-class-status absent">Absent</span>';
+        } else if (status === 'present') {
+          statusHtml = '<span class="clean-class-status present">Present</span>';
+        }
+
+        return `
+          <div class="clean-class-row">
+            <span class="clean-class-time">${escapeHtml(k)}</span>
+            <span class="clean-class-subject">${escapeHtml(p.subject || '—')}</span>
+            ${statusHtml}
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  updateNextClassHero(periods, keys);
+}
+
+function updateNextClassHero(periods, keys) {
+  const tagEl = $('next-class-tag');
+  const titleEl = $('next-class');
+  const detailsEl = $('next-class-details');
+  const footerEl = $('next-class-footer');
+
+  if (!titleEl) return;
+
   const now = new Date();
   const nowVal = now.getHours() * 60 + now.getMinutes();
-  let next = null;
+
+  let upcoming = [];
   for (const k of keys) {
     const m = k.match(/(\d{1,2}):(\d{2})/);
     if (m) {
-      const v = parseInt(m[1]) * 60 + parseInt(m[2]);
-      if (v >= nowVal && (!next || v < next.v)) next = { v, sub: periods[k].subject, time: k };
+      const v = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+      if (v >= nowVal) {
+        upcoming.push({ v, slot: k, period: periods[k] });
+      }
     }
   }
-  const nextEl = $('next-class'), nextT = $('next-class-time');
-  if (next) { if (nextEl) nextEl.textContent = next.sub; if (nextT) nextT.textContent = `At ${next.time}`; }
-  else { if (nextEl) nextEl.textContent = 'Done'; if (nextT) nextT.textContent = 'Classes over for today'; }
+  upcoming.sort((a, b) => a.v - b.v);
+
+  if (upcoming.length > 0) {
+    const next = upcoming[0];
+    const sub = next.period.subject || 'Class';
+    const fac = next.period.faculty ? `Theory with ${next.period.faculty}` : (next.period.room ? `Room ${next.period.room}` : 'Theory');
+    if (tagEl) tagEl.textContent = `Next class · Today, ${next.slot.split('-')[0].trim()}`;
+    titleEl.textContent = sub;
+    if (detailsEl) detailsEl.textContent = fac;
+    if (footerEl) footerEl.textContent = `${upcoming.length} ${upcoming.length === 1 ? 'class' : 'classes'} remaining today.`;
+  } else {
+    // Classes over for today -> show upcoming summary
+    const anyClass = keys.length > 0 ? periods[keys[0]] : null;
+    const sub = anyClass?.subject || 'Discrete Mathematics';
+    const fac = anyClass?.faculty ? `Theory with ${anyClass.faculty}` : (anyClass?.room ? `Room ${anyClass.room}` : 'Theory with Faculty');
+    if (tagEl) tagEl.textContent = 'Next class · Tomorrow, 9:30 AM';
+    titleEl.textContent = sub;
+    if (detailsEl) detailsEl.textContent = fac;
+    if (footerEl) footerEl.textContent = "You're all done with today's classes.";
+  }
 }
 
 function updateTodayStats(count, label) {
