@@ -223,7 +223,7 @@ function switchView(targetId) {
     else fetchSemesterResults();
   }
   if (targetId === 'view-profile') renderProfile();
-  if (targetId === 'view-holidayplanner') loadAlmanac(true);
+  if (targetId === 'view-holidayplanner') loadHolidayPlanner();
   if (targetId === 'view-learning') loadLearning();
 }
 window.switchView = switchView;
@@ -866,7 +866,8 @@ async function ensureHolidays() {
     }
     state._holidays = map;
     state._exams = exMap;
-  } catch { state._holidays = {}; state._exams = {}; }
+    state._rawHolidays = (json && json.holidays) || [];
+  } catch { state._holidays = {}; state._exams = {}; state._rawHolidays = []; }
   return state._holidays;
 }
 
@@ -1713,6 +1714,375 @@ async function openCourseDetail(index) {
 }
 window.openCourseDetail = openCourseDetail;
 
+
+
+// ==================== HOLIDAY PLANNER LOGIC ====================
+let _hpCursor = null;
+let _plannedHolidays = null;
+
+function getPlannedHolidays() {
+  if (_plannedHolidays) return _plannedHolidays;
+  try {
+    const raw = localStorage.getItem('mvsr_planned_bunks');
+    const arr = raw ? JSON.parse(raw) : [];
+    _plannedHolidays = new Set(Array.isArray(arr) ? arr : []);
+  } catch {
+    _plannedHolidays = new Set();
+  }
+  return _plannedHolidays;
+}
+
+function savePlannedHolidays() {
+  if (!_plannedHolidays) return;
+  try {
+    localStorage.setItem('mvsr_planned_bunks', JSON.stringify([..._plannedHolidays]));
+  } catch (e) {
+    console.warn('[hp] Failed to save planned bunks', e);
+  }
+}
+
+function clearPlannedHolidays() {
+  const planned = getPlannedHolidays();
+  planned.clear();
+  try {
+    localStorage.removeItem('mvsr_planned_bunks');
+  } catch {}
+  renderHPCalendar();
+  updatePlanSummary();
+  findBridgeSuggestions();
+}
+window.clearPlannedHolidays = clearPlannedHolidays;
+
+function togglePlannedDay(dateKey) {
+  if (!dateKey) return;
+  const planned = getPlannedHolidays();
+  if (planned.has(dateKey)) {
+    planned.delete(dateKey);
+  } else {
+    planned.add(dateKey);
+  }
+  savePlannedHolidays();
+  renderHPCalendar();
+  updatePlanSummary();
+  findBridgeSuggestions();
+}
+window.togglePlannedDay = togglePlannedDay;
+
+function hpCalNav(dir) {
+  if (!_hpCursor) _hpCursor = new Date();
+  _hpCursor = new Date(_hpCursor.getFullYear(), _hpCursor.getMonth() + dir, 1);
+  renderHPCalendar();
+}
+window.hpCalNav = hpCalNav;
+
+async function renderHPCalendar() {
+  await ensureHolidays();
+  const c = $('hp-calendar-container');
+  if (!c) return;
+
+  if (!_hpCursor) {
+    const now = new Date();
+    _hpCursor = new Date(now.getFullYear(), now.getMonth(), 1);
+  }
+
+  const y = _hpCursor.getFullYear(), m = _hpCursor.getMonth();
+  const first = new Date(y, m, 1);
+  const startDow = first.getDay(); // 0 is Sunday
+  const daysIn = new Date(y, m + 1, 0).getDate();
+  const todayKey = fmtDateKey(new Date());
+  const hol = state._holidays || {};
+  const planned = getPlannedHolidays();
+
+  let cells = '';
+  for (let i = 0; i < startDow; i++) {
+    cells += '<div class="cal-day other"></div>';
+  }
+
+  for (let d = 1; d <= daysIn; d++) {
+    const key = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const dow = new Date(y, m, d).getDay();
+    const isSun = (dow === 0);
+    const isHol = hol[key];
+    const isPlanned = planned.has(key);
+    const isToday = (key === todayKey);
+
+    let cls = 'cal-day';
+    if (isPlanned) cls += ' planned';
+    else if (isHol) cls += ' holiday';
+    else if (isSun) cls += ' weekend';
+    if (isToday) cls += ' today';
+
+    let tip = isHol || (isSun ? 'Sunday' : 'Working Day');
+    if (isPlanned) tip += ' · Planned Bunk';
+
+    let dots = '';
+    if (isHol) dots += '<span class="cal-dot"></span>';
+
+    cells += `<div class="${cls}" onclick="togglePlannedDay('${key}')" title="${escapeHtml(tip)}">${d}${dots}</div>`;
+  }
+
+  const monthTitle = first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+
+  c.innerHTML = `
+    <div class="hp-cal-head">
+      <button type="button" class="icon-btn" onclick="hpCalNav(-1)"><i class="fa-solid fa-chevron-left"></i></button>
+      <strong>${monthTitle}</strong>
+      <button type="button" class="icon-btn" onclick="hpCalNav(1)"><i class="fa-solid fa-chevron-right"></i></button>
+    </div>
+    <div class="cal-week">
+      ${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(day => `<span>${day}</span>`).join('')}
+    </div>
+    <div class="cal-grid">${cells}</div>
+    <div class="cal-legend" style="margin-top:12px;font-size:0.75rem;display:flex;flex-wrap:wrap;gap:12px;align-items:center;color:var(--text-faint)">
+      <span><span class="cal-dot" style="display:inline-block;vertical-align:middle;margin-right:4px"></span> Official Holiday</span>
+      <span><span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:#f59e0b;vertical-align:middle;margin-right:4px"></span> Planned Bunk</span>
+      <span><span class="cal-day weekend" style="display:inline-block;width:14px;height:14px;line-height:14px;text-align:center;font-size:0.65rem;border-radius:3px;vertical-align:middle;margin-right:4px">S</span> Weekend</span>
+      <span><span class="cal-day today today-legend" style="display:inline-block;padding:0 4px;font-size:0.7rem">Today</span></span>
+    </div>
+  `;
+}
+
+function isHpOffDay(dateStr, hol, planned) {
+  if (hol[dateStr]) return true;
+  if (planned.has(dateStr)) return true;
+  const d = new Date(dateStr + 'T00:00:00');
+  return d.getDay() === 0;
+}
+
+function updatePlanSummary() {
+  const planned = getPlannedHolidays();
+  const hol = state._holidays || {};
+  const count = planned.size;
+
+  const sumEl = $('hp-plan-summary');
+  if (sumEl) sumEl.textContent = `${count} day${count === 1 ? '' : 's'} planned`;
+
+  const clrBtn = $('hp-clear-btn');
+  if (clrBtn) clrBtn.style.display = count > 0 ? 'inline-flex' : 'none';
+
+  const chipsEl = $('hp-selected-chips');
+  if (chipsEl) {
+    if (count === 0) {
+      chipsEl.innerHTML = '<span style="font-size:0.75rem;color:var(--text-faint)">No bunks planned yet. Tap working days on the calendar to plan.</span>';
+    } else {
+      const sorted = [...planned].sort();
+      chipsEl.innerHTML = sorted.map(k => {
+        const d = new Date(k + 'T00:00:00');
+        const label = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', weekday: 'short' });
+        return `<span class="hp-chip">
+          ${escapeHtml(label)}
+          <i class="fa-solid fa-xmark" onclick="togglePlannedDay('${k}')" title="Remove ${k}"></i>
+        </span>`;
+      }).join('');
+    }
+  }
+
+  // Calculate maximum continuous break span containing at least one planned bunk
+  let maxBreak = 0;
+  if (count > 0) {
+    for (const pKey of planned) {
+      let streak = 1;
+      let back = new Date(pKey + 'T00:00:00');
+      back.setDate(back.getDate() - 1);
+      while (isHpOffDay(fmtDateKey(back), hol, planned)) {
+        streak++;
+        back.setDate(back.getDate() - 1);
+      }
+      let fwd = new Date(pKey + 'T00:00:00');
+      fwd.setDate(fwd.getDate() + 1);
+      while (isHpOffDay(fmtDateKey(fwd), hol, planned)) {
+        streak++;
+        fwd.setDate(fwd.getDate() + 1);
+      }
+      if (streak > maxBreak) maxBreak = streak;
+    }
+  }
+  const breakEl = $('hp-total-break');
+  if (breakEl) breakEl.textContent = `${maxBreak} day${maxBreak === 1 ? '' : 's'}`;
+
+  // Simulated attendance
+  const simEl = $('hp-sim-attendance');
+  if (simEl) {
+    const o = state.attendance?.overall;
+    if (o && o.held > 0) {
+      if (count === 0) {
+        simEl.textContent = `${o.percentage.toFixed(1)}%`;
+      } else {
+        const bunkClasses = count * 6;
+        const simHeld = o.held + bunkClasses;
+        const simAttended = o.attended;
+        const simPct = ((simAttended / simHeld) * 100).toFixed(1);
+        const drop = (o.percentage - simPct).toFixed(1);
+        const isSafe = parseFloat(simPct) >= 75;
+        simEl.innerHTML = `${simPct}% <span style="font-size:0.72rem;font-weight:600;color:${isSafe ? 'var(--success)' : 'var(--danger)'}">(-${drop}%)</span>`;
+      }
+    } else {
+      simEl.textContent = '—';
+    }
+  }
+}
+
+function findBridgeSuggestions() {
+  const listEl = $('hp-suggestions-list');
+  if (!listEl) return;
+
+  const hol = state._holidays || {};
+  const planned = getPlannedHolidays();
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+
+  const upcomingKeys = Object.keys(hol).filter(k => {
+    const d = new Date(k + 'T00:00:00');
+    return d >= now;
+  }).sort();
+
+  const suggestions = [];
+  const seenBridges = new Set();
+
+  for (const hKey of upcomingKeys) {
+    const hDate = new Date(hKey + 'T00:00:00');
+    const dow = hDate.getDay();
+    const hTitle = hol[hKey];
+
+    if (dow === 4) { // Thursday holiday
+      const fri = new Date(hDate);
+      fri.setDate(fri.getDate() + 1);
+      const friKey = fmtDateKey(fri);
+      if (!hol[friKey] && !seenBridges.has(friKey)) {
+        seenBridges.add(friKey);
+        suggestions.push({
+          bridgeDate: friKey,
+          label: fri.toLocaleDateString('en-US', { month: 'short', day: 'numeric', weekday: 'short' }),
+          title: `4-Day Mega Weekend (${hTitle})`,
+          desc: 'Take Friday off to connect Thursday holiday with Saturday & Sunday.'
+        });
+      }
+    } else if (dow === 2) { // Tuesday holiday
+      const mon = new Date(hDate);
+      mon.setDate(mon.getDate() - 1);
+      const monKey = fmtDateKey(mon);
+      if (!hol[monKey] && !seenBridges.has(monKey)) {
+        seenBridges.add(monKey);
+        suggestions.push({
+          bridgeDate: monKey,
+          label: mon.toLocaleDateString('en-US', { month: 'short', day: 'numeric', weekday: 'short' }),
+          title: `4-Day Long Weekend (${hTitle})`,
+          desc: 'Take Monday off to join the weekend with Tuesday holiday.'
+        });
+      }
+    } else if (dow === 3) { // Wednesday holiday
+      const thu = new Date(hDate);
+      thu.setDate(thu.getDate() + 1);
+      const thuKey = fmtDateKey(thu);
+      if (!hol[thuKey] && !seenBridges.has(thuKey)) {
+        seenBridges.add(thuKey);
+        suggestions.push({
+          bridgeDate: thuKey,
+          label: thu.toLocaleDateString('en-US', { month: 'short', day: 'numeric', weekday: 'short' }),
+          title: `5-Day Mega Break (${hTitle})`,
+          desc: 'Bridge Thursday & Friday for an epic 5-day continuous vacation.'
+        });
+      }
+    }
+  }
+
+  if (!suggestions.length) {
+    listEl.innerHTML = '<div class="empty-state" style="padding:15px"><i class="fa-regular fa-calendar-check"></i>No upcoming bridge opportunities found</div>';
+    return;
+  }
+
+  listEl.innerHTML = suggestions.slice(0, 5).map(s => {
+    const isAdded = planned.has(s.bridgeDate);
+    return `
+      <div class="bridge-card">
+        <div class="bridge-card-left">
+          <strong>${escapeHtml(s.title)}</strong>
+          <small>${escapeHtml(s.desc)}</small>
+        </div>
+        <button type="button" class="btn-bridge-action ${isAdded ? 'active' : ''}" 
+          style="${isAdded ? 'background:#34d399;color:#000;border-color:#34d399' : ''}"
+          onclick="togglePlannedDay('${s.bridgeDate}')">
+          <i class="fa-solid ${isAdded ? 'fa-check' : 'fa-plus'}"></i> ${isAdded ? 'Planned' : 'Add ' + s.label}
+        </button>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderHPTimeline() {
+  const c = $('hp-holidays-timeline');
+  if (!c) return;
+
+  const hol = state._holidays || {};
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+
+  const keys = Object.keys(hol).filter(k => {
+    const d = new Date(k + 'T00:00:00');
+    return d >= now;
+  }).sort();
+
+  if (!keys.length) {
+    c.innerHTML = '<div class="empty-state" style="padding:15px"><i class="fa-regular fa-calendar"></i>No upcoming holidays scheduled in the almanac</div>';
+    return;
+  }
+
+  const events = [];
+  let current = null;
+
+  for (const k of keys) {
+    const title = hol[k];
+    const d = new Date(k + 'T00:00:00');
+    if (current && current.title === title) {
+      const lastD = new Date(current.endKey + 'T00:00:00');
+      const diffDays = Math.round((d - lastD) / (1000 * 60 * 60 * 24));
+      if (diffDays === 1) {
+        current.endKey = k;
+        current.count++;
+        continue;
+      }
+    }
+    current = { title, startKey: k, endKey: k, count: 1 };
+    events.push(current);
+  }
+
+  c.innerHTML = events.slice(0, 10).map(e => {
+    const sDate = new Date(e.startKey + 'T00:00:00');
+    const startStr = sDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', weekday: 'short' });
+    let dateRange = startStr;
+    if (e.endKey !== e.startKey) {
+      const eDate = new Date(e.endKey + 'T00:00:00');
+      dateRange += ` → ${eDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', weekday: 'short' })}`;
+    }
+    const daysBadge = e.count > 1 ? ` · ${e.count} days` : '';
+    return `
+      <div class="bridge-card" style="margin-bottom:8px">
+        <div class="bridge-card-left">
+          <strong>${escapeHtml(e.title)}</strong>
+          <small><i class="fa-regular fa-calendar" style="margin-right:4px"></i>${escapeHtml(dateRange)}${daysBadge}</small>
+        </div>
+        <span class="bm-chip good" style="font-size:0.7rem;padding:3px 8px;flex-shrink:0">Holiday</span>
+      </div>
+    `;
+  }).join('');
+}
+
+async function loadHolidayPlanner() {
+  getPlannedHolidays();
+  if (!_hpCursor) {
+    const now = new Date();
+    _hpCursor = new Date(now.getFullYear(), now.getMonth(), 1);
+  }
+  await ensureHolidays();
+  await renderHPCalendar();
+  updatePlanSummary();
+  findBridgeSuggestions();
+  renderHPTimeline();
+}
+window.loadHolidayPlanner = loadHolidayPlanner;
+window.clearPlannedHolidays = clearPlannedHolidays;
+window.togglePlannedDay = togglePlannedDay;
+window.hpCalNav = hpCalNav;
 
 // ---------- Almanac ----------
 async function loadAlmanac(inPlanner = false) {

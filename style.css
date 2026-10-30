@@ -1821,3 +1821,150 @@ input, select { font-family: inherit; }
   line-height: 1.4;
   list-style-type: disc;
 }
+
+
+/* ==================== HOLIDAY PLANNER STYLES ==================== */
+.hp-hero-card {
+  padding: 20px;
+}
+.hp-hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.hp-stat-val {
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: var(--accent);
+  letter-spacing: -0.4px;
+  margin-top: 2px;
+}
+.btn-clear-plan {
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.28);
+  color: #f87171;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+.btn-clear-plan:hover {
+  background: rgba(239, 68, 68, 0.22);
+  color: #ffffff;
+}
+.hp-hero-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.hp-chips-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  min-height: 28px;
+  align-items: center;
+}
+.hp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: rgba(245, 158, 11, 0.15);
+  color: #f59e0b;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  animation: fadeIn 0.2s ease;
+}
+.hp-chip i {
+  cursor: pointer;
+  opacity: 0.7;
+  font-size: 0.7rem;
+  padding: 2px;
+}
+.hp-chip i:hover {
+  opacity: 1;
+}
+
+/* Calendar Month Header */
+.hp-cal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.hp-cal-head strong {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #f3f4f6;
+}
+
+/* Planner Calendar Day States */
+.cal-day.planned {
+  background: #f59e0b !important;
+  color: #000000 !important;
+  font-weight: 700 !important;
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.45);
+}
+.cal-day.weekend {
+  color: #6b7280;
+  background: rgba(255, 255, 255, 0.02);
+}
+.cal-day.holiday {
+  background: rgba(52, 211, 153, 0.14) !important;
+  color: #34d399 !important;
+  font-weight: 600;
+}
+
+/* Bridge Suggestions */
+.bridge-card {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #1c1d27;
+  background: #0d0e14;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  transition: 0.15s;
+}
+.bridge-card:hover {
+  border-color: rgba(245, 158, 11, 0.4);
+  background: #11121a;
+}
+.bridge-card-left strong {
+  display: block;
+  font-size: 0.86rem;
+  color: #f3f4f6;
+  margin-bottom: 2px;
+}
+.bridge-card-left small {
+  font-size: 0.74rem;
+  color: #9ca3af;
+}
+.btn-bridge-action {
+  padding: 6px 12px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.15);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #f59e0b;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+.btn-bridge-action:hover {
+  background: #f59e0b;
+  color: #000;
+}

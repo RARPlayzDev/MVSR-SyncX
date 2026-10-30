@@ -420,11 +420,67 @@
 
                 <div id="view-holidayplanner" class="view">
                     <div class="view-head with-back">
-                        <button class="icon-btn" onclick="switchView('view-more')"><i class="fa-solid fa-arrow-left"></i></button>
-                        <div><h1>Holiday Planner</h1><p class="sub">Plan around public holidays</p></div>
+                        <button class="icon-btn" onclick="switchView(window.innerWidth > 860 ? 'view-home' : 'view-more')"><i class="fa-solid fa-arrow-left"></i></button>
+                        <div>
+                            <h1>Holiday Planner</h1>
+                            <p class="sub">Bridge holidays, plan long weekends &amp; simulate bunks</p>
+                        </div>
                     </div>
-                    <div id="holiday-container" class="panel glass">
-                        <div class="loading-block"><div class="spinner"></div><p>Loading almanac...</p></div>
+
+                    <!-- Summary & Simulation Card -->
+                    <div class="panel glass hp-hero-card">
+                        <div class="hp-hero-top">
+                            <div>
+                                <small class="sub" style="font-size:0.75rem">Vacation &amp; Bunk Simulation</small>
+                                <div class="hp-stat-val" id="hp-plan-summary">0 days planned</div>
+                            </div>
+                            <button type="button" class="btn-clear-plan" id="hp-clear-btn" onclick="clearPlannedHolidays()" style="display:none">
+                                <i class="fa-solid fa-rotate-left"></i> Clear Plan
+                            </button>
+                        </div>
+                        <div class="hp-hero-stats">
+                            <div class="bm-stat">
+                                <b id="hp-total-break">0 days</b>
+                                <span>Max break span</span>
+                            </div>
+                            <div class="bm-stat">
+                                <b id="hp-sim-attendance">—</b>
+                                <span>Simulated attendance</span>
+                            </div>
+                        </div>
+                        <div id="hp-selected-chips" class="hp-chips-wrap">
+                            <span style="font-size:0.75rem;color:var(--text-faint)">No bunks planned yet. Tap working days on the calendar to plan.</span>
+                        </div>
+                    </div>
+
+                    <!-- Interactive Calendar View -->
+                    <div class="panel glass">
+                        <div class="panel-head" style="margin-bottom:12px">
+                            <h3 style="font-size:0.95rem"><i class="fa-regular fa-calendar-days" style="color:var(--accent);margin-right:6px"></i> Academic Calendar</h3>
+                            <small class="sub" style="font-size:0.72rem">Tap dates to add/remove from plan</small>
+                        </div>
+                        <div id="hp-calendar-container">
+                            <div class="loading-block"><div class="spinner"></div><p>Loading academic calendar...</p></div>
+                        </div>
+                    </div>
+
+                    <!-- Smart Long Weekend Suggestions -->
+                    <div class="panel glass" id="hp-suggestions-panel">
+                        <div class="panel-head" style="margin-bottom:10px">
+                            <h3 style="font-size:0.95rem"><i class="fa-solid fa-wand-magic-sparkles" style="color:var(--accent);margin-right:6px"></i> Smart Weekend Bridges</h3>
+                            <small class="sub" style="font-size:0.72rem">Take 1 day off for mega breaks</small>
+                        </div>
+                        <div id="hp-suggestions-list" class="bm-list"></div>
+                    </div>
+
+                    <!-- Upcoming Official Holidays Timeline -->
+                    <div class="panel glass">
+                        <div class="panel-head" style="margin-bottom:10px">
+                            <h3 style="font-size:0.95rem"><i class="fa-solid fa-umbrella-beach" style="color:var(--success);margin-right:6px"></i> Official College Holidays</h3>
+                        </div>
+                        <div id="hp-holidays-timeline" class="bm-list">
+                            <div class="loading-block"><div class="spinner"></div><p>Loading holidays...</p></div>
+                        </div>
                     </div>
                 </div>
 
