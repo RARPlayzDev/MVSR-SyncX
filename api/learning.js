@@ -300,6 +300,33 @@ export default async function(req, res) {
     }
   }
 
+  // ---- GET ?action=units&subjectId=... (units, topics, handouts for course) ----
+  if (action === 'units' || action === 'course-details') {
+    const subjectId = req.query.subjectId;
+    const classroomId = req.query.classroomId;
+    const masterCourseId = req.query.masterCourseId || subjectId;
+    try {
+      const [unitsRaw, detailsRaw, handoutsRaw] = await Promise.allSettled([
+        masterCourseId ? settle(campxGet(`${CAMPX_BASE}/student-api/subject-units/with-topics?masterCourseId=${encodeURIComponent(masterCourseId)}`, token, { timeout: 15000, cookieString })) : Promise.resolve(null),
+        subjectId ? settle(campxGet(`${CAMPX_BASE}/student-api/subjects/${encodeURIComponent(subjectId)}/details`, token, { timeout: 15000, cookieString })) : Promise.resolve(null),
+        (subjectId && classroomId) ? settle(campxGet(`${CAMPX_BASE}/student-api/handouts?subjectId=${encodeURIComponent(subjectId)}&classroomId=${encodeURIComponent(classroomId)}`, token, { timeout: 15000, cookieString })) : Promise.resolve(null)
+      ]);
+
+      const units = pickList(unitsRaw.status === 'fulfilled' ? unitsRaw.value : null);
+      const details = detailsRaw.status === 'fulfilled' ? (detailsRaw.value?.data || detailsRaw.value) : null;
+      const handouts = toContents(pickList(handoutsRaw.status === 'fulfilled' ? handoutsRaw.value : null));
+
+      return res.status(200).json({
+        success: true,
+        units: units || [],
+        details: details || null,
+        handouts: handouts || []
+      });
+    } catch (error) {
+      return assignmentError(res, error);
+    }
+  }
+
   try {
     const semNo = req.query.semNo || null;
     const classroomId = req.query.classroomId || null;

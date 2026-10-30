@@ -160,7 +160,19 @@ export function normalizeProfile(raw, fallbackRoll) {
     phone: raw.mobile || admission.mobile || raw.phoneNumber || raw.mobileNo || '',
     dob: admission.personalDetails?.dob || null,
     fatherName: admission.guardianDetails?.fatherName || raw.fatherName || raw.father_name || '',
-    photo: raw.photoUrl || raw.photo || admission.photo || '',
+    photo: (() => {
+      const rawPhoto = raw.photoUrl || raw.photo || raw.profilePic || raw.avatar || raw.profilePhoto ||
+        raw.student?.photo || raw.student?.photoUrl || raw.student?.avatar ||
+        admission.photo || admission.photoUrl || admission.profilePhoto ||
+        admission.personalDetails?.photo || admission.personalDetails?.photoUrl ||
+        admission.personalDetails?.profilePhoto || admission.studentDetails?.photo ||
+        admission.studentDetails?.photoUrl || raw.personalDetails?.photo || '';
+      let pt = typeof rawPhoto === 'string' ? rawPhoto.trim() : '';
+      if (pt && !pt.startsWith('http') && !pt.startsWith('data:')) {
+        pt = `${CAMPX_BASE}${pt.startsWith('/') ? '' : '/'}${pt}`;
+      }
+      return pt;
+    })(),
     address: admission.personalDetails?.permanentAddress?.line1 || raw.address || '',
     classRoomId: raw.classroomId ?? raw.classRoomId ?? raw.classId ?? null
   };

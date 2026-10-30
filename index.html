@@ -126,8 +126,9 @@
                 <a class="nav-item active" data-view="view-home"><span>Home</span></a>
                 <a class="nav-item" data-view="view-timetable"><span>Timetable</span></a>
                 <a class="nav-item" data-view="view-attendance"><span>Attendance</span></a>
+                <a class="nav-item" data-view="view-learning"><span>Learning</span></a>
                 <a class="nav-item" data-view="view-results"><span>Results</span></a>
-                <a class="nav-item" data-view="view-profile"><span>Profile</span></a>
+                <a class="nav-item" data-view="view-more"><span>Tools</span></a>
             </nav>
 
             <main class="main-content">
@@ -211,13 +212,13 @@
                                     <div class="jump-icon"><i class="fa-regular fa-square-check"></i></div>
                                     <span class="jump-label">Attendance</span>
                                 </button>
+                                <button type="button" class="jump-card" onclick="openAssessmentsModal()">
+                                    <div class="jump-icon"><i class="fa-solid fa-clipboard-list"></i></div>
+                                    <span class="jump-label">Assessments</span>
+                                </button>
                                 <button type="button" class="jump-card" onclick="switchView('view-results')">
                                     <div class="jump-icon"><i class="fa-solid fa-award"></i></div>
                                     <span class="jump-label">Results</span>
-                                </button>
-                                <button type="button" class="jump-card" onclick="switchView('view-more')">
-                                    <div class="jump-icon"><i class="fa-solid fa-shapes"></i></div>
-                                    <span class="jump-label">Tools</span>
                                 </button>
                             </div>
                         </div>
@@ -300,16 +301,24 @@
                         <h1>Results</h1>
                         <p class="sub">Your official semester results from Skolo</p>
                     </div>
-                    <div class="panel glass">
-                        <div id="marks-fetch-prompt" class="marks-fetch-prompt">
-                            <div class="marks-fetch-ico"><i class="fa-solid fa-graduation-cap"></i></div>
-                            <p>We'll securely log you into Skolo to pull your result cards.</p>
-                            <button id="fetch-sem-results-btn" class="btn-primary"><i class="fa-solid fa-cloud-arrow-down"></i> Fetch Results</button>
-                        </div>
+                    <div class="res-tab-row">
+                        <button type="button" class="res-tab-btn active" id="tab-btn-sem" onclick="switchResultsTab('sem')">Semester End Marks</button>
+                        <button type="button" class="res-tab-btn" id="tab-btn-int" onclick="switchResultsTab('internal')">Internal Marks <span class="badge-soon">Coming Soon</span></button>
+                    </div>
+                    <div class="panel glass" id="sem-results-panel">
                         <div id="sem-results-loading" class="loading-block" style="display:none">
                             <div class="spinner"></div><p>Communicating securely with Skolo...</p>
                         </div>
-                        <div id="sem-results-container" class="sem-results-list"></div>
+                        <div class="sem-table-wrap">
+                            <div id="sem-results-container" class="sem-results-list"></div>
+                        </div>
+                    </div>
+                    <div class="panel glass" id="internal-results-panel" style="display:none">
+                        <div class="empty-state">
+                            <i class="fa-solid fa-chart-line"></i>
+                            <h3 style="margin: 8px 0 4px; font-size: 1rem;">Internal Marks Integration</h3>
+                            <p style="font-size: 0.82rem; color: var(--text-dim); max-width: 320px; margin: 0 auto;">Continuous Internal Evaluation (CIE) and Mid-term marks from CampX will appear here once published. Coming soon!</p>
+                        </div>
                     </div>
                 </div>
 
@@ -339,11 +348,7 @@
                             <div><strong>Holiday Planner</strong><small>Plan bunks wisely</small></div>
                             <i class="fa-solid fa-chevron-right"></i>
                         </button>
-                        <button class="tool-card glass" onclick="switchView('view-learning')">
-                            <div class="tool-ico ic-amber"><i class="fa-solid fa-book-open-reader"></i></div>
-                            <div><strong>Learning Management</strong><small>Courses, assessments &amp; content</small></div>
-                            <i class="fa-solid fa-chevron-right"></i>
-                        </button>
+
                     </div>
                 </div>
 
@@ -445,11 +450,9 @@
                             <div class="lm-hero-top">
                                 <div>
                                     <small class="sub">Semester <span id="lm-sem">—</span> · <span id="lm-course-count">0</span> courses</small>
-                                    <strong id="lm-overall">—</strong>
                                 </div>
                                 <span id="lm-source" class="bm-chip good">Live</span>
                             </div>
-                            <div class="lm-hero-bar"><span id="lm-overall-bar"></span></div>
                         </div>
 
                         <div class="panel glass">
@@ -623,5 +626,25 @@
     <div id="toast-msg" class="toast-message"></div>
 
     <script type="module" src="./main.js"></script>
+
+    <!-- Assessments Modal (Active / Submitted) -->
+    <div id="assessments-modal" class="modal" style="display:none">
+        <div class="modal-backdrop" onclick="if(event.target===this) closeModals()"></div>
+        <div class="modal-card glass">
+            <div class="modal-head">
+                <div><h3 style="display:flex;align-items:center;gap:8px"><i class="fa-solid fa-clipboard-list" style="color:var(--accent)"></i> Assessments</h3><small class="sub">Your active assignments &amp; submissions</small></div>
+                <button class="icon-btn" onclick="closeModals()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="res-tab-row" style="margin-bottom:14px">
+                <button type="button" class="res-tab-btn active" id="btn-asm-active" onclick="switchAssessmentsTab('active')">Active Assignments</button>
+                <button type="button" class="res-tab-btn" id="btn-asm-submitted" onclick="switchAssessmentsTab('submitted')">Submitted</button>
+            </div>
+            <div id="assessments-modal-body" class="cd-body">
+                <div id="assessments-active-list" class="bm-list"></div>
+                <div id="assessments-submitted-list" class="bm-list" style="display:none"></div>
+            </div>
+        </div>
+    </div>
+
 </body>
 </html>

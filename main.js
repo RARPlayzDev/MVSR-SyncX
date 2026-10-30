@@ -1,5 +1,5 @@
 ﻿/* ============================================================
-   MVSR Sync â€” CampX Edition Â· main app logic
+   MVSR Sync — CampX Edition · main app logic
    ============================================================ */
 
 const $ = (id) => document.getElementById(id);
@@ -62,7 +62,7 @@ function loadCreds() {
 }
 function clearCreds() { localStorage.removeItem(CREDS_KEY); }
 
-// ---------- Shared Supabase client (module cached â€” imported once) ----------
+// ---------- Shared Supabase client (module cached — imported once) ----------
 let _sbClientPromise = null;
 function supabaseClient() {
   if (!_sbClientPromise) {
@@ -78,7 +78,7 @@ function supabaseClient() {
 
 // ---------- App config (admin-managed: maintenance, countdown, final day, gates) ----------
 async function loadAppConfig() {
-  if (state._configLoaded) return; // idempotent â€” boot runs it once, early
+  if (state._configLoaded) return; // idempotent — boot runs it once, early
   state._configLoaded = true;
   try {
     const json = await fetch('/api/app-config').then(r => r.json());
@@ -218,7 +218,10 @@ function switchView(targetId) {
   if (targetId === 'view-attendance' && state.attendance) switchAttendanceSeg('overall');
   if (targetId === 'view-more') {}
   if (targetId === 'view-gpacalculator') initGPA();
-  if (targetId === 'view-results' && state.lastResults) renderSemesterResults(state.lastResults);
+  if (targetId === 'view-results') {
+    if (state.lastResults) renderSemesterResults(state.lastResults);
+    else fetchSemesterResults();
+  }
   if (targetId === 'view-profile') renderProfile();
   if (targetId === 'view-holidayplanner') loadAlmanac(true);
   if (targetId === 'view-learning') loadLearning();
@@ -258,7 +261,7 @@ async function doLogin(username, password, remember) {
   state.token = json.token;
   state.cookieString = json.cookieString || null;
   state.profile = json.profile || {};
-  localStorage.removeItem('campx_signed_out'); // they signed in again â€” allow auto-restore
+  localStorage.removeItem('campx_signed_out'); // they signed in again — allow auto-restore
   if (remember) {
     saveCreds(username, password);
     localStorage.setItem('campx_token', state.token);
@@ -333,7 +336,7 @@ function logout(manual = true) {
   const d = $('dashboard-screen');
   if (d) d.classList.remove('active'); // force the login screen to actually show
   showScreen('login-screen');
-  // Reset the login button â€” it may have been left in "Syncing..." state
+  // Reset the login button — it may have been left in "Syncing..." state
   const lb = $('login-btn');
   if (lb) {
     lb.disabled = false;
@@ -354,7 +357,7 @@ window.logout = logout;
 // ---------- Profile render ----------
 function renderProfile() {
   const p = state.profile || {};
-  const set = (el, v) => { if ($(el)) $(el).textContent = v || 'â€”'; };
+  const set = (el, v) => { if ($(el)) $(el).textContent = v || '—'; };
   set('profile-name', p.name);
   set('profile-section', p.section);
   set('profile-roll', p.roll);
@@ -369,7 +372,13 @@ function renderProfile() {
   set('profile-branch', p.branch);
   set('profile-email', p.email);
   const av = document.querySelectorAll('.side-avatar, .profile-avatar, #top-avatar');
-  av.forEach(a => a.textContent = initials(p.name));
+  av.forEach(a => {
+    if (p.photo && typeof p.photo === 'string' && (p.photo.startsWith('http') || p.photo.startsWith('data:'))) {
+      a.innerHTML = `<img src="${p.photo}" alt="${escapeHtml(p.name || 'Student')}" onerror="this.parentElement.textContent='${initials(p.name)}'"/>`;
+    } else {
+      a.textContent = initials(p.name);
+    }
+  });
 }
 // ---------- Boot ----------
 async function bootDashboard() {
@@ -379,7 +388,7 @@ async function bootDashboard() {
   state.selectedDate = new Date();
   buildDateSlider();
   loadAppConfig(); // non-blocking config load
-  await Promise.allSettled([loadAttendance(), loadHomeTimetable(), loadTimetable(), loadAnnouncements(), loadLearning()]);
+  await Promise.allSettled([loadAttendance(), loadHomeTimetable(), loadTimetable(), loadAnnouncements(), loadLearning(), fetchSemesterResults()]);
 }
 
 // Silent re-login using saved credentials (shared promise to avoid stampede)
@@ -556,7 +565,7 @@ function updateBooster() {
   const delta = after - o.percentage;
   const chip = $('booster-delta');
   if (chip) {
-    if (extra === 0) { chip.textContent = 'â€”'; chip.className = 'bm-chip good'; }
+    if (extra === 0) { chip.textContent = '—'; chip.className = 'bm-chip good'; }
     else {
       chip.textContent = (delta >= 0 ? '+' : '') + fmtPct(delta) + '%';
       chip.className = 'bm-chip ' + (delta > 0 ? 'good' : 'warn');
@@ -609,7 +618,7 @@ function subjectCard(s, clickable) {
       <div class="subject-top">
         <strong>${escapeHtml(s.subject || 'Unknown')}</strong>
       </div>
-      <small>${escapeHtml(s.code || '')} Â· ${s.held} held</small>
+      <small>${escapeHtml(s.code || '')} · ${s.held} held</small>
       <div class="subject-bar"><div class="subject-bar-fill bar-${cls}" style="width:${Math.min(100, pct)}%"></div></div>
       <div class="subject-bottom">
         <span class="att-attended"><i class="fa-solid fa-user-check"></i> ${s.attended}/${s.held}</span>
@@ -703,7 +712,7 @@ function fetchTimetableJson(dateKey, force = false) {
       if (json.success) {
         state.ttMarks[dateKey] = json.marks || {};
         state.timetableCache.set(dateKey, { data: json });
-        // Whole-month payload â†’ pre-cache every date so switching is instant
+        // Whole-month payload → pre-cache every date so switching is instant
         if (json.month && typeof json.month === 'object') {
           for (const [ds, day] of Object.entries(json.month)) {
             const wd = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][new Date(ds + 'T00:00:00').getUTCDay()];
@@ -719,11 +728,11 @@ function fetchTimetableJson(dateKey, force = false) {
   return promise;
 }
 
-// Timetable VIEW â€” renders the selected date only
+// Timetable VIEW — renders the selected date only
 async function loadTimetable(force = false) {
   const section = state.profile?.section;
   const cont = $('timetable-container');
-  if (!section) { if (cont) cont.innerHTML = '<div class="empty-state">Section unknown â€” timetable unavailable</div>'; return; }
+  if (!section) { if (cont) cont.innerHTML = '<div class="empty-state">Section unknown — timetable unavailable</div>'; return; }
   const dateKey = fmtDateKey(state.selectedDate);
   const cached = state.timetableCache.get(dateKey);
   if (cached && !force) {
@@ -748,7 +757,7 @@ async function loadTimetable(force = false) {
   }
 }
 
-// HOME â€” always TODAY, independent of the timetable view's selected date
+// HOME — always TODAY, independent of the timetable view's selected date
 async function loadHomeTimetable() {
   const home = $('home-timetable');
   if (!home) return;
@@ -788,7 +797,7 @@ function rerenderTimetables() {
     renderHomeTimetable(c.data || c);
   }
 }
-// ---------- Attendance day-marks (âœ“ present / âœ— absent / â€” no class) ----------
+// ---------- Attendance day-marks (âœ“ present / âœ— absent / — no class) ----------
 // Builds: { 'YYYY-MM-DD': { normalizedSubjectName: 'present' | 'absent' } }
 function normSub(s) {
   return (s || '').toString().toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -852,7 +861,7 @@ async function ensureHolidays() {
       }
       for (const x of (json.exams || [])) {
         if (!x.date) continue;
-        (exMap[x.date] = exMap[x.date] || []).push(x.name + (x.subject ? ` Â· ${x.subject}` : ''));
+        (exMap[x.date] = exMap[x.date] || []).push(x.name + (x.subject ? ` · ${x.subject}` : ''));
       }
     }
     state._holidays = map;
@@ -907,7 +916,7 @@ async function renderCalModal() {
     const key = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
     const isHol = hol[key];
     const isExam = (state._exams || {})[key];
-    const tip = [isHol, isExam ? 'Exam: ' + isExam.join(', ') : ''].filter(Boolean).join(' Â· ');
+    const tip = [isHol, isExam ? 'Exam: ' + isExam.join(', ') : ''].filter(Boolean).join(' · ');
     const cls = 'cal-day' + (isHol ? ' holiday' : '') + (isExam ? ' exam' : '') + (key === todayKey ? ' today' : '') + (key === selKey ? ' selected' : '');
     let dots = '';
     if (isHol) dots += '<span class="cal-dot"></span>';
@@ -925,7 +934,7 @@ async function renderCalModal() {
       ${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => `<span>${d}</span>`).join('')}
     </div>
     <div class="cal-grid">${cells}</div>
-    <div class="cal-legend"><span class="cal-dot"></span> Holiday &nbsp;<span class="cal-dot exam-dot"></span> Exam &nbsp;Â·&nbsp; <span class="cal-day today today-legend">Today</span></div>`;
+    <div class="cal-legend"><span class="cal-dot"></span> Holiday &nbsp;<span class="cal-dot exam-dot"></span> Exam &nbsp;·&nbsp; <span class="cal-day today today-legend">Today</span></div>`;
 }
 
 function buildExamDayHTML(periods) {
@@ -937,7 +946,7 @@ function buildExamDayHTML(periods) {
       <span class="exam-day-ico"><i class="fa-solid fa-file-pen"></i></span>
       <div>
         <strong>Examinations scheduled</strong>
-        <small>${count > 1 ? count + ' exams today' : '1 exam today'} Â· Regular classes are suspended</small>
+        <small>${count > 1 ? count + ' exams today' : '1 exam today'} · Regular classes are suspended</small>
       </div>
     </div>
     ${keys.map(k => {
@@ -987,7 +996,7 @@ function renderTimetable(data) {
     return;
   }
   if (!keys.length) {
-    cont.innerHTML = '<div class="empty-state"><i class="fa-solid fa-umbrella-beach"></i>No classes scheduled â€” enjoy your day off</div>';
+    cont.innerHTML = '<div class="empty-state"><i class="fa-solid fa-umbrella-beach"></i>No classes scheduled — enjoy your day off</div>';
     return;
   }
   if (isExamDay(data, periods)) {
@@ -1003,8 +1012,8 @@ function renderTimetable(data) {
     <div class="period-card glass${p.examName ? ' exam' : ''}">
       <div class="period-time">${escapeHtml(k)}</div>
       <div class="period-info">
-        <strong>${escapeHtml(p.subject || 'â€”')}</strong>
-        <small>${p.examName ? 'Exam Â· ' : ''}${escapeHtml(p.room || '')}</small>
+        <strong>${escapeHtml(p.subject || '—')}</strong>
+        <small>${p.examName ? 'Exam · ' : ''}${escapeHtml(p.room || '')}</small>
       </div>
       ${mark}
       ${p.examName ? '<span class="period-tag" style="background:rgba(251,191,36,0.15);color:var(--warn)">EXAM</span>' : (p.isModified ? '<span class="period-tag" style="background:rgba(56,189,248,0.15);color:var(--icon-blue)">UPDATED</span>' : '')}
@@ -1202,7 +1211,7 @@ function openSubjectHistory(idx) {
   if (!s) return;
   $('subject-history-modal').style.display = 'flex';
   $('history-subject-name').textContent = s.subject || 'Subject';
-  $('history-subject-stats').textContent = `${s.attended}/${s.held} Â· ${fmtPct(s.percentage)}%`;
+  $('history-subject-stats').textContent = `${s.attended}/${s.held} · ${fmtPct(s.percentage)}%`;
   const hist = s.history || [];
   const list = $('history-list');
   if (!hist.length) {
@@ -1612,8 +1621,8 @@ window.lmsConfirmSubmit = lmsConfirmSubmit;
 
 $('lms-file-input')?.addEventListener('change', lmsOnFile);
 
-// Course detail: attendance stats + that course's assessments & content
-function openCourseDetail(index) {
+// Course detail: units & syllabus, handouts, and assessments
+async function openCourseDetail(index) {
   const json = state.learning;
   const c = json?.courses?.[index];
   if (!c) return;
@@ -1621,36 +1630,87 @@ function openCourseDetail(index) {
   set('cd-name', c.name || 'Course');
   set('cd-sub', [c.code, c.faculty].filter(Boolean).join(' · ') || '—');
 
-  const a = c.attendance;
-  const pct = a && a.percentage != null ? Math.max(0, Math.min(100, parseFloat(a.percentage) || 0)) : null;
-  const parts = [];
-  if (a && pct != null) {
-    parts.push(`
-      <div class="cd-stats">
-        <div class="bm-stat"><b style="color:var(--${pct >= 75 ? 'success' : pct >= 65 ? 'warn' : 'danger'})">${fmtPct(pct)}%</b><span>attendance</span></div>
-        <div class="bm-stat"><b>${a.attended}/${a.held}</b><span>classes attended</span></div>
-      </div>`);
-  } else {
-    parts.push('<div class="empty-state">No attendance recorded for this course yet</div>');
+  const modal = $('course-detail-modal');
+  if (modal) modal.style.display = 'flex';
+
+  const body = $('cd-body');
+  if (body) {
+    body.innerHTML = `
+      <div class="loading-block" style="padding:24px 0">
+        <div class="spinner"></div>
+        <p style="margin-top:10px;font-size:0.82rem;color:var(--text-dim)">Loading course units &amp; syllabus...</p>
+      </div>`;
   }
 
   const rel = (x) => lmKey(x.course) === lmKey(c.name) || (c.code && lmKey(x.courseCode) === lmKey(c.code));
   const assessments = (json.assessments || []).filter(rel);
-  if (assessments.length) {
-    parts.push(`<h4 class="cd-h"><i class="fa-solid fa-clipboard-list"></i> Assessments</h4><div class="bm-list">${assessments.map(lmAssessmentRow).join('')}</div>`);
-  }
-  const contents = (json.content || []).filter(rel);
-  if (contents.length) {
-    parts.push(`<h4 class="cd-h"><i class="fa-solid fa-folder-open"></i> Content</h4><div class="bm-list">${contents.map(lmContentRow).join('')}</div>`);
-  }
-  if (!assessments.length && !contents.length) {
-    parts.push('<div class="empty-state">No assessments or content linked to this course yet</div>');
+  let contents = (json.content || []).filter(rel);
+
+  let units = [];
+  try {
+    const q = new URLSearchParams({ action: 'units' });
+    if (c.id) q.set('subjectId', c.id);
+    if (c.classroomId) q.set('classroomId', c.classroomId);
+    const uRes = await api(`/api/learning?${q.toString()}`);
+    if (uRes?.success) {
+      units = uRes.units || [];
+      if (uRes.handouts?.length) contents = [...contents, ...uRes.handouts];
+    }
+  } catch (err) {
+    console.warn('Could not load course units:', err);
   }
 
-  const body = $('cd-body');
+  const parts = [];
+
+  // Course meta tags
+  const chips = [
+    c.code ? `<span style="background:#13151b;padding:4px 9px;border-radius:6px;font-weight:600">${escapeHtml(c.code)}</span>` : '',
+    c.credits ? `<span style="background:#13151b;padding:4px 9px;border-radius:6px;font-weight:600">${escapeHtml(String(c.credits))} Credits</span>` : '',
+    c.faculty ? `<span style="background:#13151b;padding:4px 9px;border-radius:6px"><i class="fa-solid fa-chalkboard-user" style="color:var(--accent);margin-right:4px"></i>${escapeHtml(c.faculty)}</span>` : '',
+    c.subjectType ? `<span style="background:#13151b;padding:4px 9px;border-radius:6px">${escapeHtml(c.subjectType)}</span>` : ''
+  ].filter(Boolean);
+
+  if (chips.length) {
+    parts.push(`<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;font-size:0.75rem;color:var(--text-dim)">${chips.join('')}</div>`);
+  }
+
+  // Course Units & Topics (Syllabus)
+  if (units.length) {
+    parts.push(`<h4 class="cd-h" style="margin-top:10px;margin-bottom:10px"><i class="fa-solid fa-list-ol"></i> Syllabus &amp; Course Units</h4>`);
+    units.forEach((u, uIdx) => {
+      const uTitle = u.unitName || u.name || u.title || `Unit ${u.unitNumber || (uIdx + 1)}`;
+      const topics = Array.isArray(u.topics) ? u.topics : [];
+      parts.push(`
+        <div class="unit-card">
+          <div class="unit-head">
+            <span>${escapeHtml(uTitle)}</span>
+            <small style="color:var(--accent);font-size:0.7rem">${topics.length} topic${topics.length === 1 ? '' : 's'}</small>
+          </div>
+          ${topics.length ? `
+            <ul class="unit-topics-list">
+              ${topics.map(t => `<li class="unit-topic-item">${escapeHtml(t.topicName || t.name || t.title || t)}</li>`).join('')}
+            </ul>
+          ` : '<p style="font-size:0.72rem;color:var(--text-faint);margin-top:4px">No topics recorded</p>'}
+        </div>
+      `);
+    });
+  }
+
+  // Handouts & Content
+  if (contents.length) {
+    parts.push(`<h4 class="cd-h" style="margin-top:14px;margin-bottom:10px"><i class="fa-solid fa-folder-open"></i> Handouts &amp; Content</h4><div class="bm-list">${contents.map(lmContentRow).join('')}</div>`);
+  }
+
+  // Assessments
+  if (assessments.length) {
+    parts.push(`<h4 class="cd-h" style="margin-top:14px;margin-bottom:10px"><i class="fa-solid fa-clipboard-list"></i> Assessments</h4><div class="bm-list">${assessments.map(lmAssessmentRow).join('')}</div>`);
+  }
+
+  if (!units.length && !contents.length && !assessments.length) {
+    parts.push('<div class="empty-state"><i class="fa-solid fa-book-open"></i>No syllabus units or content published for this course yet</div>');
+  }
+
   if (body) body.innerHTML = parts.join('');
-  const modal = $('course-detail-modal');
-  if (modal) modal.style.display = 'flex';
 }
 window.openCourseDetail = openCourseDetail;
 
@@ -1671,13 +1731,13 @@ async function loadAlmanac(inPlanner = false) {
     const typeIcon = { Holiday: ['fa-umbrella-beach', 'holiday'], Exam: ['fa-graduation-cap', 'exam'], Classroom: ['fa-school', 'classroom'], Event: ['fa-star', 'event'] };
     target.innerHTML = data.map(e => {
       const [icon, cls] = typeIcon[e.type] || ['fa-star', 'event'];
-      const range = e.end_date && e.end_date !== e.start_date ? ` â†’ ${e.end_date}` : '';
+      const range = e.end_date && e.end_date !== e.start_date ? ` → ${e.end_date}` : '';
       return `
       <div class="almanac-event">
         <div class="almanac-dot ${cls}"><i class="fa-solid ${icon}"></i></div>
         <div class="almanac-card">
           <strong>${escapeHtml(e.title)}</strong>
-          <small>${escapeHtml(e.start_date)}${range} Â· ${escapeHtml(e.type)}</small>
+          <small>${escapeHtml(e.start_date)}${range} · ${escapeHtml(e.type)}</small>
         </div>
       </div>`;
     }).join('');
@@ -1687,42 +1747,124 @@ async function loadAlmanac(inPlanner = false) {
 }
 window.openAlmanacModal = () => { $('almanac-modal').style.display = 'flex'; loadAlmanac(false); };
 window.closeAlmanacModal = closeModals;
-// ---------- Semester results ----------
-async function fetchSemesterResults() {
+// ---------- Semester results & auto-fetch ----------
+let isFetchingResults = false;
+async function fetchSemesterResults(force = false) {
+  if (state.lastResults?.length && !force) {
+    renderSemesterResults(state.lastResults);
+    return;
+  }
+  if (isFetchingResults) return;
   const roll = state.profile?.roll;
-  const btn = $('fetch-sem-results-btn');
-  let password = null;
-  const tryFetch = async (pass, custom) => {
-    $('marks-fetch-prompt').style.display = 'none';
-    $('sem-results-loading').style.display = 'block';
-    $('sem-results-container').innerHTML = '';
-    try {
-      const res = await fetch('/api/sem-results', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: roll, password: pass })
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        const err = new Error(json.error || 'Failed to fetch results');
-        err.status = res.status;
-        throw err;
+  if (!roll) return;
+
+  isFetchingResults = true;
+  const loadingEl = $('sem-results-loading');
+  if (loadingEl) loadingEl.style.display = 'block';
+
+  try {
+    const res = await fetch('/api/sem-results', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: roll, password: roll })
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      const err = new Error(json.error || 'Failed to fetch results');
+      err.status = res.status;
+      throw err;
+    }
+    state.lastResults = json.data || [];
+    renderSemesterResults(state.lastResults);
+  } catch (err) {
+    if (loadingEl) loadingEl.style.display = 'none';
+    if (err.status === 401 || (err.message || '').includes('Invalid credentials')) {
+      const skModal = $('skolo-password-modal');
+      if (skModal && document.getElementById('view-results')?.classList.contains('active')) {
+        skModal.style.display = 'flex';
       }
-      state.lastResults = json.data || [];
-      renderSemesterResults(state.lastResults);
-    } catch (err) {
-      $('marks-fetch-prompt').style.display = 'block';
-      $('sem-results-loading').style.display = 'none';
-      if (err.status === 401 || (err.message || '').includes('Invalid credentials')) {
-        $('skolo-password-modal').style.display = 'flex';
-      } else {
+    } else {
+      if (document.getElementById('view-results')?.classList.contains('active')) {
         toast(err.message, true);
       }
     }
-  };
-  $('fetch-sem-results-btn').onclick = async () => await tryFetch(state.profile?.roll, false);
+  } finally {
+    isFetchingResults = false;
+  }
 }
-$('fetch-sem-results-btn')?.addEventListener('click', () => fetchSemesterResults());
+window.fetchSemesterResults = fetchSemesterResults;
+
+function switchResultsTab(tab) {
+  const semBtn = $('tab-btn-sem');
+  const intBtn = $('tab-btn-int');
+  const semPanel = $('sem-results-panel');
+  const intPanel = $('internal-results-panel');
+  if (tab === 'sem') {
+    semBtn?.classList.add('active');
+    intBtn?.classList.remove('active');
+    if (semPanel) semPanel.style.display = 'block';
+    if (intPanel) intPanel.style.display = 'none';
+  } else {
+    intBtn?.classList.add('active');
+    semBtn?.classList.remove('active');
+    if (semPanel) semPanel.style.display = 'none';
+    if (intPanel) intPanel.style.display = 'block';
+  }
+}
+window.switchResultsTab = switchResultsTab;
+
+// ---------- Assessments Modal on Home Page ----------
+function openAssessmentsModal() {
+  const m = $('assessments-modal');
+  if (!m) return;
+  m.style.display = 'flex';
+  renderAssessmentsModal();
+}
+window.openAssessmentsModal = openAssessmentsModal;
+
+function switchAssessmentsTab(tab) {
+  const btnAct = $('btn-asm-active');
+  const btnSub = $('btn-asm-submitted');
+  const actList = $('assessments-active-list');
+  const subList = $('assessments-submitted-list');
+  if (tab === 'active') {
+    btnAct?.classList.add('active');
+    btnSub?.classList.remove('active');
+    if (actList) actList.style.display = 'flex';
+    if (subList) subList.style.display = 'none';
+  } else {
+    btnSub?.classList.add('active');
+    btnAct?.classList.remove('active');
+    if (actList) actList.style.display = 'none';
+    if (subList) subList.style.display = 'flex';
+  }
+}
+window.switchAssessmentsTab = switchAssessmentsTab;
+
+function renderAssessmentsModal() {
+  const json = state.learning || {};
+  const active = json.assignments || [];
+  const submitted = json.assessments || [];
+  const actList = $('assessments-active-list');
+  const subList = $('assessments-submitted-list');
+
+  if (actList) {
+    if (!active.length) {
+      actList.innerHTML = '<div class="empty-state"><i class="fa-regular fa-folder-open"></i>No active assignments right now</div>';
+    } else {
+      actList.innerHTML = active.map((a, i) => lmAssignmentRow(a, i)).join('');
+      lmAttachDraftChips(active);
+    }
+  }
+
+  if (subList) {
+    if (!submitted.length) {
+      subList.innerHTML = '<div class="empty-state"><i class="fa-regular fa-clipboard"></i>No submitted assignments yet</div>';
+    } else {
+      subList.innerHTML = submitted.map(lmAssessmentRow).join('');
+    }
+  }
+}
 
 $('submit-skolo-password')?.addEventListener('click', async () => {
   const pass = $('skolo-custom-password').value.trim();
@@ -1751,8 +1893,10 @@ $('submit-skolo-password')?.addEventListener('click', async () => {
 
 function renderSemesterResults(results) {
   const cont = $('sem-results-container');
-  $('sem-results-loading').style.display = 'none';
-  $('marks-fetch-prompt').style.display = 'none';
+  const loading = $('sem-results-loading');
+  if (loading) loading.style.display = 'none';
+  const prompt = $('marks-fetch-prompt');
+  if (prompt) prompt.style.display = 'none';
   if (!results.length) { cont.innerHTML = '<div class="empty-state"><i class="fa-regular fa-folder-open"></i>No results published yet</div>'; return; }
   cont.innerHTML = results.map(r => {
     const status = String(r.status || 'Pass').toLowerCase();
@@ -1841,7 +1985,7 @@ function renderBunkMeter() {
   }
 }
 
-// What-If Calculator â€” same semantics as the original app:
+// What-If Calculator — same semantics as the original app:
 // Classes input takes priority; otherwise Days Ã— 6. Medical condonation lowers
 // the target to 65%. Warns with the exact number of classes needed to recover.
 function simulateWhatIf() {
@@ -1867,7 +2011,7 @@ function simulateWhatIf() {
 
   resEl.style.display = 'block';
   if (percentageAfterBunking >= targetPerc) {
-    resEl.innerHTML = `âœ… You can bunk! Overall will drop to <strong style="color:var(--success)">${percentageAfterBunking.toFixed(2)}%</strong>`;
+    resEl.innerHTML = `✅ You can bunk! Overall will drop to <strong style="color:var(--success)">${percentageAfterBunking.toFixed(2)}%</strong>`;
     resEl.style.borderColor = 'var(--success)';
   } else {
     const requiredToRecover = Math.max(0, Math.ceil((targetPerc / 100 * newHeld - o.attended) / (1 - targetPerc / 100)));
@@ -1878,7 +2022,7 @@ function simulateWhatIf() {
 
 function totalNeed(held, attended, req) {
   // Closed-form: min n such that (attended + n) / (held + n) >= req.
-  // (The old while-loop spun forever when attended was 0 â€” froze the tab.)
+  // (The old while-loop spun forever when attended was 0 — froze the tab.)
   if (!held || held <= 0) return 0;
   if (attended / held >= req) return 0;
   const need = Math.ceil((req * held - attended) / (1 - req));
@@ -1960,7 +2104,7 @@ function calcGPA() {
     const g = GPA_POINTS[r.querySelector('.gpa-grade').value] ?? 0;
     points += c * g; credits += c; counted++;
   });
-  const val = credits > 0 ? (points / credits).toFixed(2) : 'â€”';
+  const val = credits > 0 ? (points / credits).toFixed(2) : '—';
   const el = $('gpa-value'); if (el) el.textContent = val;
   const sub = $('gpa-sub'); if (sub) sub.textContent = credits > 0 ? `Based on ${counted} course(s), ${credits} credits` : 'Enter credits & grades';
 }
@@ -1974,7 +2118,7 @@ function calcCGPA() {
     if (!(sg >= 0 && sg <= 10) || c <= 0) return;
     weighted += sg * c; credits += c; counted++;
   });
-  const val = credits > 0 ? (weighted / credits).toFixed(2) : 'â€”';
+  const val = credits > 0 ? (weighted / credits).toFixed(2) : '—';
   const el = $('cgpa-value'); if (el) el.textContent = val;
   const sub = $('cgpa-sub'); if (sub) sub.textContent = credits > 0 ? `Cumulative of ${counted} semester(s), ${credits} credits` : 'Enter SGPA & credits';
 }
@@ -2030,7 +2174,7 @@ $('logout-btn')?.addEventListener('click', logout);
 $('booster-classes')?.addEventListener('input', updateBooster);
 $('booster-days')?.addEventListener('input', updateBooster);
 
-// Maintenance easter egg: tap the helmet â€” it grows, then BLASTS apart ðŸŽ‰
+// Maintenance easter egg: tap the helmet — it grows, then BLASTS apart ðŸŽ‰
 // Pop threshold is random (3â€“16 taps) and never shown. On pop, an animated
 // speech-bubble quote appears near the helmet.
 let _maintTaps = 0;
@@ -2038,7 +2182,7 @@ let _maintBlast = false;
 let _maintPopAt = 3 + Math.floor(Math.random() * 14); // 3â€“16 taps, random
 const MAINT_LINES = [
   'We\'re polishing everything to a mirror shine âœ¨',
-  'Almost there â€” building something great for you ðŸš€',
+  'Almost there — building something great for you ðŸš€',
   'Your patience is legendary. Keep going! ðŸ…',
   'Counting backwards from 3â€¦ 2â€¦ 1â€¦ still here ðŸ˜Œ',
   'Giving the servers a little coffee break â˜•',
@@ -2073,7 +2217,7 @@ $('maint-ico')?.addEventListener('click', () => {
       for (let i = 0; i < 14; i++) {
         const p = document.createElement('span');
         p.className = 'maint-blast';
-        p.textContent = ['âœ¦', 'âœ§', 'ðŸ”§', 'âš™ï¸', 'â–', 'Â·'][i % 6];
+        p.textContent = ['âœ¦', 'âœ§', 'ðŸ”§', 'âš™ï¸', 'â–', '·'][i % 6];
         p.style.setProperty('--ang', (i * 360 / 14) + 'deg');
         p.style.left = '50%';
         p.style.top = '50%';
@@ -2101,13 +2245,13 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModals(
 applyTheme(state.currentTheme);
 (async () => {
   const configPromise = loadAppConfig();
-  // Physically logged out â†’ stay on login (prefilled), never auto-restore
+  // Physically logged out → stay on login (prefilled), never auto-restore
   if (localStorage.getItem('campx_signed_out') === '1') {
     await configPromise;
     showScreen('login-screen');
     return;
   }
-  // Instant restore: saved session â†’ dashboard first, network later (no login flash)
+  // Instant restore: saved session → dashboard first, network later (no login flash)
   if (state.token && state.profile) {
     bootDashboard();
     if (loadCreds()) {
