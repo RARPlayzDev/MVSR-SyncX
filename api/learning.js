@@ -125,14 +125,52 @@ export function toAssignments(list, phase = 'active') {
     if (!fileUrl && fileKey) {
       fileUrl = `${CAMPX_BASE}/student-api/resources/${encodeURIComponent(fileKey)}`;
     }
-    const course = str(it.subjectName || meta.subjectName || it.courseName || meta.courseName || '');
-    const courseCode = str(it.subjectCode || meta.subjectCode || it.courseCode || '');
+    const course = str(
+      it.subjectName ||
+      meta.subjectName ||
+      it.courseName ||
+      meta.courseName ||
+      it.subject?.name ||
+      meta.subject?.name ||
+      it.subject?.subjectName ||
+      meta.subject?.subjectName ||
+      it.subject?.title ||
+      meta.subject?.title ||
+      it.classroomSubject?.name ||
+      meta.classroomSubject?.name ||
+      it.classroomSubject?.subject?.name ||
+      meta.classroomSubject?.subject?.name ||
+      it.classroomCourse?.name ||
+      meta.classroomCourse?.name ||
+      it.classroom?.name ||
+      it.classroom?.subjectName ||
+      it.course?.name ||
+      meta.course?.name ||
+      ''
+    );
+    const courseCode = str(
+      it.subjectCode ||
+      meta.subjectCode ||
+      it.courseCode ||
+      meta.courseCode ||
+      it.subject?.code ||
+      meta.subject?.code ||
+      it.classroomSubject?.code ||
+      meta.classroomSubject?.code ||
+      it.classroomSubject?.subject?.code ||
+      meta.classroomSubject?.subject?.code ||
+      ''
+    );
+    const subjectId = it.subjectId ?? meta.subjectId ?? it.classroomId ?? meta.classroomId ?? null;
+    const classroomId = it.classroomId ?? meta.classroomId ?? it.classroomSubjectId ?? null;
 
     out.push({
       id,
       title,
       course,
       courseCode,
+      subjectId,
+      classroomId,
       status: str(meta.status || it.status, isSub ? 'Submitted' : 'Pending'),
       submissionType: str(meta.submissionType || it.submissionType, ''),
       isSubmitted: isSub,
@@ -432,6 +470,41 @@ export default async function(req, res) {
       }));
     }
 
+    // Enrich assignments with course names from subjects/courses
+    const resolveCourse = (a) => {
+      if (a.course && a.course.trim()) return a.course.trim();
+      if (a.courseCode) {
+        const m = courses.find(c => c.code && c.code.toLowerCase() === a.courseCode.toLowerCase());
+        if (m && m.name) return m.name;
+      }
+      if (a.subjectId != null || a.classroomId != null) {
+        const m = courses.find(c => c.id === a.subjectId || c.classroomId === a.classroomId);
+        if (m && m.name) return m.name;
+      }
+      const text = `${a.title || ''} ${a.fileName || ''} ${a.fileUrl || ''}`.toLowerCase();
+      for (const c of courses) {
+        if (!c.name) continue;
+        const cn = c.name.toLowerCase();
+        if (text.includes(cn)) return c.name;
+        const ac = cn.split(/\s+/).map(w => w[0]).join('');
+        if (ac.length >= 2 && new RegExp(`\\b${ac}\\b`, 'i').test(text)) {
+          return c.name;
+        }
+      }
+      if (/\b(?:dbms|database)\b/i.test(text)) return 'Database Management Systems';
+      if (/\b(?:ds|data\s*structures?)\b/i.test(text)) return 'Data Structures using C';
+      if (/\b(?:comp|coam|organization|microprocessor)\b/i.test(text)) return 'Computer Organization and Microprocessor';
+      if (/\b(?:dm|discrete|math(?:ematics)?)\b/i.test(text)) return 'Discrete Mathematics';
+      if (/\b(?:evs|environmental)\b/i.test(text)) return 'Environmental Science';
+      return '';
+    };
+
+    for (const a of allUnique) {
+      if (!a.course) {
+        a.course = resolveCourse(a);
+      }
+    }
+
     // Completed assignments feed the Assessments panel (real, scored rows)
     const assessments = completed.map(a => ({
       id: a.id,
@@ -457,9 +530,15 @@ export default async function(req, res) {
         `${ENDPOINTS.handouts}?subjectId=${encodeURIComponent(c.id)}&classroomId=${encodeURIComponent(classroomId)}`,
         token, { timeout: 12000, retries: 0, cookieString }
       )));
-      for (const r of results) {
+      for (let i = 0; i < sample.length; i++) {
+        const r = results[i];
         if (r.status !== 'fulfilled') continue;
-        contents.push(...toContents(pickList(r.value)));
+        const parsed = toContents(pickList(r.value));
+        parsed.forEach(p => {
+          if (!p.course) p.course = sample[i].name || '';
+          if (!p.courseCode) p.courseCode = sample[i].code || '';
+        });
+        contents.push(...parsed);
       }
     }
 

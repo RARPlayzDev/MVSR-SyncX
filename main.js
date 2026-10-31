@@ -1551,15 +1551,31 @@ function lmAssessmentRow(a) {
     </div>`;
 }
 
+function viewMaterialPdf(url, key, name) {
+  let targetUrl = url;
+  if (!targetUrl && key) {
+    targetUrl = `https://api.campx.in/student-api/resources/${encodeURIComponent(key)}`;
+  }
+  if (!targetUrl || targetUrl === '#') {
+    toast('Document link not available directly. Please view on CampX portal.', false);
+    return;
+  }
+  openPdfViewer(targetUrl, name || 'Study Material');
+}
+window.viewMaterialPdf = viewMaterialPdf;
+
 function lmContentRow(c) {
-  const sub = [c.courseCode, c.type].filter(Boolean).join(' · ');
-  const hasUrl = Boolean(c.url && c.url !== '#' && c.url !== '');
-  const clickAttr = hasUrl ? `onclick="window.open('${escapeHtml(c.url)}', '_blank', 'noopener,noreferrer')"` : '';
+  const sub = [c.course || c.courseCode, c.type || 'Handout'].filter(Boolean).join(' · ');
+  const targetUrl = c.url || (c.fileKey || c.key ? `https://api.campx.in/student-api/resources/${encodeURIComponent(c.fileKey || c.key)}` : '');
+  const hasUrl = Boolean(targetUrl && targetUrl !== '#' && targetUrl !== '');
+  const escapedUrl = hasUrl ? escapeHtml(targetUrl).replace(/'/g, "\\'") : '';
+  const escapedTitle = escapeHtml(c.title || 'Study Material').replace(/'/g, "\\'");
+  const clickAttr = hasUrl ? `onclick="viewMaterialPdf('${escapedUrl}', null, '${escapedTitle}')"` : '';
   return `
-    <div class="bm-row" ${clickAttr} style="${hasUrl ? 'cursor:pointer' : ''}">
+    <div class="bm-row lm-content-item" ${clickAttr} style="${hasUrl ? 'cursor:pointer' : ''}">
       <div class="bm-row-top">
         <span><strong>${escapeHtml(c.title)}</strong><br><small class="sub">${escapeHtml(sub)}</small></span>
-        ${hasUrl ? '<i class="fa-solid fa-arrow-up-right-from-square" style="color:var(--accent);font-size:.85rem"></i>' : ''}
+        ${hasUrl ? '<span class="bm-chip" style="background:rgba(245,158,11,0.12);color:var(--accent);border:1px solid rgba(245,158,11,0.3);font-size:0.72rem;padding:3px 8px;border-radius:6px;display:inline-flex;align-items:center;gap:4px"><i class="fa-solid fa-file-pdf"></i> View PDF</span>' : ''}
       </div>
       ${c.updated ? `<div class="bm-row-sub"><span>${escapeHtml(lmDate(c.updated))}</span><span></span></div>` : ''}
     </div>`;
@@ -2484,6 +2500,9 @@ window.switchAssignmentsViewTab = switchAssignmentsViewTab;
 
 // Universal In-App PDF Viewer (Works on Android APK WebView & Desktop without any native app changes)
 function openPdfViewer(url, title = 'Document Viewer') {
+  if (url && url.startsWith('/') && !url.startsWith('//')) {
+    url = `https://api.campx.in${url}`;
+  }
   const m = $('pdf-viewer-modal');
   if (!m) {
     window.location.href = url;
@@ -2531,6 +2550,38 @@ function viewSubmissionPdf(url, key, name) {
 }
 window.viewSubmissionPdf = viewSubmissionPdf;
 
+function resolveAssignmentCourse(a) {
+  if (!a) return '';
+  if (a.course && typeof a.course === 'string' && a.course.trim()) return a.course.trim();
+  const courses = state.learning?.courses || state.attendance?.subjects || [];
+  if (a.courseCode) {
+    const code = a.courseCode.trim().toLowerCase();
+    const found = courses.find(c => (c.code || '').toLowerCase() === code);
+    if (found && (found.name || found.subject)) return found.name || found.subject;
+  }
+  const sid = a.subjectId ?? a.classroomId;
+  if (sid != null) {
+    const found = courses.find(c => c.id === sid || c.classroomId === sid);
+    if (found && (found.name || found.subject)) return found.name || found.subject;
+  }
+  const text = `${a.title || ''} ${a.fileName || ''} ${a.fileUrl || ''}`.toLowerCase();
+  for (const c of courses) {
+    const name = (c.name || c.subject || '').trim();
+    if (!name) continue;
+    const nLow = name.toLowerCase();
+    if (text.includes(nLow)) return name;
+    const ac = nLow.split(/\s+/).map(w => w[0]).join('');
+    if (ac.length >= 2 && new RegExp(`\\b${ac}\\b`, 'i').test(text)) return name;
+  }
+  if (/\b(?:dbms|database)\b/i.test(text)) return 'Database Management Systems';
+  if (/\b(?:ds|data\s*structures?)\b/i.test(text)) return 'Data Structures using C';
+  if (/\b(?:comp|coam|organization|microprocessor)\b/i.test(text)) return 'Computer Organization and Microprocessor';
+  if (/\b(?:dm|discrete|math(?:ematics)?)\b/i.test(text)) return 'Discrete Mathematics';
+  if (/\b(?:evs|environmental)\b/i.test(text)) return 'Environmental Science';
+  return a.courseCode || '';
+}
+window.resolveAssignmentCourse = resolveAssignmentCourse;
+
 function openAssignmentDetail(isSubmitted, index) {
   const list = isSubmitted ? (state._assignmentsList?.submitted || []) : (state._assignmentsList?.active || []);
   const a = list[index];
@@ -2550,6 +2601,12 @@ function openAssignmentDetail(isSubmitted, index) {
   }
   const titleEl = $('asm-detail-title');
   if (titleEl) titleEl.textContent = a.title || 'Assignment';
+  const courseEl = $('asm-detail-course');
+  const courseName = resolveAssignmentCourse(a);
+  if (courseEl) {
+    courseEl.textContent = courseName || a.courseCode || '';
+    courseEl.style.display = (courseName || a.courseCode) ? 'block' : 'none';
+  }
 
   const opensEl = $('asm-detail-opens');
   const dueEl = $('asm-detail-due');
@@ -2646,7 +2703,8 @@ function renderAssignmentsView() {
     } else {
       if (actEmpty) actEmpty.style.display = 'none';
       actList.innerHTML = active.map((a, i) => {
-        const sub = [a.course || a.courseCode, a.maxMarks ? `${a.maxMarks} marks` : ''].filter(Boolean).join(' · ');
+        const courseName = resolveAssignmentCourse(a);
+        const sub = [courseName || a.courseCode, a.maxMarks ? `${a.maxMarks} marks` : ''].filter(Boolean).join(' · ');
         return `
           <div class="asm-card" onclick="openAssignmentDetail(false, ${i})">
             <div class="asm-card-tags">
@@ -2669,8 +2727,9 @@ function renderAssignmentsView() {
     } else {
       if (subEmpty) subEmpty.style.display = 'none';
       subList.innerHTML = submitted.map((a, i) => {
+        const courseName = resolveAssignmentCourse(a);
         const marksStr = a.maxMarks ? `${a.maxMarks} marks` : (a.marks != null ? `${a.marks} marks` : '5 marks');
-        const sub = [a.course || a.courseCode, marksStr].filter(Boolean).join(' · ');
+        const sub = [courseName || a.courseCode, marksStr].filter(Boolean).join(' · ');
         return `
           <div class="asm-card" onclick="openAssignmentDetail(true, ${i})">
             <div class="asm-card-tags">
