@@ -2595,3 +2595,343 @@ input, select { font-family: inherit; }
   background: #f59e0b;
   color: #000;
 }
+
+
+/* ============================================================
+   Assessments View — Mobile-First Cards & Detail (Images 1, 2, 3)
+   ============================================================ */
+.asm-page-head h1.asm-main-heading {
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: -0.4px;
+}
+
+/* 1. Segmented Pill Tabs (To do / Past) */
+.asm-tabs-pill {
+  display: flex;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 9999px;
+  padding: 4px;
+  margin-bottom: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.asm-pill-btn {
+  flex: 1;
+  padding: 10px 18px;
+  border-radius: 9999px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  text-align: center;
+}
+.asm-pill-btn.active {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+/* 2. Assessment Cards List (Image 1) */
+.asm-cards-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.asm-card {
+  background: #111219;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 18px;
+  padding: 18px 20px;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  display: flex;
+  flex-direction: column;
+}
+.asm-card:hover {
+  background: #151722;
+  border-color: rgba(255, 255, 255, 0.15);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.asm-card:active {
+  transform: scale(0.99);
+}
+.asm-card-tags {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.asm-tag-type {
+  background: rgba(99, 102, 241, 0.16);
+  color: #818cf8;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  display: inline-block;
+}
+.asm-tag-submitted {
+  background: rgba(34, 197, 94, 0.16);
+  color: #4ade80;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  display: inline-block;
+}
+.asm-tag-active {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: 9999px;
+  display: inline-block;
+}
+.asm-card-title {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #f3f4f6;
+  margin: 0 0 6px 0;
+  letter-spacing: -0.2px;
+}
+.asm-card-sub {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  margin: 0;
+  font-weight: 500;
+}
+
+/* 3. Empty State (Image 2) */
+.asm-empty-wrapper {
+  text-align: center;
+  padding: 70px 20px 40px;
+  max-width: 380px;
+  margin: 0 auto;
+}
+.asm-book-illustration {
+  width: 76px;
+  height: 76px;
+  margin: 0 auto 22px auto;
+  background: linear-gradient(135deg, #6366f1 0%, #4338ca 100%);
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.1rem;
+  color: #ffffff;
+  box-shadow: 0 14px 32px rgba(99, 102, 241, 0.35);
+}
+.asm-empty-title {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #f3f4f6;
+  margin: 0 0 10px 0;
+  letter-spacing: -0.3px;
+}
+.asm-empty-text {
+  font-size: 0.88rem;
+  color: var(--text-dim);
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* 4. Assignment Detail View (Image 3) */
+.asm-detail-content {
+  padding-top: 6px;
+}
+.asm-detail-title {
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: #f3f4f6;
+  margin: 8px 0 20px 0;
+  letter-spacing: -0.4px;
+}
+.asm-meta-box {
+  background: #111219;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  padding: 6px 18px;
+  margin-bottom: 20px;
+}
+.asm-meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 4px;
+}
+.asm-meta-label {
+  font-size: 0.88rem;
+  color: var(--text-dim);
+  font-weight: 500;
+}
+.asm-meta-val {
+  font-size: 0.92rem;
+  color: #f3f4f6;
+  font-weight: 600;
+}
+.asm-meta-sep {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.asm-section-label {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #f3f4f6;
+  margin-bottom: 12px;
+}
+.asm-action-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: #111219;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 16px 18px;
+  margin-bottom: 12px;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.asm-action-card:hover {
+  background: #151722;
+  border-color: rgba(255, 255, 255, 0.16);
+  transform: translateY(-1.5px);
+}
+.asm-action-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+.asm-action-icon.ic-doc {
+  background: rgba(99, 102, 241, 0.15);
+  color: #818cf8;
+}
+.asm-action-icon.ic-pdf {
+  background: rgba(59, 130, 246, 0.15);
+  color: #60a5fa;
+}
+.asm-action-icon.ic-upload {
+  background: rgba(245, 158, 11, 0.15);
+  color: #f59e0b;
+}
+.asm-action-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.asm-action-info strong {
+  font-size: 0.96rem;
+  color: #f3f4f6;
+  font-weight: 700;
+}
+.asm-action-info small {
+  font-size: 0.78rem;
+  color: var(--text-dim);
+}
+.asm-action-arrow {
+  color: var(--text-faint);
+  font-size: 0.9rem;
+}
+.asm-remove-btn {
+  background: none;
+  border: none;
+  color: #f87171;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 10px 16px;
+  transition: opacity 0.2s;
+}
+.asm-remove-btn:hover {
+  opacity: 0.8;
+}
+
+/* 5. Universal In-App PDF Viewer Modal */
+.pdf-modal-card {
+  width: 95vw;
+  max-width: 920px;
+  height: 90vh;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #12131a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.8);
+}
+.pdf-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: #141620;
+}
+.pdf-modal-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.pdf-modal-body {
+  flex: 1;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #1a1a24;
+}
+.pdf-modal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  background: #0f1016;
+}
+.pdf-loader {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #161720;
+  z-index: 2;
+  transition: opacity 0.3s ease;
+}
+
+[data-theme="light"] .asm-tabs-pill {
+  background: rgba(0, 0, 0, 0.04);
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+[data-theme="light"] .asm-pill-btn.active {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+[data-theme="light"] .asm-card,
+[data-theme="light"] .asm-meta-box,
+[data-theme="light"] .asm-action-card {
+  background: #ffffff;
+  border-color: rgba(0, 0, 0, 0.08);
+}
+[data-theme="light"] .asm-card-title,
+[data-theme="light"] .asm-empty-title,
+[data-theme="light"] .asm-detail-title,
+[data-theme="light"] .asm-meta-val,
+[data-theme="light"] .asm-action-info strong {
+  color: #0f172a;
+}
+[data-theme="light"] .pdf-modal-card {
+  background: #ffffff;
+}

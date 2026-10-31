@@ -324,6 +324,8 @@ export default async function(req, res) {
       day: dayName,
       source,
       month: monthMap,
+      byDay: campx?.byDay || {},
+      subjectHistories: campx?.bySubject || {},
       exams: examsMap,
       isExam: !!(dateExams && dateExams.length),
       isModified: exceptions && exceptions.length > 0 && !(dateExams && dateExams.length) && Object.keys(basePeriods).length > 0

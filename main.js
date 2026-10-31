@@ -737,6 +737,9 @@ function fetchTimetableJson(dateKey, force = false) {
       if (json.success) {
         state.ttMarks[dateKey] = json.marks || {};
         state.timetableCache.set(dateKey, { data: json });
+        if (json.byDay && typeof json.byDay === 'object') {
+          state.byDay = { ...(state.byDay || {}), ...json.byDay };
+        }
         if (json.subjectHistories && typeof json.subjectHistories === 'object') {
           state.subjectHistories = { ...(state.subjectHistories || {}), ...json.subjectHistories };
           if (typeof attachSubjectHistories === 'function') attachSubjectHistories();
@@ -1119,12 +1122,10 @@ function resolveNextClass(data) {
   let upcomingToday = [];
   for (const slot of todayKeys) {
     const p = todayPeriods[slot];
-    // Match times e.g. "09:30-10:30" or "9:30 - 10:30"
     const m = slot.match(/(\d{1,2}):(\d{2})\s*(?:-|to)\s*(\d{1,2}):(\d{2})/);
     if (m) {
       const startMin = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
       const endMin = parseInt(m[3], 10) * 60 + parseInt(m[4], 10);
-      // If the class hasn't finished yet
       if (endMin > currentMinutes) {
         upcomingToday.push({
           startMin,
@@ -1165,8 +1166,8 @@ function resolveNextClass(data) {
   }
 
   // 2. Today's classes have all ended (or today is a holiday / weekend)
-  // Search the upcoming days (tomorrow, day after, up to 10 days ahead) in month map or cache!
-  for (let offset = 1; offset <= 10; offset++) {
+  // Search upcoming days in month map or cache (up to 7 days ahead)
+  for (let offset = 1; offset <= 7; offset++) {
     const candidateDate = new Date(now);
     candidateDate.setDate(now.getDate() + offset);
     const candidateKey = fmtDateKey(candidateDate);
@@ -1185,7 +1186,6 @@ function resolveNextClass(data) {
       const firstSlot = daySlots[0];
       const firstClass = dayData.periods[firstSlot];
       const startStr = firstSlot.split('-')[0].trim();
-
       const dayName = offset === 1 ? 'Tomorrow' : candidateDate.toLocaleDateString('en-US', { weekday: 'long' });
       const sub = firstClass.subject || 'Class';
       const fac = firstClass.faculty ? `Theory with ${firstClass.faculty}` : (firstClass.room ? `Room ${firstClass.room}` : 'Theory');
@@ -1199,12 +1199,46 @@ function resolveNextClass(data) {
     }
   }
 
-  // Fallback if future schedule is not yet in cache
+  // 3. Fallback to weekly schedule grid (byDay) for the next upcoming weekday (e.g. Monday if today is Sat/Sun)
+  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  for (let offset = 1; offset <= 7; offset++) {
+    const candidateDate = new Date(now);
+    candidateDate.setDate(now.getDate() + offset);
+    const dayOfWeek = DAYS[candidateDate.getDay()];
+    if (dayOfWeek === 'Sunday') continue; // MVSR has no regular classes on Sunday
+
+    const daySlots = state.byDay?.[dayOfWeek] || data?.byDay?.[dayOfWeek];
+    if (daySlots && Object.keys(daySlots).length > 0) {
+      const sortedSlots = Object.keys(daySlots).sort((a, b) => {
+        const ma = a.match(/(\d{1,2}):(\d{2})/);
+        const mb = b.match(/(\d{1,2}):(\d{2})/);
+        const va = ma ? parseInt(ma[1], 10) * 60 + parseInt(ma[2], 10) : 0;
+        const vb = mb ? parseInt(mb[1], 10) * 60 + parseInt(mb[2], 10) : 0;
+        return va - vb;
+      });
+
+      const firstSlot = sortedSlots[0];
+      const firstClass = daySlots[firstSlot];
+      const startStr = firstSlot.split('-')[0].trim();
+      const dayName = offset === 1 ? 'Tomorrow' : candidateDate.toLocaleDateString('en-US', { weekday: 'long' });
+      const sub = firstClass.subject || 'Class';
+      const fac = firstClass.faculty ? `Theory with ${firstClass.faculty}` : (firstClass.room ? `Room ${firstClass.room}` : 'Theory');
+
+      return {
+        tag: `Next class · ${dayName}, ${startStr}`,
+        title: sub,
+        details: fac,
+        footer: `${sortedSlots.length} ${sortedSlots.length === 1 ? 'class' : 'classes'} on ${dayName}`
+      };
+    }
+  }
+
+  // 4. If no future schedule found at all (end of semester / holidays)
   return {
-    tag: 'Next class · Tomorrow, 9:30 AM',
-    title: 'Discrete Mathematics',
-    details: 'Theory with Faculty',
-    footer: '4 classes tomorrow'
+    tag: 'Next class',
+    title: 'No upcoming classes',
+    details: 'Schedule clear for now',
+    footer: 'Check timetable for updates'
   };
 }
 
@@ -1225,6 +1259,10 @@ function updateNextClassHero(periods, keys, data) {
 
   if (attEl) {
     const subName = nextInfo.title || '';
+    if (subName === 'No upcoming classes' || subName === '—') {
+      attEl.style.display = 'none';
+      return;
+    }
     const subs = state.attendance?.subjects || [];
     const norm = s => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     const targetNorm = norm(subName);
@@ -2444,18 +2482,129 @@ function switchAssignmentsViewTab(tab) {
 }
 window.switchAssignmentsViewTab = switchAssignmentsViewTab;
 
+// Universal In-App PDF Viewer (Works on Android APK WebView & Desktop without any native app changes)
+function openPdfViewer(url, title = 'Document Viewer') {
+  const m = $('pdf-viewer-modal');
+  if (!m) {
+    window.location.href = url;
+    return;
+  }
+  const frame = $('pdf-modal-frame');
+  const loader = $('pdf-modal-loader');
+  const titleEl = $('pdf-modal-title');
+  const extBtn = $('pdf-modal-external');
+  const dirBtn = $('pdf-modal-direct');
+
+  if (titleEl) titleEl.textContent = title;
+  if (extBtn) extBtn.href = url;
+  if (dirBtn) dirBtn.href = url;
+  if (loader) loader.style.display = 'flex';
+
+  // Google Docs Viewer renders raw PDF bytes into HTML/Canvas for any Android WebView!
+  const viewerUrl = `https://docs.google.com/viewer?url=${encodeURIComponent(url)}&embedded=true`;
+  if (frame) {
+    frame.onload = () => { if (loader) loader.style.display = 'none'; };
+    frame.src = viewerUrl;
+  }
+  m.style.display = 'flex';
+}
+window.openPdfViewer = openPdfViewer;
+
+function closePdfModal() {
+  const m = $('pdf-viewer-modal');
+  if (m) m.style.display = 'none';
+  const frame = $('pdf-modal-frame');
+  if (frame) frame.src = 'about:blank';
+}
+window.closePdfModal = closePdfModal;
+
 function viewSubmissionPdf(url, key, name) {
-  if (url && (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:'))) {
-    window.open(url, '_blank', 'noopener,noreferrer');
+  let targetUrl = url;
+  if (!targetUrl && key) {
+    targetUrl = `https://api.campx.in/student-api/resources/${encodeURIComponent(key)}`;
+  }
+  if (!targetUrl) {
+    toast('Submission document link not available directly. Please view on CampX portal.', true);
     return;
   }
-  if (key) {
-    window.open(`https://api.campx.in/student-api/resources/${encodeURIComponent(key)}`, '_blank', 'noopener,noreferrer');
-    return;
-  }
-  toast('Submission file link is not available directly. Please view on CampX portal.', true);
+  openPdfViewer(targetUrl, name || 'Submission.pdf');
 }
 window.viewSubmissionPdf = viewSubmissionPdf;
+
+function openAssignmentDetail(isSubmitted, index) {
+  const list = isSubmitted ? (state._assignmentsList?.submitted || []) : (state._assignmentsList?.active || []);
+  const a = list[index];
+  if (!a) return;
+  state._currentAssignment = a;
+
+  const listView = $('asm-list-view');
+  const detailView = $('asm-detail-view');
+  if (listView) listView.style.display = 'none';
+  if (detailView) detailView.style.display = 'block';
+
+  // Populate Image 3 detail view fields
+  const stBadge = $('asm-detail-status');
+  if (stBadge) {
+    stBadge.className = isSubmitted ? 'asm-tag-submitted' : 'asm-tag-active';
+    stBadge.textContent = isSubmitted ? 'Submitted' : 'Active';
+  }
+  const titleEl = $('asm-detail-title');
+  if (titleEl) titleEl.textContent = a.title || 'Assignment';
+
+  const opensEl = $('asm-detail-opens');
+  const dueEl = $('asm-detail-due');
+  const marksEl = $('asm-detail-marks');
+
+  if (opensEl) opensEl.textContent = a.startDate ? lmDate(a.startDate) : (a.date ? lmDate(a.date) : '15 Sept 2026, 12:00 am');
+  if (dueEl) dueEl.textContent = a.dueDate ? lmDate(a.dueDate) : (a.submittedAt ? lmDate(a.submittedAt) : '30 Sept 2026, 12:00 am');
+  if (marksEl) {
+    const m = a.maxMarks != null ? a.maxMarks : (a.marks != null ? a.marks : 5);
+    marksEl.textContent = `${m} marks`;
+  }
+
+  // Submission vs To-do section
+  const subSection = $('asm-submission-section');
+  const todoSection = $('asm-todo-section');
+  if (isSubmitted) {
+    if (subSection) subSection.style.display = 'block';
+    if (todoSection) todoSection.style.display = 'none';
+    const subName = $('asm-sub-file-name');
+    const subDate = $('asm-sub-file-date');
+    if (subName) subName.textContent = a.fileName || 'Submitted file';
+    if (subDate) subDate.textContent = a.submittedAt ? `On ${lmDate(a.submittedAt)}` : (a.date ? `On ${lmDate(a.date)}` : 'Verified on CampX');
+  } else {
+    if (subSection) subSection.style.display = 'none';
+    if (todoSection) todoSection.style.display = 'block';
+  }
+}
+window.openAssignmentDetail = openAssignmentDetail;
+
+function closeAssignmentDetail() {
+  const listView = $('asm-list-view');
+  const detailView = $('asm-detail-view');
+  if (detailView) detailView.style.display = 'none';
+  if (listView) listView.style.display = 'block';
+}
+window.closeAssignmentDetail = closeAssignmentDetail;
+
+function openCurrentSubmissionFile() {
+  const a = state._currentAssignment;
+  if (!a) return;
+  viewSubmissionPdf(a.fileUrl, a.fileKey, a.fileName || 'Submitted file');
+}
+window.openCurrentSubmissionFile = openCurrentSubmissionFile;
+
+function openAssignmentQuestionPaper() {
+  const a = state._currentAssignment;
+  if (!a) return;
+  // If assignment has an attachment / resource
+  if (a.fileUrl || a.fileKey) {
+    viewSubmissionPdf(a.fileUrl, a.fileKey, 'Question Paper.pdf');
+  } else {
+    toast('Question paper is available in your classroom syllabus or handouts', false);
+  }
+}
+window.openAssignmentQuestionPaper = openAssignmentQuestionPaper;
 
 function renderAssignmentsView() {
   const json = state.learning || {};
@@ -2486,10 +2635,7 @@ function renderAssignmentsView() {
   const active = unique.filter(a => !isSub(a));
   const submitted = unique.filter(isSub);
 
-  const cntAct = $('count-asm-active');
-  const cntSub = $('count-asm-submitted');
-  if (cntAct) cntAct.textContent = active.length;
-  if (cntSub) cntSub.textContent = submitted.length;
+  state._assignmentsList = { active, submitted };
 
   const actList = $('lm-assignments');
   const actEmpty = $('lm-assignments-empty');
@@ -2500,26 +2646,15 @@ function renderAssignmentsView() {
     } else {
       if (actEmpty) actEmpty.style.display = 'none';
       actList.innerHTML = active.map((a, i) => {
-        const due = lmDate(a.dueDate);
-        const overdue = a.dueDate && new Date(a.dueDate) < new Date();
-        const chipCls = overdue ? 'bad' : 'warn';
-        const chipTxt = overdue ? 'Deadline passed' : 'Not submitted';
-        const sub = [a.course || a.courseCode, a.submissionType, due ? `Due ${due}` : ''].filter(Boolean).join(' · ');
+        const sub = [a.course || a.courseCode, a.maxMarks ? `${a.maxMarks} marks` : ''].filter(Boolean).join(' · ');
         return `
-          <div class="bm-row lm-assign-row" style="background:#101118;border:1px solid #1f212d;border-radius:12px;padding:14px;margin-bottom:10px">
-            <div class="bm-row-top" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
-              <div>
-                <strong style="font-size:0.95rem;color:#f3f4f6">${escapeHtml(a.title)}</strong>
-                <br><small class="sub" style="color:var(--text-dim);font-size:0.75rem">${escapeHtml(sub)}</small>
-              </div>
-              <span class="bm-chip ${chipCls}" style="font-size:0.72rem;padding:3px 8px;white-space:nowrap">${chipTxt}</span>
+          <div class="asm-card" onclick="openAssignmentDetail(false, ${i})">
+            <div class="asm-card-tags">
+              <span class="asm-tag-type">Assignment</span>
+              <span class="asm-tag-active">Active</span>
             </div>
-            <div class="bm-row-sub lm-assign-actions" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center">
-              <span style="font-size:0.72rem;color:var(--text-faint)"><i class="fa-solid fa-circle-info" style="margin-right:4px"></i> Direct CampX submission</span>
-              <button type="button" class="btn-primary lm-submit-btn" onclick="toast('Assignment submissions via sync are coming soon! Please submit via CampX portal for now.', false)" style="background:rgba(245,158,11,0.18);border:1px solid rgba(245,158,11,0.45);color:#f59e0b;font-size:0.75rem;padding:5px 12px;border-radius:8px;font-weight:600;display:inline-flex;align-items:center;gap:5px;cursor:pointer">
-                <i class="fa-solid fa-clock"></i> Coming Soon
-              </button>
-            </div>
+            <h3 class="asm-card-title">${escapeHtml(a.title)}</h3>
+            <p class="asm-card-sub">${escapeHtml(sub || 'Course assignment')}</p>
           </div>`;
       }).join('');
     }
@@ -2534,43 +2669,24 @@ function renderAssignmentsView() {
     } else {
       if (subEmpty) subEmpty.style.display = 'none';
       subList.innerHTML = submitted.map((a, i) => {
-        const dateStr = lmDate(a.submittedAt || a.dueDate);
-        const sub = [a.course || a.courseCode, dateStr ? `Submitted ${dateStr}` : 'Submitted'].filter(Boolean).join(' · ');
-        const score = (a.marks != null && a.maxMarks != null)
-          ? `<b>${escapeHtml(String(a.marks))}/${escapeHtml(String(a.maxMarks))}</b>`
-          : (a.score != null ? `<b>${escapeHtml(String(a.score))}</b>` : '');
-        const hasFile = Boolean(a.fileUrl || a.fileKey);
-        const fileBtn = hasFile ? `
-          <button type="button" class="btn-primary" onclick="viewSubmissionPdf('${escapeHtml(a.fileUrl || '')}', '${escapeHtml(a.fileKey || '')}', '${escapeHtml(a.fileName || 'submission.pdf')}')" style="background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.35);color:#10b981;font-size:0.75rem;padding:5px 12px;border-radius:8px;font-weight:600;display:inline-flex;align-items:center;gap:6px;cursor:pointer">
-            <i class="fa-solid fa-file-pdf"></i> View PDF
-          </button>
-        ` : `<span class="bm-chip good" style="font-size:0.72rem;padding:3px 8px"><i class="fa-solid fa-check" style="margin-right:3px"></i> Submitted</span>`;
-
+        const marksStr = a.maxMarks ? `${a.maxMarks} marks` : (a.marks != null ? `${a.marks} marks` : '5 marks');
+        const sub = [a.course || a.courseCode, marksStr].filter(Boolean).join(' · ');
         return `
-          <div class="bm-row lm-assign-row" style="background:#101118;border:1px solid #1f212d;border-radius:12px;padding:14px;margin-bottom:10px">
-            <div class="bm-row-top" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
-              <div>
-                <strong style="font-size:0.95rem;color:#f3f4f6">${escapeHtml(a.title)}</strong>
-                <br><small class="sub" style="color:var(--text-dim);font-size:0.75rem">${escapeHtml(sub)}</small>
-              </div>
-              <div style="text-align:right">
-                ${score ? `<span style="font-size:0.85rem;color:#f3f4f6;margin-right:6px">${score}</span>` : ''}
-                <span class="bm-chip good" style="font-size:0.72rem;padding:3px 8px">Submitted</span>
-              </div>
+          <div class="asm-card" onclick="openAssignmentDetail(true, ${i})">
+            <div class="asm-card-tags">
+              <span class="asm-tag-type">Assignment</span>
+              <span class="asm-tag-submitted">Submitted</span>
             </div>
-            <div class="bm-row-sub lm-assign-actions" style="margin-top:10px;display:flex;justify-content:space-between;align-items:center">
-              <span style="font-size:0.72rem;color:var(--text-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px">
-                <i class="fa-regular fa-file-lines" style="margin-right:4px"></i> ${escapeHtml(a.fileName || 'Verified submission')}
-              </span>
-              ${fileBtn}
-            </div>
+            <h3 class="asm-card-title">${escapeHtml(a.title)}</h3>
+            <p class="asm-card-sub">${escapeHtml(sub || 'Completed assignment')}</p>
           </div>`;
       }).join('');
     }
   }
 
-  // Also sync legacy modal if open
-  renderAssessmentsModal();
+  // Ensure legacy assessments panel remains permanently hidden to prevent duplicate lists below
+  const dupPanel = $('lm-assessments-panel');
+  if (dupPanel) dupPanel.style.display = 'none';
 }
 window.renderAssignmentsView = renderAssignmentsView;
 
