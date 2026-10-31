@@ -3226,3 +3226,62 @@ applyTheme(state.currentTheme);
     showScreen('login-screen');
   }
 })();
+
+// ==================== PROGRESSIVE WEB APP (PWA) ====================
+if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch((err) => {
+      console.warn('[PWA] Service worker registration error:', err);
+    });
+  });
+}
+
+let _pwaDeferredPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  _pwaDeferredPrompt = e;
+  const pwaBtn = $('btn-pwa-install');
+  if (pwaBtn) pwaBtn.style.display = 'block';
+});
+
+window.addEventListener('appinstalled', () => {
+  _pwaDeferredPrompt = null;
+  const pwaBtn = $('btn-pwa-install');
+  if (pwaBtn) {
+    pwaBtn.innerHTML = '<i class="fa-solid fa-circle-check" style="color:#22c55e"></i> Running as PWA App';
+    pwaBtn.onclick = null;
+  }
+  toast('MVSR Sync installed to your home screen! 🎉', false);
+});
+
+function installPwaApp() {
+  if (_pwaDeferredPrompt) {
+    _pwaDeferredPrompt.prompt();
+    _pwaDeferredPrompt.userChoice.then((choice) => {
+      if (choice.outcome === 'accepted') {
+        toast('Installing MVSR Sync...', false);
+      }
+      _pwaDeferredPrompt = null;
+    });
+  } else {
+    const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    if (isIos) {
+      toast('To install on iPhone/iPad: tap the Share button in Safari, then tap "Add to Home Screen" 📲', false);
+    } else {
+      toast('To install: tap the 3 dots menu in your browser, then tap "Add to Home Screen" / "Install App" 📲', false);
+    }
+  }
+}
+window.installPwaApp = installPwaApp;
+
+try {
+  if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) {
+    window.addEventListener('DOMContentLoaded', () => {
+      const pwaBtn = $('btn-pwa-install');
+      if (pwaBtn) {
+        pwaBtn.innerHTML = '<i class="fa-solid fa-circle-check" style="color:#22c55e"></i> Installed (Standalone)';
+        pwaBtn.onclick = null;
+      }
+    });
+  }
+} catch (_) {}

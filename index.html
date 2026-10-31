@@ -6,6 +6,12 @@
     <title>MVSR Sync — CampX Edition</title>
     <meta name="description" content="The premium academic companion for MVSR Engineering College — powered by CampX.">
     <meta name="theme-color" content="#07070d">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="MVSR Sync">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <script>
         // Pre-paint: if a saved session exists, never flash the login screen
         try {
@@ -736,6 +742,7 @@
                     </div>
                     <div class="panel glass">
                         <div class="panel-head"><h3><i class="fa-solid fa-user-gear"></i> Settings</h3></div>
+                        <button class="profile-action" id="btn-pwa-install" onclick="installPwaApp()" style="margin-bottom:8px;color:var(--accent);border-color:rgba(245,158,11,0.25)"><i class="fa-solid fa-mobile-screen"></i> Install App on Home Screen</button>
                         <button class="profile-action" onclick="logout()"><i class="fa-solid fa-right-from-bracket"></i> Log out</button>
                     </div>
                 </div>
