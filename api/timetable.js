@@ -41,9 +41,9 @@ function normalizeCampxSessions(raw) {
   const b = raw?.data ?? raw;
   const entries = Array.isArray(b) ? b
     : Array.isArray(b?.sessions) ? b.sessions
-    : Array.isArray(b?.data) ? b.data
-    : Array.isArray(b?.timetables) ? b.timetables
-    : null;
+      : Array.isArray(b?.data) ? b.data
+        : Array.isArray(b?.timetables) ? b.timetables
+          : null;
   if (!entries) return null;
 
   const byDate = {}, byDay = {}, bySubject = {};
@@ -96,7 +96,7 @@ function normalizeCampxSessions(raw) {
   return (Object.keys(byDate).length || Object.keys(byDay).length) ? { byDate, byDay, bySubject } : null;
 }
 
-export default async function(req, res) {
+export default async function (req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS');
   res.setHeader('Access-Control-Allow-Credentials', true);
@@ -194,7 +194,7 @@ export default async function(req, res) {
     const holiday = holidayFor(dateStr);
     if (holiday) {
       return res.status(200).json({
-      subjectHistories: campx?.bySubject || {},
+        subjectHistories: campx?.bySubject || {},
         success: true,
         isHoliday: true,
         description: holiday.title,
