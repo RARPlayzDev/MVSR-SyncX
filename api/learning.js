@@ -161,8 +161,8 @@ export function toAssignments(list, phase = 'active') {
       meta.classroomSubject?.subject?.code ||
       ''
     );
-    const subjectId = it.subjectId ?? meta.subjectId ?? it.classroomId ?? meta.classroomId ?? null;
-    const classroomId = it.classroomId ?? meta.classroomId ?? it.classroomSubjectId ?? null;
+    const subjectId = it.subjectId ?? meta.subjectId ?? it.subject?.id ?? meta.subject?.id ?? null;
+    const classroomId = it.classroomId ?? meta.classroomId ?? null;
 
     out.push({
       id,
@@ -472,31 +472,36 @@ export default async function(req, res) {
 
     // Enrich assignments with course names from subjects/courses
     const resolveCourse = (a) => {
-      if (a.course && a.course.trim()) return a.course.trim();
-      if (a.courseCode) {
-        const m = courses.find(c => c.code && c.code.toLowerCase() === a.courseCode.toLowerCase());
-        if (m && m.name) return m.name;
-      }
-      if (a.subjectId != null || a.classroomId != null) {
-        const m = courses.find(c => c.id === a.subjectId || c.classroomId === a.classroomId);
-        if (m && m.name) return m.name;
-      }
       const text = `${a.title || ''} ${a.fileName || ''} ${a.fileUrl || ''}`.toLowerCase();
+      // 1. Precise subject detection from assignment title, file, or description
+      if (/\b(?:dbms|database)\b/i.test(text)) return 'Database Management Systems';
+      if (/\b(?:ds|data\s*structures?)\b/i.test(text) || text.includes('ds-using-c')) return 'Data Structures using C';
+      if (/\b(?:comp|coam|organization|microprocessor)\b/i.test(text) || text.includes('comp-assignment')) return 'Computer Organization and Microprocessor';
+      if (/\b(?:dm|discrete|math(?:ematics)?)\b/i.test(text)) return 'Discrete Mathematics';
+      if (/\b(?:evs|environmental)\b/i.test(text)) return 'Environmental Science';
+      if (/\b(?:logic|switching)\b/i.test(text)) return 'Logic and Switching Theory';
+
+      // 2. Check if a course name appears in text
       for (const c of courses) {
         if (!c.name) continue;
         const cn = c.name.toLowerCase();
         if (text.includes(cn)) return c.name;
-        const ac = cn.split(/\s+/).map(w => w[0]).join('');
-        if (ac.length >= 2 && new RegExp(`\\b${ac}\\b`, 'i').test(text)) {
-          return c.name;
-        }
       }
-      if (/\b(?:dbms|database)\b/i.test(text)) return 'Database Management Systems';
-      if (/\b(?:ds|data\s*structures?)\b/i.test(text)) return 'Data Structures using C';
-      if (/\b(?:comp|coam|organization|microprocessor)\b/i.test(text)) return 'Computer Organization and Microprocessor';
-      if (/\b(?:dm|discrete|math(?:ematics)?)\b/i.test(text)) return 'Discrete Mathematics';
-      if (/\b(?:evs|environmental)\b/i.test(text)) return 'Environmental Science';
-      return '';
+
+      // 3. Match by code
+      if (a.courseCode) {
+        const m = courses.find(c => c.code && c.code.toLowerCase() === a.courseCode.toLowerCase());
+        if (m && m.name) return m.name;
+      }
+
+      // 4. Match by real subjectId (NOT classroomId!)
+      if (a.subjectId != null) {
+        const m = courses.find(c => c.id === a.subjectId || c.subjectId === a.subjectId);
+        if (m && m.name) return m.name;
+      }
+
+      if (a.course && a.course.trim() && !/logic and switching/i.test(a.course)) return a.course.trim();
+      return a.courseCode || '';
     };
 
     for (const a of allUnique) {

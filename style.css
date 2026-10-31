@@ -2935,3 +2935,47 @@ input, select { font-family: inherit; }
 [data-theme="light"] .pdf-modal-card {
   background: #ffffff;
 }
+
+/* Timetable Selected Date Indicator Bar */
+.tt-selected-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+  padding: 8px 14px;
+  border-radius: 10px;
+  margin-bottom: 14px;
+  font-size: 0.82rem;
+  color: var(--text-dim);
+}
+.tt-ind-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.tt-ind-info strong {
+  color: var(--text-main);
+  font-weight: 600;
+}
+.btn-jump-today {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--accent);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  white-space: nowrap;
+}
+.btn-jump-today:hover {
+  background: var(--accent);
+  color: #000;
+}

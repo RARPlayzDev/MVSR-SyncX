@@ -54,7 +54,10 @@ function normalizeCampxSessions(raw) {
     const end = String(s.toTime || s.endTime || s.end_time || '').slice(0, 5);
     const subject = s.subject?.name || s.subjectName || s.courseName || (typeof s.subject === 'string' ? s.subject : '') || '—';
     const rawSt = s.studentAttendance?.status ?? s.studentAttendance ?? s.attendanceStatus;
-    const status = statusOf(rawSt);
+    const todayStr = new Date().toISOString().slice(0, 10);
+    // Never mark future dates as attended/conducted!
+    const isFuture = dateStr > todayStr;
+    const status = isFuture ? null : statusOf(rawSt);
     const item = {
       slot: (start && end) ? `${start}-${end}` : (s.timeSlot || s.slot || `Period ${s.periodNo ?? '?'}`),
       subject,
@@ -66,14 +69,15 @@ function normalizeCampxSessions(raw) {
 
     (byDate[dateStr] = byDate[dateStr] || []).push(item);
 
-    if (subject && subject !== '—') {
+    // Only record in subject attendance history if attendance was ACTUALLY marked by faculty!
+    if (subject && subject !== '—' && (status === 'present' || status === 'absent')) {
       const k = normKey(subject);
       (bySubject[k] = bySubject[k] || []).push({
         date: dateStr,
         time: item.slot,
         room: item.room,
         faculty: item.faculty,
-        status: status === 'present' ? 'P' : status === 'absent' ? 'A' : (status || 'P')
+        status: status === 'present' ? 'P' : 'A'
       });
     }
 
@@ -243,7 +247,7 @@ export default async function (req, res) {
             periods = {};
             for (const it of daySessions) {
               periods[it.slot] = { subject: it.subject, room: it.room, faculty: it.faculty, status: it.status };
-              if (it.status) mk[normKey(it.subject)] = it.status;
+              if (it.status === 'present' || it.status === 'absent') mk[normKey(it.subject)] = it.status;
             }
             if (ds === dateStr) { basePeriods = periods; marks = mk; source = 'campx'; }
           } else if (campx.byDay[wdName] && Object.keys(campx.byDay[wdName]).length) {

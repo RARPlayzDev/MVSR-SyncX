@@ -702,28 +702,58 @@ function fmtDateKey(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+function jumpToToday() {
+  state.selectedDate = new Date();
+  buildDateSlider();
+  loadTimetable();
+}
+window.jumpToToday = jumpToToday;
+
 function buildDateSlider() {
   const slider = $('date-slider');
   if (!slider) return;
   const today = new Date();
+  const todayKey = fmtDateKey(today);
+  const selKey = fmtDateKey(state.selectedDate || today);
   slider.innerHTML = '';
-  for (let i = -3; i <= 6; i++) {
+
+  // Determine date slider window:
+  // If selectedDate is far from today (selected from calendar), center around selectedDate
+  const selTime = (state.selectedDate || today).getTime();
+  const todayTime = today.getTime();
+  const dayDiff = Math.round((selTime - todayTime) / 86400000);
+
+  let startOffset = -3;
+  let endOffset = 6;
+  if (dayDiff < -3 || dayDiff > 6) {
+    startOffset = dayDiff - 3;
+    endOffset = dayDiff + 3;
+  }
+
+  for (let i = startOffset; i <= endOffset; i++) {
     const d = new Date(today);
     d.setDate(today.getDate() + i);
+    const chipKey = fmtDateKey(d);
+    const isToday = chipKey === todayKey;
+    const isSelected = chipKey === selKey;
+
     const chip = document.createElement('div');
-    const isToday = i === 0;
-    chip.className = 'date-chip' + (isToday ? ' active' : '');
+    chip.className = 'date-chip' + (isSelected ? ' active' : '') + (isToday ? ' is-today' : '');
     chip.innerHTML = `
       <small>${isToday ? 'Today' : DAY_SHORT[d.getDay()]}</small>
       <strong>${d.getDate()}</strong>
       <span>${MONTH_SHORT[d.getMonth()]}</span>`;
     chip.onclick = () => {
       state.selectedDate = d;
-      document.querySelectorAll('.date-chip').forEach(c => c.classList.remove('active'));
-      chip.classList.add('active');
+      buildDateSlider();
       loadTimetable();
     };
     slider.appendChild(chip);
+    if (isSelected) {
+      setTimeout(() => {
+        try { chip.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); } catch (_) {}
+      }, 50);
+    }
   }
 }
 
@@ -866,13 +896,32 @@ function buildAttendanceIndex() {
   return idx;
 }
 function attendanceBadge(dateKey, subjectName, slot) {
-  // Prefer CampX-native marks from the timetable endpoint (authoritative),
-  // fall back to the attendance-history index
+  const todayKey = fmtDateKey(new Date());
+  // If viewing a future date, no class has been conducted yet!
+  if (dateKey > todayKey) {
+    return '<span class="att-mark" title="Upcoming class"><i class="fa-solid fa-minus"></i></span>';
+  }
+
+  // If viewing today, check if the slot has passed
+  if (dateKey === todayKey && slot) {
+    const m = String(slot).match(/(\d{1,2}):(\d{2})\s*(?:-|to)\s*(\d{1,2}):(\d{2})/);
+    if (m) {
+      const now = new Date();
+      const curMin = now.getHours() * 60 + now.getMinutes();
+      const endMin = parseInt(m[3], 10) * 60 + parseInt(m[4], 10);
+      // Class has not ended yet
+      if (curMin < endMin) {
+        return '<span class="att-mark" title="Scheduled / Class not conducted yet"><i class="fa-regular fa-clock" style="color:var(--text-faint);font-size:0.8rem"></i></span>';
+      }
+    }
+  }
+
+  // Look up confirmed marks from CampX
   const fromTT = (state.ttMarks?.[dateKey] || {})[normSub(subjectName)];
   const st = fromTT || (buildAttendanceIndex()[dateKey] || {})[normSub(subjectName)];
   if (st === 'present') return '<span class="att-mark att-present" title="Present"><i class="fa-solid fa-circle-check"></i></span>';
   if (st === 'absent') return '<span class="att-mark att-absent" title="Absent"><i class="fa-solid fa-circle-xmark"></i></span>';
-  return '<span class="att-mark" title="No class held / no record"><i class="fa-solid fa-minus"></i></span>';
+  return '<span class="att-mark" title="No class held / no attendance taken"><i class="fa-solid fa-minus"></i></span>';
 }
 
 // ---------- Holiday calendar modal ----------
@@ -1387,19 +1436,23 @@ async function openSubjectHistory(idx) {
       </div>`;
 
     const items = hist.map(h => {
-      const isPresent = String(h.status || 'P').toLowerCase() === 'p' || String(h.status).toLowerCase() === 'present';
+      const rawStatus = (h.status || '').toString().toLowerCase();
+      const isPresent = rawStatus === 'p' || rawStatus === 'present';
+      const isAbsent = rawStatus === 'a' || rawStatus === 'absent';
       const dObj = new Date(h.date + 'T00:00:00');
       const dateLabel = isNaN(dObj) ? h.date : dObj.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+      const statusBadge = isPresent
+        ? `<span class="status p" style="display:inline-flex;align-items:center;gap:4px"><i class="fa-solid fa-check"></i> Present</span>`
+        : isAbsent
+          ? `<span class="status a" style="display:inline-flex;align-items:center;gap:4px"><i class="fa-solid fa-xmark"></i> Absent</span>`
+          : `<span class="status" style="display:inline-flex;align-items:center;gap:4px;color:var(--text-faint)"><i class="fa-regular fa-clock"></i> Scheduled</span>`;
       return `
         <div class="history-item">
           <div>
             <strong style="color:#f3f4f6">${escapeHtml(dateLabel)}</strong>
             ${h.time ? `<small class="sub" style="display:block;font-size:0.74rem;color:var(--text-dim);margin-top:1px">${escapeHtml(h.time)}</small>` : ''}
           </div>
-          <span class="status ${isPresent ? 'p' : 'a'}" style="display:inline-flex;align-items:center;gap:4px">
-            <i class="fa-solid ${isPresent ? 'fa-check' : 'fa-xmark'}"></i>
-            ${isPresent ? 'Present' : 'Absent'}
-          </span>
+          ${statusBadge}
         </div>`;
     }).join('');
 
@@ -2552,32 +2605,41 @@ window.viewSubmissionPdf = viewSubmissionPdf;
 
 function resolveAssignmentCourse(a) {
   if (!a) return '';
-  if (a.course && typeof a.course === 'string' && a.course.trim()) return a.course.trim();
+  const text = `${a.title || ''} ${a.fileName || ''} ${a.fileUrl || ''}`.toLowerCase();
+
+  // 1. Precise subject detection from assignment title, file, or description
+  if (/\b(?:dbms|database)\b/i.test(text)) return 'Database Management Systems';
+  if (/\b(?:ds|data\s*structures?)\b/i.test(text) || text.includes('ds-using-c')) return 'Data Structures using C';
+  if (/\b(?:comp|coam|organization|microprocessor)\b/i.test(text) || text.includes('comp-assignment')) return 'Computer Organization and Microprocessor';
+  if (/\b(?:dm|discrete|math(?:ematics)?)\b/i.test(text)) return 'Discrete Mathematics';
+  if (/\b(?:evs|environmental)\b/i.test(text)) return 'Environmental Science';
+  if (/\b(?:logic|switching)\b/i.test(text)) return 'Logic and Switching Theory';
+
   const courses = state.learning?.courses || state.attendance?.subjects || [];
+  // 2. Check if a course name appears in text
+  for (const c of courses) {
+    const name = (c.name || c.subject || '').trim();
+    if (!name) continue;
+    if (text.includes(name.toLowerCase())) return name;
+  }
+
+  // 3. Exact course code match
   if (a.courseCode) {
     const code = a.courseCode.trim().toLowerCase();
     const found = courses.find(c => (c.code || '').toLowerCase() === code);
     if (found && (found.name || found.subject)) return found.name || found.subject;
   }
-  const sid = a.subjectId ?? a.classroomId;
-  if (sid != null) {
-    const found = courses.find(c => c.id === sid || c.classroomId === sid);
+
+  // 4. Exact subject ID match (NEVER classroomId!)
+  if (a.subjectId != null) {
+    const found = courses.find(c => c.id === a.subjectId || c.subjectId === a.subjectId);
     if (found && (found.name || found.subject)) return found.name || found.subject;
   }
-  const text = `${a.title || ''} ${a.fileName || ''} ${a.fileUrl || ''}`.toLowerCase();
-  for (const c of courses) {
-    const name = (c.name || c.subject || '').trim();
-    if (!name) continue;
-    const nLow = name.toLowerCase();
-    if (text.includes(nLow)) return name;
-    const ac = nLow.split(/\s+/).map(w => w[0]).join('');
-    if (ac.length >= 2 && new RegExp(`\\b${ac}\\b`, 'i').test(text)) return name;
+
+  if (a.course && typeof a.course === 'string' && a.course.trim() && !/logic and switching/i.test(a.course)) {
+    return a.course.trim();
   }
-  if (/\b(?:dbms|database)\b/i.test(text)) return 'Database Management Systems';
-  if (/\b(?:ds|data\s*structures?)\b/i.test(text)) return 'Data Structures using C';
-  if (/\b(?:comp|coam|organization|microprocessor)\b/i.test(text)) return 'Computer Organization and Microprocessor';
-  if (/\b(?:dm|discrete|math(?:ematics)?)\b/i.test(text)) return 'Discrete Mathematics';
-  if (/\b(?:evs|environmental)\b/i.test(text)) return 'Environmental Science';
+
   return a.courseCode || '';
 }
 window.resolveAssignmentCourse = resolveAssignmentCourse;
