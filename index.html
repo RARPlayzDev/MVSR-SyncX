@@ -362,7 +362,7 @@
                     </div>
                     <div class="res-tab-row">
                         <button type="button" class="res-tab-btn active" id="tab-btn-sem" onclick="switchResultsTab('sem')">Semester End Marks</button>
-                        <button type="button" class="res-tab-btn" id="tab-btn-int" onclick="switchResultsTab('internal')">Internal Marks <span class="badge-soon">Coming Soon</span></button>
+                        <button type="button" class="res-tab-btn" id="tab-btn-int" onclick="switchResultsTab('internal')">Internal Marks</button>
                     </div>
                     <div class="panel glass" id="sem-results-panel">
                         <div id="sem-results-loading" class="loading-block" style="display:none">
@@ -373,11 +373,10 @@
                         </div>
                     </div>
                     <div class="panel glass" id="internal-results-panel" style="display:none">
-                        <div class="empty-state">
-                            <i class="fa-solid fa-chart-line"></i>
-                            <h3 style="margin: 8px 0 4px; font-size: 1rem;">Internal Marks Integration</h3>
-                            <p style="font-size: 0.82rem; color: var(--text-dim); max-width: 320px; margin: 0 auto;">Continuous Internal Evaluation (CIE) and Mid-term marks from CampX will appear here once published. Coming soon!</p>
+                        <div id="internal-results-loading" class="loading-block" style="display:none">
+                            <div class="spinner"></div><p>Fetching internal sessional marks from CampX...</p>
                         </div>
+                        <div id="internal-results-container" class="internal-marks-list"></div>
                     </div>
                 </div>
 
@@ -695,20 +694,20 @@
                                     <i class="fa-solid fa-chevron-right asm-action-arrow"></i>
                                 </div>
                                 <div style="text-align:center;margin-top:16px">
-                                    <button type="button" class="asm-remove-btn" onclick="toast('Submissions are verified directly on CampX', false)">Remove submission</button>
+                                    <button type="button" class="asm-remove-btn" onclick="removeAssignmentSubmission()"><i class="fa-solid fa-trash-can" style="margin-right:5px"></i> Remove submission</button>
                                 </div>
                             </div>
 
                             <!-- To-do / Pending Submit card -->
                             <div id="asm-todo-section" style="margin-top:24px;display:none">
                                 <h4 class="asm-section-label">Submit coursework</h4>
-                                <div class="asm-action-card" style="border:1px dashed rgba(245,158,11,0.4)" onclick="toast('Direct Sync submission is coming soon! Please submit via CampX portal for now.', false)">
+                                <div class="asm-action-card" style="border:1px dashed rgba(245,158,11,0.5);cursor:pointer" onclick="openCurrentAssignmentSubmitModal()">
                                     <div class="asm-action-icon ic-upload"><i class="fa-solid fa-cloud-arrow-up"></i></div>
                                     <div class="asm-action-info">
                                         <strong>Submit Assignment</strong>
-                                        <small>Direct CampX sync coming soon</small>
+                                        <small>Upload PDF &amp; sync directly to CampX</small>
                                     </div>
-                                    <span class="bm-chip warn" style="font-size:0.72rem"><i class="fa-solid fa-clock"></i> Coming Soon</span>
+                                    <i class="fa-solid fa-chevron-right asm-action-arrow"></i>
                                 </div>
                             </div>
                         </div>

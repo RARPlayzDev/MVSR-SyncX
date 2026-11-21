@@ -115,16 +115,72 @@ export function toAssignments(list, phase = 'active') {
     const id = it.assignmentId ?? it.id ?? meta.id ?? null;
     const title = str(pick(meta, ['title', 'name'], '')) || str(pick(it, ['title', 'name'], ''));
     if (id == null || !title) continue;
-    const st = str(meta.status || it.status, '').toLowerCase();
-    const isSub = it.isSubmitted === true || phase === 'completed' ||
-      st === 'completed' || st === 'submitted' ||
-      it.submittedAt != null || it.marks != null;
-    let fileUrl = str(it.file?.url || it.submissionFile?.url || it.studentAssignmentSubmission?.file?.url || it.resource?.url || it.attachmentUrl || it.fileUrl || it.url, '');
-    const fileKey = it.fileKey || it.file?.key || it.submissionFile?.key || it.studentAssignmentSubmission?.fileKey || it.key || null;
-    const fileName = str(it.file?.originalFileName || it.file?.name || it.fileName || it.submissionFile?.name || 'submission.pdf');
-    if (!fileUrl && fileKey) {
-      fileUrl = `${CAMPX_BASE}/student-api/resources/${encodeURIComponent(fileKey)}`;
+
+    const st = str(it.status || meta.status, '').toLowerCase();
+
+    // Faculty Question Paper file (attached to assignment)
+    let qpUrl = str(
+      meta.file?.url ||
+      meta.resource?.url ||
+      meta.attachment?.url ||
+      meta.attachmentUrl ||
+      meta.questionPaper?.url ||
+      meta.questionPaperUrl ||
+      it.questionPaper?.url ||
+      it.questionPaperUrl ||
+      it.attachmentUrl ||
+      it.resource?.url ||
+      meta.url ||
+      ''
+    );
+    const qpKey = meta.file?.key || meta.resource?.key || meta.fileKey || meta.attachment?.key || it.questionPaper?.key || it.questionPaperKey || it.resource?.key || null;
+    const qpName = str(meta.file?.originalFileName || meta.file?.name || meta.resource?.name || meta.title || 'Question Paper.pdf');
+    if (!qpUrl && qpKey) {
+      qpUrl = `${CAMPX_BASE}/student-api/resources/${encodeURIComponent(qpKey)}`;
     }
+
+    // Student's submitted file (uploaded by student)
+    const subRecord = it.studentAssignmentSubmission || it.submission || it.submissionFile;
+    let subUrl = str(
+      subRecord?.file?.url ||
+      subRecord?.url ||
+      it.submissionFile?.url ||
+      (it.studentAssignmentSubmission ? it.file?.url : '') ||
+      it.submissionUrl ||
+      ''
+    );
+    const subKey = subRecord?.file?.key ||
+      subRecord?.fileKey ||
+      subRecord?.key ||
+      it.submissionFile?.key ||
+      (it.studentAssignmentSubmission ? it.file?.key : '') ||
+      it.studentAssignmentSubmission?.fileKey ||
+      null;
+    const subName = str(
+      subRecord?.file?.originalFileName ||
+      subRecord?.file?.name ||
+      subRecord?.name ||
+      it.submissionFile?.name ||
+      'submission.pdf'
+    );
+    if (!subUrl && subKey) {
+      subUrl = `${CAMPX_BASE}/student-api/resources/${encodeURIComponent(subKey)}`;
+    }
+
+    // A student has submitted ONLY if there is a verified submission record,
+    // a submitted file, an explicit submittedAt timestamp, or isSubmitted === true.
+    // Crucial: meta.marks/maxMarks is NEVER treated as submitted!
+    const hasStudentFile = Boolean(subUrl || subKey);
+    const hasSubmissionRecord = Boolean(it.studentAssignmentSubmission && it.studentAssignmentSubmission.id != null);
+    const isSub = Boolean(
+      it.isSubmitted === true ||
+      phase === 'completed' ||
+      hasSubmissionRecord ||
+      hasStudentFile ||
+      Boolean(it.submittedAt) ||
+      (st === 'submitted' || (st === 'completed' && (hasStudentFile || Boolean(it.submittedAt))))
+    );
+
     const course = str(
       it.subjectName ||
       meta.subjectName ||
@@ -171,19 +227,25 @@ export function toAssignments(list, phase = 'active') {
       courseCode,
       subjectId,
       classroomId,
-      status: str(meta.status || it.status, isSub ? 'Submitted' : 'Pending'),
+      status: str(it.status || meta.status, isSub ? 'Submitted' : 'Pending'),
       submissionType: str(meta.submissionType || it.submissionType, ''),
       isSubmitted: isSub,
-      marks: it.marks ?? meta.marks ?? null,
-      maxMarks: meta.maxMarks ?? it.maxMarks ?? null,
+      marks: it.studentMarks ?? subRecord?.marks ?? it.obtainedMarks ?? null, // earned marks only
+      maxMarks: meta.maxMarks ?? meta.marks ?? it.maxMarks ?? null, // total possible marks
       startDate: it.submissionStartDate ?? meta.submissionStartDate ?? null,
       dueDate: it.submissionEndDate ?? meta.submissionEndDate ?? null,
       submissionsLeft: it.submissionsLeft ?? null,
       maxSubmissions: meta.maxSubmissions ?? null,
-      submittedAt: it.submittedAt ?? it.file?.createdAt ?? it.updatedAt ?? null,
-      fileUrl,
-      fileKey,
-      fileName,
+      submittedAt: it.submittedAt ?? subRecord?.createdAt ?? null,
+      fileUrl: subUrl || qpUrl || '',
+      fileKey: subKey || qpKey || null,
+      fileName: subName || 'submission.pdf',
+      qpUrl,
+      qpKey,
+      qpName,
+      subUrl,
+      subKey,
+      subName,
       phase: isSub ? 'completed' : phase
     });
   }

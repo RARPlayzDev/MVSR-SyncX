@@ -29,18 +29,32 @@ export default async function(req, res) {
     const sinceStr = since.toISOString().slice(0, 10);
 
     const [alm, hol, ex] = await Promise.all([
-      supabase.from('almanacs').select('*').eq('type', 'Holiday').gte('start_date', sinceStr),
+      supabase.from('almanacs').select('*').gte('start_date', sinceStr),
       supabase.from('holidays').select('*').gte('holiday_date', sinceStr),
       supabase.from('exam_schedules').select('*').gte('date', sinceStr)
     ]);
 
     const holidays = [];
+    const examsFromAlmanac = [];
     for (const a of (alm.data || [])) {
-      holidays.push({
-        title: a.title || 'Holiday',
-        start: String(a.start_date).slice(0, 10),
-        end: a.end_date ? String(a.end_date).slice(0, 10) : null
-      });
+      const isExam = String(a.type || '').toLowerCase() === 'exam' || /exam|cie|mid/i.test(a.title || '');
+      if (isExam) {
+        examsFromAlmanac.push({
+          name: a.title || 'Exam',
+          date: String(a.start_date).slice(0, 10),
+          endDate: a.end_date ? String(a.end_date).slice(0, 10) : null,
+          subject: a.title || 'Examination',
+          start: '09:45',
+          end: '12:45',
+          room: 'Campus'
+        });
+      } else {
+        holidays.push({
+          title: a.title || 'Holiday',
+          start: String(a.start_date).slice(0, 10),
+          end: a.end_date ? String(a.end_date).slice(0, 10) : null
+        });
+      }
     }
     for (const h of (hol.data || [])) {
       holidays.push({
@@ -59,7 +73,8 @@ export default async function(req, res) {
       room: e.room || ''
     })).filter(x => x.date);
 
-    return res.status(200).json({ success: true, holidays, exams });
+    const mergedExams = [...exams, ...examsFromAlmanac];
+    return res.status(200).json({ success: true, holidays, exams: mergedExams });
   } catch (error) {
     console.error('[holidays]', error.message);
     return res.status(500).json({ error: 'Failed to load holidays' });

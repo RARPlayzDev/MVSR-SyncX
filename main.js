@@ -712,6 +712,7 @@ window.jumpToToday = jumpToToday;
 function buildDateSlider() {
   const slider = $('date-slider');
   if (!slider) return;
+  try { updateTimetableIndicator(); } catch (_) {}
   const today = new Date();
   const todayKey = fmtDateKey(today);
   const selKey = fmtDateKey(state.selectedDate || today);
@@ -849,6 +850,7 @@ async function loadHomeTimetable() {
 
 // Re-render both surfaces from cache (used when attendance marks arrive)
 function rerenderTimetables() {
+  try { syncDataToAndroidWidget(); } catch (_) {}
   if (state._lastTimetableKey && state.timetableCache.has(state._lastTimetableKey)) {
     const c = state.timetableCache.get(state._lastTimetableKey);
     renderTimetable(c.data || c);
@@ -1742,8 +1744,53 @@ async function lmDraftDelete(id) {
 function lmsSet(id, v) { const el = $(id); if (el) el.textContent = v; }
 
 function openSubmitModal(idx) {
-  toast('Assignment submissions via sync are coming soon! Please submit via CampX portal for now.', false);
+  const assignments = state._assignmentsList?.active || state.learning?.assignments || [];
+  const a = assignments[idx];
+  if (!a) return;
+  state.lmsIdx = idx;
+  state.lmsAssignment = a;
+  lmsSet('lms-title', a.title || 'Assignment');
+  lmsSet('lms-course', resolveAssignmentCourse(a) || a.courseCode || '');
+  lmsSet('lms-due', a.dueDate ? `Due ${lmDate(a.dueDate)}` : '');
+  const modal = $('lm-submit-modal');
+  if (modal) modal.style.display = 'flex';
+  lmDraftGet(a.id).then(d => {
+    if (d) lmsShowDraft(d);
+    else lmsRemoveDraft();
+  });
 }
+window.openSubmitModal = openSubmitModal;
+
+function openCurrentAssignmentSubmitModal() {
+  const a = state._currentAssignment;
+  if (!a) return;
+  const list = state._assignmentsList?.active || [];
+  let idx = list.findIndex(x => x.id === a.id);
+  if (idx === -1) idx = 0;
+  openSubmitModal(idx);
+}
+window.openCurrentAssignmentSubmitModal = openCurrentAssignmentSubmitModal;
+
+async function removeAssignmentSubmission() {
+  const a = state._currentAssignment;
+  if (!a || !a.id) return;
+  if (!confirm(`Are you sure you want to remove your submission for "${a.title}" from CampX?`)) return;
+  try {
+    toast('Removing submission from CampX…');
+    const res = await api('/api/learning?action=delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ assignmentId: a.id })
+    });
+    if (!res?.success) throw new Error(res?.error || 'Failed to remove submission');
+    toast('Submission removed from CampX ✓');
+    closeAssignmentDetail();
+    loadLearning(true);
+  } catch (err) {
+    toast('Could not remove submission: ' + err.message, true);
+  }
+}
+window.removeAssignmentSubmission = removeAssignmentSubmission;
 window.openSubmitModal = openSubmitModal;
 
 function lmsPickFile() { $('lms-file-input')?.click(); }
@@ -2527,6 +2574,7 @@ function switchResultsTab(tab) {
     semBtn?.classList.remove('active');
     if (semPanel) semPanel.style.display = 'none';
     if (intPanel) intPanel.style.display = 'block';
+    if (typeof loadInternalMarks === 'function') loadInternalMarks();
   }
 }
 window.switchResultsTab = switchResultsTab;
@@ -2716,11 +2764,12 @@ window.openCurrentSubmissionFile = openCurrentSubmissionFile;
 function openAssignmentQuestionPaper() {
   const a = state._currentAssignment;
   if (!a) return;
-  // If assignment has an attachment / resource
-  if (a.fileUrl || a.fileKey) {
-    viewSubmissionPdf(a.fileUrl, a.fileKey, 'Question Paper.pdf');
+  const qpUrl = a.qpUrl || a.fileUrl;
+  const qpKey = a.qpKey || a.fileKey;
+  if (qpUrl || qpKey) {
+    viewSubmissionPdf(qpUrl, qpKey, a.qpName || `${a.title || 'Assignment'} - Question Paper.pdf`);
   } else {
-    toast('Question paper is available in your classroom syllabus or handouts', false);
+    toast('No question paper file attached by faculty for this assignment', false);
   }
 }
 window.openAssignmentQuestionPaper = openAssignmentQuestionPaper;
@@ -3347,3 +3396,123 @@ try {
     });
   }
 } catch (_) {}
+
+
+// ==================== INTERNAL MARKS (CIE) ====================
+async function loadInternalMarks(force = false) {
+  const cont = $('internal-results-container');
+  const loader = $('internal-results-loading');
+  if (!cont) return;
+  if (loader) loader.style.display = 'block';
+
+  try {
+    const semNo = state.profile?.semNo || 3;
+    const res = await api(`/api/marks?semNo=${encodeURIComponent(semNo)}`);
+    if (loader) loader.style.display = 'none';
+
+    const subjects = res?.subjects || [];
+    if (!subjects.length) {
+      cont.innerHTML = `
+        <div class="empty-state">
+          <i class="fa-solid fa-clipboard-list" style="font-size:2rem;color:var(--accent);margin-bottom:10px"></i>
+          <h3>No Internal Marks Published Yet</h3>
+          <p style="font-size:0.82rem;color:var(--text-dim);max-width:320px;margin:0 auto">
+            Continuous Internal Evaluation (CIE) and Sessional marks from CampX will appear here as soon as faculty publishes them.
+          </p>
+        </div>`;
+      return;
+    }
+
+    cont.innerHTML = subjects.map(s => {
+      const s1 = s.sessional1 != null ? s.sessional1 : '—';
+      const s2 = s.sessional2 != null ? s.sessional2 : '—';
+      const tot = s.total != null ? s.total : (s.sessional1 != null && s.sessional2 != null ? Math.round((s.sessional1 + s.sessional2) / 2) : '—');
+      const max = s.maxMarks || 40;
+      const pct = typeof tot === 'number' ? Math.round((tot / max) * 100) : null;
+      const statusCls = pct != null ? (pct >= 75 ? 'good' : pct >= 50 ? 'warn' : 'bad') : '';
+
+      return `
+        <div class="panel glass" style="margin-bottom:12px;padding:16px">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">
+            <div>
+              <strong style="font-size:0.95rem;color:#f3f4f6;display:block">${escapeHtml(s.subject)}</strong>
+              <small class="sub" style="font-size:0.75rem">${escapeHtml(s.code || 'Course Code')}</small>
+            </div>
+            ${tot !== '—' ? `<span class="bm-chip ${statusCls}" style="font-weight:700">${tot} / ${max}</span>` : '<span class="bm-chip" style="color:var(--text-faint)">Pending</span>'}
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;background:rgba(255,255,255,0.02);padding:10px;border-radius:8px;border:1px solid var(--border)">
+            <div style="text-align:center">
+              <small style="color:var(--text-faint);display:block;font-size:0.68rem;text-transform:uppercase">CIE-1 (Mid 1)</small>
+              <strong style="color:var(--text-main);font-size:0.9rem">${escapeHtml(String(s1))}</strong>
+            </div>
+            <div style="text-align:center;border-left:1px solid var(--border);border-right:1px solid var(--border)">
+              <small style="color:var(--text-faint);display:block;font-size:0.68rem;text-transform:uppercase">CIE-2 (Mid 2)</small>
+              <strong style="color:var(--text-main);font-size:0.9rem">${escapeHtml(String(s2))}</strong>
+            </div>
+            <div style="text-align:center">
+              <small style="color:var(--text-faint);display:block;font-size:0.68rem;text-transform:uppercase">Total CIE</small>
+              <strong style="color:var(--accent);font-size:0.9rem">${escapeHtml(String(tot))}</strong>
+            </div>
+          </div>
+        </div>`;
+    }).join('');
+  } catch (err) {
+    if (loader) loader.style.display = 'none';
+    cont.innerHTML = `<div class="empty-state">Could not load internal marks (${escapeHtml(err.message)})</div>`;
+  }
+}
+window.loadInternalMarks = loadInternalMarks;
+
+function updateTimetableIndicator() {
+  const ind = $('timetable-selected-indicator');
+  if (!ind) return;
+  const sel = state.selectedDate || new Date();
+  const today = new Date();
+  const isToday = fmtDateKey(sel) === fmtDateKey(today);
+  if (isToday) {
+    ind.style.display = 'none';
+    ind.innerHTML = '';
+    return;
+  }
+  const dayName = sel.toLocaleDateString('en-US', { weekday: 'long' });
+  const dateStr = sel.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
+  ind.style.display = 'flex';
+  ind.innerHTML = `
+    <div class="tt-ind-info">
+      <i class="fa-solid fa-calendar-day" style="color:var(--accent);font-size:1rem"></i>
+      <span>Viewing schedule for: <strong>${escapeHtml(dayName)}, ${escapeHtml(dateStr)}</strong></span>
+    </div>
+    <button type="button" class="btn-jump-today" onclick="jumpToToday()"><i class="fa-solid fa-rotate-left"></i> Jump to Today</button>
+  `;
+}
+window.updateTimetableIndicator = updateTimetableIndicator;
+
+function syncDataToAndroidWidget() {
+  if (typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge && typeof window.AndroidBridge.syncWidgetData === 'function') {
+    try {
+      const overall = state.attendance?.overall ?? state.attendance?.percentage ?? null;
+      const attended = state.attendance?.totalAttended ?? null;
+      const total = state.attendance?.totalClasses ?? null;
+      const nextInfo = (typeof resolveNextClass === 'function') ? resolveNextClass() : null;
+      
+      const payload = {
+        name: state.profile?.name || '',
+        rollNo: state.profile?.rollNo || '',
+        attendance: overall != null ? Math.round(overall) : -1,
+        attended: attended != null ? attended : -1,
+        total: total != null ? total : -1,
+        bunks: state.bunkStats?.bunksSafe ?? 0,
+        nextClass: nextInfo?.title && nextInfo.title !== 'No upcoming classes' ? nextInfo.title : 'No upcoming classes',
+        nextClassTime: nextInfo?.tag || 'Schedule clear',
+        nextClassRoom: nextInfo?.details || '',
+        cie1: state.latestMarks?.sessional1 ?? '—',
+        cie2: state.latestMarks?.sessional2 ?? '—',
+        cieTotal: state.latestMarks?.total ?? '—'
+      };
+      window.AndroidBridge.syncWidgetData(JSON.stringify(payload));
+    } catch(e) {
+      console.warn('[AndroidBridge] sync failed:', e);
+    }
+  }
+}
+window.syncDataToAndroidWidget = syncDataToAndroidWidget;
