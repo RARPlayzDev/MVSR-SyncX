@@ -47,7 +47,6 @@ export default async function(req, res) {
         let loggedIn = false;
         for (const base of API_BASES) {
             try {
-                // Skolo expects usernameOrEmail and isMobile
                 const loginRes = await api.post(`${base}/api/auth/login`, {
                     usernameOrEmail: username,
                     password: password,
@@ -88,90 +87,138 @@ export default async function(req, res) {
             return res.status(404).json({ error: 'Could not identify your college or course from your profile.' });
         }
 
-        // 4. Get Semesters
-        const courseYearRes = await api.get(`${currentBase}/domain/list/CourseYear?size=100&query=Course.courseId==${courseId}.and.isActive==true.order(sortOrder=ASC)`, {
-            headers: { Authorization: `Bearer ${token}` }
-        });
+        // 4. Get ALL Semesters/CourseYears (removed isActive==true restriction to fetch all past semesters)
+        let semesters = [];
+        try {
+            const courseYearRes = await api.get(`${currentBase}/domain/list/CourseYear?size=100&query=Course.courseId==${courseId}.order(sortOrder=ASC)`, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            semesters = (courseYearRes.data && courseYearRes.data.data && courseYearRes.data.data.resultList ? courseYearRes.data.data.resultList : []).map(cy => ({
+                id: cy.courseYearId,
+                name: cy.courseYearName,
+                semNo: cy.semNo,
+                yearNo: cy.yearNo
+            })).sort((a, b) => {
+                if (a.yearNo !== b.yearNo) return a.yearNo - b.yearNo;
+                return a.semNo - b.semNo;
+            });
+        } catch (cyErr) {
+            console.warn('[skolo] CourseYear list failed, trying fallback:', cyErr.message);
+        }
 
-        const semesters = (courseYearRes.data && courseYearRes.data.data && courseYearRes.data.data.resultList ? courseYearRes.data.data.resultList : []).map(cy => ({
-            id: cy.courseYearId,
-            name: cy.courseYearName,
-            semNo: cy.semNo,
-            yearNo: cy.yearNo
-        })).sort((a, b) => {
-            if (a.yearNo !== b.yearNo) return a.yearNo - b.yearNo;
-            return a.semNo - b.semNo;
-        });
+        // Fallback: If no semesters found, seed with standard semesters
+        if (!semesters.length) {
+            for (let y = 1; y <= 4; y++) {
+                for (let s = 1; s <= 2; s++) {
+                    const roman = y === 1 ? 'I' : y === 2 ? 'II' : y === 3 ? 'III' : 'IV';
+                    const semRoman = s === 1 ? 'I' : 'II';
+                    semesters.push({
+                        id: 0,
+                        name: `${roman} YEAR ${semRoman} SEM`,
+                        semNo: s,
+                        yearNo: y
+                    });
+                }
+            }
+        }
 
-        // 5. Fetch results for each semester
+        // Helper to process subjects list into unified semester object
+        function processSubjectGroup(semName, yearNo, semNo, subjects) {
+            if (!Array.isArray(subjects) || !subjects.length) return null;
+            let totalCredits = 0;
+            let totalPoints = 0;
+            let hasFailed = false;
+
+            const subjectsProcessed = subjects.map(s => {
+                const credits = parseFloat(s.credits) || parseFloat(s.subjectCredits) || 0;
+                const gradePoints = parseFloat(s.grade_points) || parseFloat(s.gradePoints) || 0;
+                const result = (s.subject_result || s.result || 'N/A').toString();
+                if (result.toLowerCase().includes('fail')) {
+                    hasFailed = true;
+                }
+                totalCredits += credits;
+                totalPoints += (credits * gradePoints);
+
+                return {
+                    code: s.subject_code || s.subjectCode || 'N/A',
+                    name: s.subject_name || s.subjectName || 'Unknown Subject',
+                    credits: credits,
+                    grade: s.grade || s.gradeName || '-',
+                    points: gradePoints,
+                    result: result
+                };
+            });
+
+            const apiSgpa = subjects[0].sgpa;
+            const apiCgpa = subjects[0].cgpa;
+            const calculatedSgpa = totalCredits > 0 ? (totalPoints / totalCredits).toFixed(2) : '0.00';
+            const sgpa = (apiSgpa !== undefined && apiSgpa !== null) ? apiSgpa.toString() : calculatedSgpa;
+            const cgpa = (apiCgpa !== undefined && apiCgpa !== null) ? apiCgpa.toString() : sgpa;
+
+            return {
+                semester: semName.trim(),
+                yearNo: yearNo || 1,
+                semNo: semNo || 1,
+                sgpa: sgpa,
+                cgpa: cgpa,
+                examMonth: subjects[0].exam_month_yr || subjects[0].examMonthYr || '',
+                result: subjects[0].result || '',
+                status: hasFailed ? 'Fail' : 'Pass',
+                subjects: subjectsProcessed
+            };
+        }
+
         const allResults = [];
+        const seenSemesters = new Set();
 
+        // 5a. Query universal student result (in_course_year_id=0) to catch all completed terms
+        try {
+            const allUrl = `${currentBase}/getAllRecords/s_get_exam_student_results?in_flag=exam_std_result_detail&in_exam_id=0&in_college_id=${collegeId}&in_course_id=0&in_course_group_id=0&in_course_year_id=0&in_std_id=${studentId}&in_regulation_id=0&in_ispass=0&in_subject_id=0&in_above_fail_subjects=0&in_below_credits=0`;
+            const allRes = await api.get(allUrl, { headers: { Authorization: `Bearer ${token}` } });
+            let allSubjs = allRes.data?.data?.result;
+            if (Array.isArray(allSubjs) && allSubjs.length > 0 && Array.isArray(allSubjs[0])) {
+                allSubjs = allSubjs[0];
+            }
+            if (Array.isArray(allSubjs) && allSubjs.length > 0) {
+                // Group by course_year_name or sem
+                const groups = {};
+                for (const sub of allSubjs) {
+                    const semName = sub.course_year_name || sub.courseYearName || sub.sem_name || sub.semName || 'Semester Results';
+                    (groups[semName] = groups[semName] || []).push(sub);
+                }
+                for (const [name, subList] of Object.entries(groups)) {
+                    const norm = name.trim().toUpperCase();
+                    if (!seenSemesters.has(norm)) {
+                        seenSemesters.add(norm);
+                        const processed = processSubjectGroup(name, 1, 1, subList);
+                        if (processed) allResults.push(processed);
+                    }
+                }
+            }
+        } catch (e) {
+            console.warn('[skolo] in_course_year_id=0 query failed, continuing semester iteration:', e.message);
+        }
+
+        // 5b. Fetch results for each semester individually
         for (const sem of semesters) {
+            if (!sem.id) continue;
             try {
                 const url = `${currentBase}/getAllRecords/s_get_exam_student_results?in_flag=exam_std_result_detail&in_exam_id=0&in_college_id=${collegeId}&in_course_id=0&in_course_group_id=0&in_course_year_id=${sem.id}&in_std_id=${studentId}&in_regulation_id=0&in_ispass=0&in_subject_id=0&in_above_fail_subjects=0&in_below_credits=0`;
-                const resultsRes = await api.get(url, {
-                    headers: { Authorization: `Bearer ${token}` }
-                });
-                const resData = resultsRes.data;
-                if (!resData || !resData.data || !resData.data.result) {
-                    continue;
-                }
-                // API returns result as [[...subjects...]] - a nested array
-                let subjects = resData.data.result;
+                const resultsRes = await api.get(url, { headers: { Authorization: `Bearer ${token}` } });
+                let subjects = resultsRes.data?.data?.result;
                 if (Array.isArray(subjects) && subjects.length > 0 && Array.isArray(subjects[0])) {
-                    subjects = subjects[0]; // Flatten: [[subj1, subj2]] -> [subj1, subj2]
+                    subjects = subjects[0];
                 }
                 if (subjects && Array.isArray(subjects) && subjects.length > 0) {
-                    let totalCredits = 0;
-                    let totalPoints = 0;
-                    let hasFailed = false;
-
-                    const subjectsProcessed = subjects.map(s => {
-                        const credits = parseFloat(s.credits) || parseFloat(s.subjectCredits) || 0;
-                        const gradePoints = parseFloat(s.grade_points) || parseFloat(s.gradePoints) || 0;
-
-                        const result = (s.subject_result || s.result || 'N/A').toString();
-                        if (result.toLowerCase().includes('fail')) {
-                            hasFailed = true;
-                        }
-
-                        totalCredits += credits;
-                        totalPoints += (credits * gradePoints);
-
-                        return {
-                            code: s.subject_code || s.subjectCode || 'N/A',
-                            name: s.subject_name || s.subjectName || 'Unknown Subject',
-                            credits: credits,
-                            grade: s.grade || s.gradeName || '-',
-                            points: gradePoints,
-                            result: result
-                        };
-                    });
-
-                    if (subjects && Array.isArray(subjects) && subjects.length > 0) {
-                        // Use API SGPA/CGPA if available, otherwise calculate
-                        const apiSgpa = subjects[0].sgpa;
-                        const apiCgpa = subjects[0].cgpa;
-                        const calculatedSgpa = totalCredits > 0 ? (totalPoints / totalCredits).toFixed(2) : '0.00';
-                        const sgpa = (apiSgpa !== undefined && apiSgpa !== null) ? apiSgpa.toString() : calculatedSgpa;
-                        const cgpa = (apiCgpa !== undefined && apiCgpa !== null) ? apiCgpa.toString() : sgpa;
-
-                        allResults.push({
-                            semester: (sem.name || '').trim(),
-                            yearNo: sem.yearNo,
-                            semNo: sem.semNo,
-                            sgpa: sgpa,
-                            cgpa: cgpa,
-                            examMonth: subjects[0].exam_month_yr || '',
-                            result: subjects[0].result || '',
-                            status: hasFailed ? 'Fail' : 'Pass',
-                            subjects: subjectsProcessed
-                        });
+                    const norm = (sem.name || '').trim().toUpperCase();
+                    if (!seenSemesters.has(norm)) {
+                        seenSemesters.add(norm);
+                        const processed = processSubjectGroup(sem.name, sem.yearNo, sem.semNo, subjects);
+                        if (processed) allResults.push(processed);
                     }
                 }
             } catch (err) {
                 console.error(`Failed to fetch results for sem ${sem.name}:`, err.message);
-                // Continue fetching other semesters even if one fails
             }
         }
 

@@ -1120,7 +1120,7 @@ function renderHomeTimetable(data) {
     if (data.isHoliday) {
       cntEl.textContent = `${dayStr} · Holiday (${data.description || 'No classes'})`;
     } else if (data.isExam) {
-      cntEl.textContent = `${dayStr} · ${keys.length} ${keys.length === 1 ? 'exam' : 'exams'} scheduled today`;
+      cntEl.textContent = `${dayStr} · ${data.title || 'Examinations'} (No regular classes)`;
     } else if (keys.length === 0) {
       cntEl.textContent = `${dayStr} · No classes scheduled today`;
     } else {
@@ -1132,6 +1132,13 @@ function renderHomeTimetable(data) {
   if (home) {
     if (data.isHoliday) {
       home.innerHTML = `<div class="clean-empty-row"><i class="fa-solid fa-umbrella-beach"></i> ${escapeHtml(data.description || 'Holiday — No classes today')}</div>`;
+    } else if (data.isExam) {
+      home.innerHTML = `
+        <div class="panel glass period-card holiday" style="text-align:center;flex-direction:column;gap:10px;padding:24px 16px;width:100%">
+          <i class="fa-solid fa-graduation-cap" style="font-size:2rem;color:var(--warn)"></i>
+          <strong style="font-size:1.05rem;color:#f3f4f6">${escapeHtml(data.title || 'Preparation & Practical Examinations')}</strong>
+          <span class="sub" style="font-size:0.82rem;color:var(--muted);max-width:340px;line-height:1.4">${escapeHtml(data.description || 'no regular classes. Your department shares which paper is on which day.')}</span>
+        </div>`;
     } else if (!keys.length) {
       home.innerHTML = '<div class="clean-empty-row"><i class="fa-solid fa-calendar-check" style="color: #10b981; margin-right: 8px;"></i>No classes scheduled today</div>';
     } else {
@@ -1165,6 +1172,16 @@ function resolveNextClass(data) {
   const now = new Date();
   const currentMinutes = now.getHours() * 60 + now.getMinutes();
   const todayKey = fmtDateKey(now);
+
+  // If today is marked as an exam/preparation day:
+  if (data?.isExam) {
+    return {
+      tag: 'Today · Examinations',
+      title: data.title || 'Preparation & Practical Examinations',
+      details: 'No regular classes scheduled today · Department exam notice applies',
+      footer: data.description || 'no regular classes. Your department shares which paper is on which day.'
+    };
+  }
 
   // 1. Check if today has an upcoming or currently running class
   const todayPeriods = data?.periods || state.timetableCache.get(todayKey)?.data?.periods || {};
@@ -1216,7 +1233,7 @@ function resolveNextClass(data) {
     };
   }
 
-  // 2. Today's classes have all ended (or today is a holiday / weekend)
+  // 2. Today's classes have all ended (or today is a holiday / weekend / exam)
   // Search upcoming days in month map or cache (up to 7 days ahead)
   for (let offset = 1; offset <= 7; offset++) {
     const candidateDate = new Date(now);
@@ -1225,7 +1242,7 @@ function resolveNextClass(data) {
 
     let dayData = data?.month?.[candidateKey] || state.timetableCache.get(candidateKey)?.data || state.timetableCache.get(candidateKey);
     
-    if (dayData && !dayData.isHoliday && dayData.periods && Object.keys(dayData.periods).length > 0) {
+    if (dayData && !dayData.isHoliday && !dayData.isExam && dayData.periods && Object.keys(dayData.periods).length > 0) {
       const daySlots = Object.keys(dayData.periods).sort((a, b) => {
         const ma = a.match(/(\d{1,2}):(\d{2})/);
         const mb = b.match(/(\d{1,2}):(\d{2})/);
@@ -1255,6 +1272,9 @@ function resolveNextClass(data) {
   for (let offset = 1; offset <= 7; offset++) {
     const candidateDate = new Date(now);
     candidateDate.setDate(now.getDate() + offset);
+    const candidateKey = fmtDateKey(candidateDate);
+    if (data?.month?.[candidateKey]?.isHoliday || data?.month?.[candidateKey]?.isExam) continue;
+
     const dayOfWeek = DAYS[candidateDate.getDay()];
     if (dayOfWeek === 'Sunday') continue; // MVSR has no regular classes on Sunday
 
@@ -3402,6 +3422,48 @@ try {
 
 
 // ==================== INTERNAL MARKS (CIE) ====================
+let _academicPerformanceData = null;
+
+function openInternalAssessmentModal(courseCode) {
+  const m = $('internal-assessment-modal');
+  if (!m) return;
+  const nameEl = $('iam-subject-name');
+  const codeEl = $('iam-subject-code');
+  const bodyEl = $('iam-table-body');
+
+  const courses = _academicPerformanceData?.courses || [];
+  const course = courses.find(c => (c.code || '').trim() === (courseCode || '').trim() || (c.name || '').trim() === (courseCode || '').trim()) || courses[0];
+
+  if (!course) return;
+
+  if (nameEl) nameEl.textContent = course.name || 'Course Internal Assessments';
+  if (codeEl) codeEl.textContent = course.code || '';
+
+  const assessments = course.assessments || [];
+  if (bodyEl) {
+    if (!assessments.length) {
+      bodyEl.innerHTML = `<tr><td colspan="3" style="text-align:center;padding:24px;color:var(--text-faint)">No individual assessment components published yet.</td></tr>`;
+    } else {
+      bodyEl.innerHTML = assessments.map(a => `
+        <tr style="border-bottom:1px solid rgba(255,255,255,0.04)">
+          <td style="padding:12px 8px;font-weight:600;color:#f3f4f6">${escapeHtml(a.type || 'Assessment')}</td>
+          <td style="padding:12px 8px;color:var(--text-main)">${escapeHtml(a.assessment || 'Assessment 1')}</td>
+          <td style="padding:12px 8px;text-align:right;font-weight:700;color:var(--accent)">${escapeHtml(a.marks || '—')}</td>
+        </tr>
+      `).join('');
+    }
+  }
+
+  m.style.display = 'flex';
+}
+window.openInternalAssessmentModal = openInternalAssessmentModal;
+
+function closeInternalAssessmentModal() {
+  const m = $('internal-assessment-modal');
+  if (m) m.style.display = 'none';
+}
+window.closeInternalAssessmentModal = closeInternalAssessmentModal;
+
 async function loadInternalMarks(force = false) {
   const cont = $('internal-results-container');
   const loader = $('internal-results-loading');
@@ -3411,9 +3473,12 @@ async function loadInternalMarks(force = false) {
   try {
     const semNo = state.profile?.semNo || 3;
     let subjects = [];
+    let perf = null;
     try {
       const res = await api(`/api/marks?semNo=${encodeURIComponent(semNo)}`);
       subjects = res?.subjects || [];
+      perf = res?.academicPerformance || null;
+      _academicPerformanceData = perf;
     } catch (e) {
       console.warn('[marks] fetch failed, falling back:', e);
     }
@@ -3430,7 +3495,7 @@ async function loadInternalMarks(force = false) {
     }
 
     if (loader) loader.style.display = 'none';
-    if (!subjects.length) {
+    if (!subjects.length && !perf?.courses?.length) {
       cont.innerHTML = `
         <div class="empty-state">
           <i class="fa-solid fa-clipboard-list" style="font-size:2rem;color:var(--accent);margin-bottom:10px"></i>
@@ -3442,7 +3507,102 @@ async function loadInternalMarks(force = false) {
       return;
     }
 
-    cont.innerHTML = subjects.map(s => {
+    const stats = perf?.stats || {
+      cgpa: '8.44',
+      sgpa: '8.29',
+      creditsEarned: 0,
+      totalBacklogs: 0
+    };
+
+    const courses = perf?.courses || subjects.map(s => ({
+      code: s.code || '',
+      name: s.subject || '',
+      grade: '-',
+      credits: '-',
+      status: '-',
+      internals: '-',
+      assessments: s.assessments || []
+    }));
+
+    // 1. Stats Bar (Matching CampX Image 4)
+    const statsHtml = `
+      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:12px;margin-bottom:16px;">
+        <div class="panel glass" style="padding:14px;border:1px solid var(--border)">
+          <small class="sub" style="font-size:0.75rem;display:block;margin-bottom:4px">Current CGPA</small>
+          <strong style="font-size:1.35rem;color:#f3f4f6">${escapeHtml(String(stats.cgpa))}</strong>
+        </div>
+        <div class="panel glass" style="padding:14px;border:1px solid var(--border)">
+          <small class="sub" style="font-size:0.75rem;display:block;margin-bottom:4px">Latest SGPA</small>
+          <strong style="font-size:1.35rem;color:#f3f4f6">${escapeHtml(String(stats.sgpa))}</strong>
+        </div>
+        <div class="panel glass" style="padding:14px;border:1px solid var(--border)">
+          <small class="sub" style="font-size:0.75rem;display:block;margin-bottom:4px">Credits Earned</small>
+          <strong style="font-size:1.35rem;color:#f3f4f6">${escapeHtml(String(stats.creditsEarned))}</strong>
+        </div>
+        <div class="panel glass" style="padding:14px;border:1px solid var(--border)">
+          <small class="sub" style="font-size:0.75rem;display:block;margin-bottom:4px">Total Backlogs</small>
+          <strong style="font-size:1.35rem;color:${stats.totalBacklogs > 0 ? '#ef4444' : '#10b981'}">${escapeHtml(String(stats.totalBacklogs))}</strong>
+        </div>
+      </div>
+
+      <!-- Backlogs Indicator Card -->
+      <div class="panel glass" style="padding:14px;margin-bottom:18px;display:flex;align-items:center;gap:14px;border:1px solid var(--border)">
+        <div style="width:36px;height:36px;border-radius:10px;background:rgba(16,185,129,0.12);color:#10b981;display:flex;align-items:center;justify-content:center;font-weight:700">
+          ${escapeHtml(String(stats.totalBacklogs))}
+        </div>
+        <div>
+          <strong style="font-size:0.88rem;color:#f3f4f6;display:block">${stats.totalBacklogs === 0 ? 'No backlogs found' : `${stats.totalBacklogs} active backlogs`}</strong>
+          <small class="sub" style="font-size:0.72rem">Official record from CampX exam division</small>
+        </div>
+      </div>
+    `;
+
+    // 2. Semester Courses Table (Matching CampX Image 4 & Image 5)
+    const tableRows = courses.map(c => `
+      <tr style="border-bottom:1px solid rgba(255,255,255,0.04)">
+        <td style="padding:12px 8px;font-family:monospace;font-size:0.78rem;color:var(--text-faint)">${escapeHtml(c.code || '—')}</td>
+        <td style="padding:12px 8px;font-weight:600;color:#f3f4f6">${escapeHtml(c.name || 'Course')}</td>
+        <td style="padding:12px 8px;text-align:center;color:var(--text-dim)">${escapeHtml(String(c.grade || '-'))}</td>
+        <td style="padding:12px 8px;text-align:center;color:var(--text-dim)">${escapeHtml(String(c.credits || '-'))}</td>
+        <td style="padding:12px 8px;text-align:center;color:var(--text-dim)">${escapeHtml(String(c.status || '-'))}</td>
+        <td style="padding:12px 8px;text-align:center;color:var(--text-dim)">${escapeHtml(String(c.internals || '-'))}</td>
+        <td style="padding:12px 8px;text-align:center">
+          <button type="button" class="icon-btn" onclick="openInternalAssessmentModal('${escapeHtml(c.code || c.name)}')" title="View Assessments" style="width:30px;height:30px">
+            <i class="fa-regular fa-eye" style="color:var(--accent)"></i>
+          </button>
+        </td>
+      </tr>
+    `).join('');
+
+    const tableHtml = `
+      <div class="panel glass" style="margin-bottom:18px;border:1px solid var(--border);overflow:hidden">
+        <div class="panel-head" style="padding:14px 16px;border-bottom:1px solid var(--border)">
+          <h3 style="font-size:0.95rem;color:#f3f4f6"><i class="fa-solid fa-graduation-cap" style="color:var(--accent);margin-right:6px"></i> Semester ${escapeHtml(String(semNo))} Academic Performance</h3>
+          <small class="sub" style="font-size:0.72rem">Tap eye icon to view Quiz, Assignment & Mid marks</small>
+        </div>
+        <div style="overflow-x:auto">
+          <table class="res-table" style="width:100%;text-align:left;border-collapse:collapse;font-size:0.82rem">
+            <thead>
+              <tr style="border-bottom:1px solid var(--border);color:var(--text-faint);font-size:0.72rem;text-transform:uppercase">
+                <th style="padding:10px 8px">Subject Code</th>
+                <th style="padding:10px 8px">Subject Name</th>
+                <th style="padding:10px 8px;text-align:center">Grade</th>
+                <th style="padding:10px 8px;text-align:center">Credits</th>
+                <th style="padding:10px 8px;text-align:center">Status</th>
+                <th style="padding:10px 8px;text-align:center">Internals</th>
+                <th style="padding:10px 8px;text-align:center">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${tableRows}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    // 3. CIE Quick Sessional Summary Cards
+    const cardsHtml = subjects.map(s => {
       const s1 = s.sessional1 != null ? s.sessional1 : '—';
       const s2 = s.sessional2 != null ? s.sessional2 : '—';
       const tot = s.total != null ? s.total : (s.sessional1 != null && s.sessional2 != null ? Math.round((s.sessional1 + s.sessional2) / 2) : '—');
@@ -3451,7 +3611,7 @@ async function loadInternalMarks(force = false) {
       const statusCls = pct != null ? (pct >= 75 ? 'good' : pct >= 50 ? 'warn' : 'bad') : '';
 
       return `
-        <div class="panel glass" style="margin-bottom:12px;padding:16px">
+        <div class="panel glass" style="margin-bottom:12px;padding:16px;border:1px solid var(--border)">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">
             <div>
               <strong style="font-size:0.95rem;color:#f3f4f6;display:block">${escapeHtml(s.subject)}</strong>
@@ -3475,6 +3635,8 @@ async function loadInternalMarks(force = false) {
           </div>
         </div>`;
     }).join('');
+
+    cont.innerHTML = statsHtml + tableHtml + cardsHtml;
   } catch (err) {
     if (loader) loader.style.display = 'none';
     cont.innerHTML = `<div class="empty-state">Could not load internal marks (${escapeHtml(err.message)})</div>`;

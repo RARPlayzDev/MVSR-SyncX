@@ -909,5 +909,31 @@
         </div>
     </div>
 
+    <!-- CampX Academic Performance / Assessment Modal (Images 4 & 5) -->
+    <div id="internal-assessment-modal" class="modal" style="display:none">
+        <div class="modal-backdrop" onclick="closeInternalAssessmentModal()"></div>
+        <div class="modal-card glass" style="max-width:540px;width:92%">
+            <div class="modal-head">
+                <div>
+                    <h3 id="iam-subject-name" style="font-size:1rem;color:#f3f4f6">Course Internal Assessments</h3>
+                    <small id="iam-subject-code" class="sub" style="font-size:0.75rem"></small>
+                </div>
+                <button type="button" class="icon-btn" onclick="closeInternalAssessmentModal()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div style="margin-top:14px;overflow-x:auto">
+                <table class="res-table" style="width:100%;text-align:left;border-collapse:collapse">
+                    <thead>
+                        <tr style="border-bottom:1px solid var(--border);color:var(--text-faint);font-size:0.75rem;text-transform:uppercase">
+                            <th style="padding:10px 8px">Type</th>
+                            <th style="padding:10px 8px">Assessment</th>
+                            <th style="padding:10px 8px;text-align:right">Marks</th>
+                        </tr>
+                    </thead>
+                    <tbody id="iam-table-body" style="font-size:0.85rem"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
 </body>
 </html>

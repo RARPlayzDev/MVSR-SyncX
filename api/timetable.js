@@ -149,11 +149,12 @@ export default async function (req, res) {
     })();
 
     const sbPromise = (async () => {
-      if (!supabase) return { monthHolidays: [], legacyHolidays: [], monthExams: [], exceptions: [] };
+      if (!supabase) return { monthHolidays: [], almanacExams: [], legacyHolidays: [], monthExams: [], exceptions: [] };
       try {
         // Universal college-wide calendar queries — ensures holidays & exams apply to all students & batches
         const [almRes, legRes, examRes, excRes] = await Promise.allSettled([
-          supabase.from('almanacs').select('*').eq('type', 'Holiday')
+          supabase.from('almanacs').select('*')
+            .in('type', ['Holiday', 'Exam'])
             .lte('start_date', monthEnd)
             .or(`end_date.is.null,end_date.gte.${monthStart}`),
           supabase.from('holidays').select('*')
@@ -167,21 +168,24 @@ export default async function (req, res) {
             .eq('class_id', section)
         ]);
 
+        const rawAlmanacs = almRes.status === 'fulfilled' ? almRes.value?.data || [] : [];
         return {
-          monthHolidays: almRes.status === 'fulfilled' ? almRes.value?.data || [] : [],
+          monthHolidays: rawAlmanacs.filter(a => a.type === 'Holiday'),
+          almanacExams: rawAlmanacs.filter(a => a.type === 'Exam'),
           legacyHolidays: legRes.status === 'fulfilled' ? legRes.value?.data || [] : [],
           monthExams: examRes.status === 'fulfilled' ? examRes.value?.data || [] : [],
           exceptions: excRes.status === 'fulfilled' ? excRes.value?.data || [] : []
         };
       } catch (e) {
         console.warn('[supabase] metadata fetch failed:', e.message);
-        return { monthHolidays: [], legacyHolidays: [], monthExams: [], exceptions: [] };
+        return { monthHolidays: [], almanacExams: [], legacyHolidays: [], monthExams: [], exceptions: [] };
       }
     })();
 
     const [campx, sbData] = await Promise.all([campxPromise, sbPromise]);
 
     const monthHolidays = sbData.monthHolidays;
+    const almanacExams = sbData.almanacExams;
     const legacyHolidays = sbData.legacyHolidays;
     const monthExams = sbData.monthExams;
     const exceptions = sbData.exceptions;
@@ -196,6 +200,24 @@ export default async function (req, res) {
       return null;
     };
 
+    const examSpanFor = (ds) => {
+      const span = (almanacExams || []).find(e =>
+        ds >= String(e.start_date).slice(0, 10) && (!e.end_date || ds <= String(e.end_date).slice(0, 10))
+      );
+      if (!span) return null;
+      const start = new Date(String(span.start_date).slice(0, 10) + 'T00:00:00');
+      const end = span.end_date ? new Date(String(span.end_date).slice(0, 10) + 'T00:00:00') : start;
+      const cur = new Date(ds + 'T00:00:00');
+      const dayNum = Math.max(1, Math.floor((cur - start) / (24 * 3600 * 1000)) + 1);
+      const totalDays = Math.max(1, Math.floor((end - start) / (24 * 3600 * 1000)) + 1);
+      return {
+        title: span.title || 'Examinations',
+        dayNum,
+        totalDays,
+        description: `${span.title || 'Examinations'} · Day ${dayNum} of ${totalDays} · no regular classes. Your department shares which paper is on which day.`
+      };
+    };
+
     const holiday = holidayFor(dateStr);
     if (holiday) {
       return res.status(200).json({
@@ -206,6 +228,8 @@ export default async function (req, res) {
         periods: {}
       });
     }
+
+    const examToday = examSpanFor(dateStr);
 
     const examsMap = {};
     const examsFor = (ds) => (monthExams || [])
@@ -231,13 +255,29 @@ export default async function (req, res) {
     // Build the WHOLE MONTH map in one shot so the client never re-fetches
     // within the same month (instant date switching).
     const monthMap = {};
-    if (campx || (monthHolidays && monthHolidays.length) || Object.keys(examsMap).length) {
+    if (campx || (monthHolidays && monthHolidays.length) || (almanacExams && almanacExams.length) || Object.keys(examsMap).length) {
       for (let d = 1; d <= 31; d++) {
         const ds = new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
         if (ds.slice(0, 7) !== dateStr.slice(0, 7)) break;
         const hol = holidayFor(ds);
         if (hol) {
           monthMap[ds] = { isHoliday: true, description: hol.title, periods: {}, marks: {} };
+          continue;
+        }
+        const exSpan = examSpanFor(ds);
+        if (exSpan) {
+          monthMap[ds] = {
+            isExam: true,
+            title: exSpan.title,
+            description: exSpan.description,
+            periods: {},
+            marks: {}
+          };
+          if (ds === dateStr) {
+            basePeriods = {};
+            marks = {};
+            source = 'almanac-exam';
+          }
           continue;
         }
         if (campx) {
@@ -270,7 +310,11 @@ export default async function (req, res) {
       }
     }
 
-    if (!basePeriods) {
+    if (examToday) {
+      basePeriods = {};
+      marks = {};
+      source = 'almanac-exam';
+    } else if (!basePeriods) {
       const { data: timetable, error } = await supabase
         .from('timetables')
         .select('periods')
@@ -281,7 +325,7 @@ export default async function (req, res) {
       basePeriods = { ...(timetable?.periods || {}) };
     }
 
-    // Exam day: classwork suspended â€” show ONLY the exam schedule, never classes
+    // Exam day: classwork suspended — show ONLY the exam schedule, never classes
     const dateExams = examsMap[dateStr];
     if (dateExams && dateExams.length) {
       const examPeriods = {};
@@ -294,11 +338,11 @@ export default async function (req, res) {
       source = 'exams';
     }
 
-    // 4. Apply Exceptions â€” only when classes actually exist to modify
+    // 4. Apply Exceptions — only when classes actually exist to modify
     //    (never fabricate classes on off days, never on exam days)
-    if (exceptions && exceptions.length > 0 && !(dateExams && dateExams.length) && Object.keys(basePeriods).length > 0) {
+    if (exceptions && exceptions.length > 0 && !examToday && !(dateExams && dateExams.length) && Object.keys(basePeriods).length > 0) {
       exceptions.forEach(ex => {
-        const norm = (s) => (s || '').replace(/\s/g, '').replace(/[â€“â€”]/g, '-');
+        const norm = (s) => (s || '').replace(/\s/g, '').replace(/[–—]/g, '-');
         const targetNorm = norm(ex.time_slot);
         const matchingKey = Object.keys(basePeriods).find(k => norm(k) === targetNorm);
 
@@ -317,23 +361,35 @@ export default async function (req, res) {
 
     // Keep the month map in sync with the overridden requested date
     if (monthMap[dateStr] && !monthMap[dateStr].isHoliday) {
-      monthMap[dateStr].periods = basePeriods;
-      monthMap[dateStr].marks = marks || {};
-      if (dateExams && dateExams.length) monthMap[dateStr].isExam = true;
+      if (examToday) {
+        monthMap[dateStr].isExam = true;
+        monthMap[dateStr].title = examToday.title;
+        monthMap[dateStr].description = examToday.description;
+        monthMap[dateStr].periods = {};
+        monthMap[dateStr].marks = {};
+      } else {
+        monthMap[dateStr].periods = basePeriods;
+        monthMap[dateStr].marks = marks || {};
+        if (dateExams && dateExams.length) monthMap[dateStr].isExam = true;
+      }
     }
+
+    const isExamDayToday = !!((dateExams && dateExams.length) || examToday);
 
     return res.status(200).json({
       success: true,
-      periods: basePeriods,
+      periods: basePeriods || {},
       marks: marks || {},
       day: dayName,
-      source,
+      source: examToday ? 'almanac-exam' : source,
       month: monthMap,
       byDay: campx?.byDay || {},
       subjectHistories: campx?.bySubject || {},
       exams: examsMap,
-      isExam: !!(dateExams && dateExams.length),
-      isModified: exceptions && exceptions.length > 0 && !(dateExams && dateExams.length) && Object.keys(basePeriods).length > 0
+      title: examToday ? examToday.title : (dateExams?.[0]?.name || 'Examinations'),
+      description: examToday ? examToday.description : undefined,
+      isExam: isExamDayToday,
+      isModified: exceptions && exceptions.length > 0 && !isExamDayToday && Object.keys(basePeriods || {}).length > 0
     });
   } catch (error) {
     console.error('Timetable API Error:', error);
