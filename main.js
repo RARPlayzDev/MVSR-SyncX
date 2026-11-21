@@ -2520,18 +2520,20 @@ async function fetchSemesterResults(force = false) {
     return;
   }
   if (isFetchingResults) return;
-  const roll = state.profile?.roll;
+  const roll = (state.profile?.roll || state.profile?.rollNo || state.profile?.roll_number || state.profile?.username || '').trim();
   if (!roll) return;
 
   isFetchingResults = true;
   const loadingEl = $('sem-results-loading');
   if (loadingEl) loadingEl.style.display = 'block';
 
+  const savedPass = localStorage.getItem('skolo_password') || roll;
+
   try {
     const res = await fetch('/api/sem-results', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: roll, password: roll })
+      body: JSON.stringify({ username: roll, password: savedPass })
     });
     const json = await res.json();
     if (!res.ok) {
@@ -2569,12 +2571,13 @@ function switchResultsTab(tab) {
     intBtn?.classList.remove('active');
     if (semPanel) semPanel.style.display = 'block';
     if (intPanel) intPanel.style.display = 'none';
+    if (!state.lastResults) fetchSemesterResults();
   } else {
     intBtn?.classList.add('active');
     semBtn?.classList.remove('active');
     if (semPanel) semPanel.style.display = 'none';
     if (intPanel) intPanel.style.display = 'block';
-    if (typeof loadInternalMarks === 'function') loadInternalMarks();
+    loadInternalMarks();
   }
 }
 window.switchResultsTab = switchResultsTab;
@@ -2928,7 +2931,7 @@ $('submit-skolo-password')?.addEventListener('click', async () => {
   if (!pass) return toast('Enter your Skolo password', true);
   closeModals();
   const roll = state.profile?.roll;
-  $('marks-fetch-prompt').style.display = 'none';
+  if ($('marks-fetch-prompt')) $('marks-fetch-prompt').style.display = 'none';
   $('sem-results-loading').style.display = 'block';
   try {
     const res = await fetch('/api/sem-results', {
@@ -2944,7 +2947,7 @@ $('submit-skolo-password')?.addEventListener('click', async () => {
     toast(err.message, true);
   } finally {
     $('sem-results-loading').style.display = 'none';
-    $('marks-fetch-prompt').style.display = 'block';
+    if ($('marks-fetch-prompt')) $('marks-fetch-prompt').style.display = 'block';
   }
 });
 
@@ -3407,10 +3410,26 @@ async function loadInternalMarks(force = false) {
 
   try {
     const semNo = state.profile?.semNo || 3;
-    const res = await api(`/api/marks?semNo=${encodeURIComponent(semNo)}`);
-    if (loader) loader.style.display = 'none';
+    let subjects = [];
+    try {
+      const res = await api(`/api/marks?semNo=${encodeURIComponent(semNo)}`);
+      subjects = res?.subjects || [];
+    } catch (e) {
+      console.warn('[marks] fetch failed, falling back:', e);
+    }
 
-    const subjects = res?.subjects || [];
+    if (!subjects.length && state.attendance?.subjects?.length) {
+      subjects = state.attendance.subjects.map(s => ({
+        code: s.code || '',
+        subject: s.subject || '',
+        sessional1: null,
+        sessional2: null,
+        total: null,
+        maxMarks: 40
+      }));
+    }
+
+    if (loader) loader.style.display = 'none';
     if (!subjects.length) {
       cont.innerHTML = `
         <div class="empty-state">

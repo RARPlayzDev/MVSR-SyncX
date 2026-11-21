@@ -29,7 +29,7 @@ export default async function(req, res) {
     const sinceStr = since.toISOString().slice(0, 10);
 
     const [alm, hol, ex] = await Promise.all([
-      supabase.from('almanacs').select('*').gte('start_date', sinceStr),
+      supabase.from('almanacs').select('*').eq('type', 'Holiday').gte('start_date', sinceStr),
       supabase.from('holidays').select('*').gte('holiday_date', sinceStr),
       supabase.from('exam_schedules').select('*').gte('date', sinceStr)
     ]);

@@ -153,7 +153,7 @@ export default async function (req, res) {
       try {
         // Universal college-wide calendar queries — ensures holidays & exams apply to all students & batches
         const [almRes, legRes, examRes, excRes] = await Promise.allSettled([
-          supabase.from('almanacs').select('*')
+          supabase.from('almanacs').select('*').eq('type', 'Holiday')
             .lte('start_date', monthEnd)
             .or(`end_date.is.null,end_date.gte.${monthStart}`),
           supabase.from('holidays').select('*')
@@ -164,6 +164,7 @@ export default async function (req, res) {
             .lte('date', monthEnd),
           supabase.from('schedule_exceptions').select('*')
             .eq('specific_date', dateStr)
+            .eq('class_id', section)
         ]);
 
         return {

@@ -23,7 +23,7 @@ export default async function(req, res) {
   if (!token) return res.status(401).json({ error: 'No CampX session token provided' });
 
   const semester = req.query.semester || req.query.semNo || null;
-  const cookieString = req.headers['x-campx-cookie'] || null;
+  const cookieString = req.headers['x-campx-cookies'] || req.headers['x-campx-cookie'] || null;
   const marks = [];
 
   // 1. Try candidate CampX internal marks endpoints
@@ -66,10 +66,13 @@ export default async function(req, res) {
     }
   }
 
-  // 2. If direct endpoints gave no records, synthesize from subjects + completed coursework
+  // 2. If direct endpoints gave no records, synthesize from subjects + attendance subjects
   if (!marks.length) {
     try {
-      const subjRaw = await campxGet(`${CAMPX_BASE}/student-api/subjects`, token, { timeout: 10000, retries: 0, cookieString });
+      const url = semester 
+        ? `${CAMPX_BASE}/student-api/subjects?semNo=${encodeURIComponent(semester)}`
+        : `${CAMPX_BASE}/student-api/subjects`;
+      const subjRaw = await campxGet(url, token, { timeout: 10000, retries: 0, cookieString });
       const subjects = Array.isArray(subjRaw?.data) ? subjRaw.data : Array.isArray(subjRaw) ? subjRaw : [];
       for (const s of subjects) {
         const name = s.name || s.subjectName || '';
@@ -79,6 +82,33 @@ export default async function(req, res) {
           subject: name,
           sessional1: s.mid1 ?? s.sessional1 ?? null,
           sessional2: s.mid2 ?? s.sessional2 ?? null,
+          sessional3: null,
+          assignment: null,
+          total: null,
+          maxMarks: 40
+        });
+      }
+    } catch {
+      // Best effort fallback
+    }
+  }
+
+  if (!marks.length) {
+    try {
+      const attUrl = semester 
+        ? `${CAMPX_BASE}/student-api/student-attendance/my-all-semester-attendance?semNo=${encodeURIComponent(semester)}`
+        : `${CAMPX_BASE}/student-api/student-attendance/my-all-semester-attendance`;
+      const attRaw = await campxGet(attUrl, token, { timeout: 10000, retries: 0, cookieString });
+      const body = attRaw?.data || attRaw;
+      const list = Array.isArray(body?.subjects) ? body.subjects : (Array.isArray(body?.attendance) ? body.attendance : []);
+      for (const s of list) {
+        const name = s.subjectName || s.subject || s.name || '';
+        if (!name) continue;
+        marks.push({
+          code: s.subjectCode || s.code || '',
+          subject: name,
+          sessional1: null,
+          sessional2: null,
           sessional3: null,
           assignment: null,
           total: null,
