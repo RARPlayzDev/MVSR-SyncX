@@ -1267,44 +1267,8 @@ function resolveNextClass(data) {
     }
   }
 
-  // 3. Fallback to weekly schedule grid (byDay) for the next upcoming weekday (e.g. Monday if today is Sat/Sun)
-  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  for (let offset = 1; offset <= 7; offset++) {
-    const candidateDate = new Date(now);
-    candidateDate.setDate(now.getDate() + offset);
-    const candidateKey = fmtDateKey(candidateDate);
-    if (data?.month?.[candidateKey]?.isHoliday || data?.month?.[candidateKey]?.isExam) continue;
-
-    const dayOfWeek = DAYS[candidateDate.getDay()];
-    if (dayOfWeek === 'Sunday') continue; // MVSR has no regular classes on Sunday
-
-    const daySlots = state.byDay?.[dayOfWeek] || data?.byDay?.[dayOfWeek];
-    if (daySlots && Object.keys(daySlots).length > 0) {
-      const sortedSlots = Object.keys(daySlots).sort((a, b) => {
-        const ma = a.match(/(\d{1,2}):(\d{2})/);
-        const mb = b.match(/(\d{1,2}):(\d{2})/);
-        const va = ma ? parseInt(ma[1], 10) * 60 + parseInt(ma[2], 10) : 0;
-        const vb = mb ? parseInt(mb[1], 10) * 60 + parseInt(mb[2], 10) : 0;
-        return va - vb;
-      });
-
-      const firstSlot = sortedSlots[0];
-      const firstClass = daySlots[firstSlot];
-      const startStr = firstSlot.split('-')[0].trim();
-      const dayName = offset === 1 ? 'Tomorrow' : candidateDate.toLocaleDateString('en-US', { weekday: 'long' });
-      const sub = firstClass.subject || 'Class';
-      const fac = firstClass.faculty ? `Theory with ${firstClass.faculty}` : (firstClass.room ? `Room ${firstClass.room}` : 'Theory');
-
-      return {
-        tag: `Next class · ${dayName}, ${startStr}`,
-        title: sub,
-        details: fac,
-        footer: `${sortedSlots.length} ${sortedSlots.length === 1 ? 'class' : 'classes'} on ${dayName}`
-      };
-    }
-  }
-
-  // 4. If no future schedule found at all (end of semester / holidays)
+  // 3. If no future scheduled classes found in CampX month/cache, return clean empty state
+  // (never fabricate merged multi-day weekday classes via byDay!)
   return {
     tag: 'Next class',
     title: 'No upcoming classes',
@@ -2550,9 +2514,12 @@ async function fetchSemesterResults(force = false) {
   const savedPass = localStorage.getItem('skolo_password') || roll;
 
   try {
+    const reqHeaders = { 'Content-Type': 'application/json' };
+    if (state.token) reqHeaders['x-campx-token'] = state.token;
+    if (state.cookieString) reqHeaders['x-campx-cookies'] = state.cookieString;
     const res = await fetch('/api/sem-results', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: reqHeaders,
       body: JSON.stringify({ username: roll, password: savedPass })
     });
     const json = await res.json();

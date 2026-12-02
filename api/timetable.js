@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { CAMPX_ENDPOINTS, campxGet } from './_lib/campx.js';
+import { CAMPX_BASE, CAMPX_ENDPOINTS, campxGet } from './_lib/campx.js';
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || 'https://wfhljtpgwopbuxaasfzw.supabase.co';
 const SUPABASE_ANON_KEY = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndmaGxqdHBnd29wYnV4YWFzZnp3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU0MDg2MDgsImV4cCI6MjA5MDk4NDYwOH0.I1WatYsjQUvmgZ1WYLxzg4XMfa0tShCvDEb1KIBbLPw';
@@ -124,27 +124,53 @@ export default async function (req, res) {
     const token = req.headers['x-campx-token'] || req.query.token;
     const cookieString = req.headers['x-campx-cookies'] || null;
 
-    // Parallel execution: CampX timetable + all Supabase metadata in parallel!
+    // Parallel execution: CampX timetable + CampX academic-calendars + Supabase metadata
+    const cacheKey = `${token}:${monthStart}`;
     const campxPromise = (async () => {
       if (!token) return null;
       try {
-        if (ttCache.campx && ttCache.key === token && (Date.now() - ttCache.at) < TT_CACHE_TTL) {
+        if (ttCache.campx && ttCache.key === cacheKey && (Date.now() - ttCache.at) < TT_CACHE_TTL) {
           return ttCache.campx;
         }
-        let tt = await campxGet(CAMPX_ENDPOINTS.classroomTimetables, token, { timeout: 15000, retries: 0, cookieString }).catch(() => null);
+        let tt = await campxGet(
+          `${CAMPX_ENDPOINTS.classroomTimetables}?fromDate=${monthStart}&toDate=${monthEnd}`,
+          token, { timeout: 15000, retries: 0, cookieString }
+        ).catch(() => null);
         let parsed = tt && normalizeCampxSessions(tt);
+        if (!parsed) {
+          tt = await campxGet(CAMPX_ENDPOINTS.classroomTimetables, token, { timeout: 15000, retries: 0, cookieString }).catch(() => null);
+          parsed = tt && normalizeCampxSessions(tt);
+        }
         if (!parsed && req.query.classroomId) {
           tt = await campxGet(
-            `${CAMPX_ENDPOINTS.classroomTimetables}?classroomId=${req.query.classroomId}`,
+            `${CAMPX_ENDPOINTS.classroomTimetables}?classroomId=${req.query.classroomId}&fromDate=${monthStart}&toDate=${monthEnd}`,
             token, { timeout: 12000, retries: 0, cookieString }
           ).catch(() => null);
           parsed = tt && normalizeCampxSessions(tt);
         }
-        if (parsed) ttCache = { key: token, campx: parsed, at: Date.now() };
+        if (parsed) ttCache = { key: cacheKey, campx: parsed, at: Date.now() };
         return parsed;
       } catch (e) {
         console.warn('[campx] timetable fetch failed:', e.message);
         return null;
+      }
+    })();
+
+    const campxCalPromise = (async () => {
+      if (!token) return [];
+      try {
+        const calRes = await campxGet(
+          `${CAMPX_BASE}/student-api/academic-calendars?fromDate=${monthStart}&toDate=${monthEnd}`,
+          token, { timeout: 10000, retries: 0, cookieString }
+        ).catch(() => null);
+        const body = calRes?.data ?? calRes;
+        if (Array.isArray(body)) return body;
+        if (Array.isArray(body?.events)) return body.events;
+        if (Array.isArray(body?.calendars)) return body.calendars;
+        if (Array.isArray(body?.data)) return body.data;
+        return [];
+      } catch (_) {
+        return [];
       }
     })();
 
@@ -182,13 +208,28 @@ export default async function (req, res) {
       }
     })();
 
-    const [campx, sbData] = await Promise.all([campxPromise, sbPromise]);
+    const [campx, campxCal, sbData] = await Promise.all([campxPromise, campxCalPromise, sbPromise]);
 
-    const monthHolidays = sbData.monthHolidays;
-    const almanacExams = sbData.almanacExams;
+    const monthHolidays = [...(sbData.monthHolidays || [])];
+    const almanacExams = [...(sbData.almanacExams || [])];
     const legacyHolidays = sbData.legacyHolidays;
     const monthExams = sbData.monthExams;
     const exceptions = sbData.exceptions;
+
+    // Merge official CampX academic-calendars events into holidays / exams
+    for (const ev of (campxCal || [])) {
+      if (!ev || typeof ev !== 'object') continue;
+      const start = String(ev.startDate || ev.fromDate || ev.date || ev.eventDate || '').slice(0, 10);
+      const end = String(ev.endDate || ev.toDate || start).slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) continue;
+      const title = ev.title || ev.name || ev.eventName || ev.description || ev.reason || '';
+      const typeStr = String(ev.type || ev.eventType || ev.category || '').toLowerCase();
+      if (ev.isHoliday || typeStr.includes('holiday') || typeStr.includes('vacation')) {
+        monthHolidays.push({ start_date: start, end_date: end, title: title || 'Holiday' });
+      } else if (ev.isExam || typeStr.includes('exam') || typeStr.includes('prep') || typeStr.includes('practical') || typeStr.includes('cie')) {
+        almanacExams.push({ start_date: start, end_date: end, title: title || 'Examinations' });
+      }
+    }
 
     const holidayFor = (ds) => {
       const a = (monthHolidays || []).find(h =>
@@ -282,20 +323,20 @@ export default async function (req, res) {
         }
         if (campx) {
           const daySessions = campx.byDate[ds];
-          const wdName = DAYS[new Date(ds + 'T00:00:00').getUTCDay()];
-          let periods = null, mk = {};
+          let periods = {}, mk = {};
           if (daySessions && daySessions.length) {
-            periods = {};
             for (const it of daySessions) {
               periods[it.slot] = { subject: it.subject, room: it.room, faculty: it.faculty, status: it.status };
               if (it.status === 'present' || it.status === 'absent') mk[normKey(it.subject)] = it.status;
             }
             if (ds === dateStr) { basePeriods = periods; marks = mk; source = 'campx'; }
-          } else if (campx.byDay[wdName] && Object.keys(campx.byDay[wdName]).length) {
-            periods = { ...campx.byDay[wdName] };
-            if (ds === dateStr) { basePeriods = periods; marks = mk; source = 'campx-week'; }
+          } else if (ds === dateStr) {
+            // No sessions scheduled in CampX for this date -> empty schedule (never fabricate merged weekday classes!)
+            basePeriods = {};
+            marks = {};
+            source = 'campx';
           }
-          if (periods) monthMap[ds] = { periods, marks: mk };
+          if (Object.keys(periods).length > 0) monthMap[ds] = { periods, marks: mk };
         }
         // Exam day: classwork is suspended â€” REPLACE periods with the exam schedule
         const exList = examsMap[ds];

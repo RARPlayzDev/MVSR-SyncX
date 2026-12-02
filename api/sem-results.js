@@ -1,5 +1,6 @@
 import axios from 'axios';
 import https from 'https';
+import { CAMPX_BASE, campxGet } from './_lib/campx.js';
 
 const API_BASES = [
     'https://matrusri.skolo.in:8443/cms',
@@ -21,12 +22,73 @@ export default async function(req, res) {
     }
 
     const { username, password } = req.body;
+    const campxToken = req.headers['x-campx-token'] || null;
+    const campxCookies = req.headers['x-campx-cookies'] || null;
 
     if (!username || !password) {
         return res.status(400).json({ error: 'Username and password required' });
     }
 
-    // Create axios instance
+    // Helper to fetch external semester results from CampX (for semesters published on CampX)
+    const fetchCampxExternal = async () => {
+        if (!campxToken) return [];
+        const out = [];
+        try {
+            const [ext1, ext2] = await Promise.all([
+                campxGet(`${CAMPX_BASE}/student-api/student-results/external`, campxToken, { timeout: 9000, retries: 0, cookieString: campxCookies }).catch(() => null),
+                campxGet(`${CAMPX_BASE}/exams/student-results/overall-external?rollNo=${encodeURIComponent(username)}`, campxToken, { timeout: 9000, retries: 0, cookieString: campxCookies }).catch(() => null)
+            ]);
+            const rawList = [];
+            for (const src of [ext1?.data ?? ext1, ext2?.results ?? ext2?.data ?? ext2]) {
+                if (Array.isArray(src)) rawList.push(...src);
+                else if (src && Array.isArray(src.semesters)) rawList.push(...src.semesters);
+                else if (src && Array.isArray(src.results)) rawList.push(...src.results);
+            }
+            for (const semObj of rawList) {
+                if (!semObj || typeof semObj !== 'object') continue;
+                const subjs = semObj.subjects || semObj.courses || semObj.externalResults || [];
+                if (!Array.isArray(subjs) || !subjs.length) continue;
+                const semNo = Number(semObj.semNo || semObj.semesterNo || 1);
+                const yearNo = Math.ceil(semNo / 2);
+                const yrRoman = yearNo === 1 ? 'I' : yearNo === 2 ? 'II' : yearNo === 3 ? 'III' : 'IV';
+                const smRoman = (semNo % 2 === 1) ? 'I' : 'II';
+                const semName = semObj.semesterName || semObj.name || `${yrRoman} YEAR ${smRoman} SEM`;
+
+                let hasFailed = false;
+                const subjectsProcessed = subjs.map(s => {
+                    const grade = s.grade || s.letterGrade || '-';
+                    const result = (s.result || s.status || (String(grade).toUpperCase() === 'F' ? 'Fail' : 'Pass')).toString();
+                    if (result.toLowerCase().includes('fail') || String(grade).toUpperCase() === 'F') hasFailed = true;
+                    return {
+                        code: s.subjectCode || s.courseCode || s.code || 'N/A',
+                        name: s.subjectName || s.courseName || s.name || 'Unknown Subject',
+                        credits: parseFloat(s.credits || s.subjectCredits) || 0,
+                        grade,
+                        points: parseFloat(s.gradePoints || s.points) || 0,
+                        result
+                    };
+                });
+                out.push({
+                    semester: semName.trim(),
+                    yearNo,
+                    semNo: semNo % 2 === 0 ? 2 : 1,
+                    sgpa: semObj.sgpa != null ? String(semObj.sgpa) : '0.00',
+                    cgpa: semObj.cgpa != null ? String(semObj.cgpa) : (semObj.sgpa != null ? String(semObj.sgpa) : '0.00'),
+                    examMonth: semObj.examMonth || semObj.monthYear || '',
+                    result: hasFailed ? 'Fail' : 'Pass',
+                    status: hasFailed ? 'Fail' : 'Pass',
+                    subjects: subjectsProcessed
+                });
+            }
+        } catch (e) {
+            console.warn('[campx-external] fetch warning:', e.message);
+        }
+        return out;
+    };
+
+    const campxPromise = fetchCampxExternal();
+
+    // Create axios instance for Skolo
     const api = axios.create({
         httpsAgent: new https.Agent({ rejectUnauthorized: false }),
         headers: {
@@ -36,14 +98,14 @@ export default async function(req, res) {
             'Origin': 'https://matrusri.skolo.in',
             'Referer': 'https://matrusri.skolo.in/'
         },
-        timeout: 45000
+        timeout: 25000
     });
 
     let token = null;
     let currentBase = API_BASES[0];
 
     try {
-        // 1. Login
+        // 1. Login to Skolo
         let loggedIn = false;
         for (const base of API_BASES) {
             try {
@@ -65,6 +127,10 @@ export default async function(req, res) {
         }
 
         if (!loggedIn || !token) {
+            const campxResults = await campxPromise;
+            if (campxResults.length > 0) {
+                return res.status(200).json({ success: true, data: campxResults });
+            }
             return res.status(401).json({ error: 'Invalid credentials or portal down' });
         }
 
@@ -84,10 +150,14 @@ export default async function(req, res) {
         const collegeId = studentData.collegeId || (studentData.college ? studentData.college.collegeId : 0);
 
         if (!studentId || !courseId || !collegeId) {
+            const campxResults = await campxPromise;
+            if (campxResults.length > 0) {
+                return res.status(200).json({ success: true, data: campxResults });
+            }
             return res.status(404).json({ error: 'Could not identify your college or course from your profile.' });
         }
 
-        // 4. Get ALL Semesters/CourseYears (removed isActive==true restriction to fetch all past semesters)
+        // 4. Get ALL Semesters/CourseYears (without isActive==true restriction)
         let semesters = [];
         try {
             const courseYearRes = await api.get(`${currentBase}/domain/list/CourseYear?size=100&query=Course.courseId==${courseId}.order(sortOrder=ASC)`, {
@@ -103,26 +173,9 @@ export default async function(req, res) {
                 return a.semNo - b.semNo;
             });
         } catch (cyErr) {
-            console.warn('[skolo] CourseYear list failed, trying fallback:', cyErr.message);
+            console.warn('[skolo] CourseYear list failed:', cyErr.message);
         }
 
-        // Fallback: If no semesters found, seed with standard semesters
-        if (!semesters.length) {
-            for (let y = 1; y <= 4; y++) {
-                for (let s = 1; s <= 2; s++) {
-                    const roman = y === 1 ? 'I' : y === 2 ? 'II' : y === 3 ? 'III' : 'IV';
-                    const semRoman = s === 1 ? 'I' : 'II';
-                    semesters.push({
-                        id: 0,
-                        name: `${roman} YEAR ${semRoman} SEM`,
-                        semNo: s,
-                        yearNo: y
-                    });
-                }
-            }
-        }
-
-        // Helper to process subjects list into unified semester object
         function processSubjectGroup(semName, yearNo, semNo, subjects) {
             if (!Array.isArray(subjects) || !subjects.length) return null;
             let totalCredits = 0;
@@ -171,7 +224,35 @@ export default async function(req, res) {
         const allResults = [];
         const seenSemesters = new Set();
 
-        // 5a. Query universal student result (in_course_year_id=0) to catch all completed terms
+        // 5a. Fetch ALL semesters in PARALLEL (prevents Vercel timeout on multi-semester fetch)
+        if (semesters.length > 0) {
+            const semResponses = await Promise.allSettled(
+                semesters.filter(s => s.id).map(async (sem) => {
+                    const url = `${currentBase}/getAllRecords/s_get_exam_student_results?in_flag=exam_std_result_detail&in_exam_id=0&in_college_id=${collegeId}&in_course_id=0&in_course_group_id=0&in_course_year_id=${sem.id}&in_std_id=${studentId}&in_regulation_id=0&in_ispass=0&in_subject_id=0&in_above_fail_subjects=0&in_below_credits=0`;
+                    const resultsRes = await api.get(url, { headers: { Authorization: `Bearer ${token}` } });
+                    let subjects = resultsRes.data?.data?.result;
+                    if (Array.isArray(subjects) && subjects.length > 0 && Array.isArray(subjects[0])) {
+                        subjects = subjects[0];
+                    }
+                    return { sem, subjects };
+                })
+            );
+
+            for (const r of semResponses) {
+                if (r.status !== 'fulfilled') continue;
+                const { sem, subjects } = r.value;
+                if (subjects && Array.isArray(subjects) && subjects.length > 0) {
+                    const norm = (sem.name || '').trim().toUpperCase();
+                    if (!seenSemesters.has(norm)) {
+                        seenSemesters.add(norm);
+                        const processed = processSubjectGroup(sem.name, sem.yearNo, sem.semNo, subjects);
+                        if (processed) allResults.push(processed);
+                    }
+                }
+            }
+        }
+
+        // 5b. Also check universal query (in_course_year_id=0) in case any semester wasn't listed in CourseYear
         try {
             const allUrl = `${currentBase}/getAllRecords/s_get_exam_student_results?in_flag=exam_std_result_detail&in_exam_id=0&in_college_id=${collegeId}&in_course_id=0&in_course_group_id=0&in_course_year_id=0&in_std_id=${studentId}&in_regulation_id=0&in_ispass=0&in_subject_id=0&in_above_fail_subjects=0&in_below_credits=0`;
             const allRes = await api.get(allUrl, { headers: { Authorization: `Bearer ${token}` } });
@@ -180,10 +261,9 @@ export default async function(req, res) {
                 allSubjs = allSubjs[0];
             }
             if (Array.isArray(allSubjs) && allSubjs.length > 0) {
-                // Group by course_year_name or sem
                 const groups = {};
                 for (const sub of allSubjs) {
-                    const semName = sub.course_year_name || sub.courseYearName || sub.sem_name || sub.semName || 'Semester Results';
+                    const semName = sub.course_year_name || sub.courseYearName || sub.sem_name || sub.semName || (sub.exam_month_yr ? `Exam (${sub.exam_month_yr})` : 'Semester Results');
                     (groups[semName] = groups[semName] || []).push(sub);
                 }
                 for (const [name, subList] of Object.entries(groups)) {
@@ -196,31 +276,20 @@ export default async function(req, res) {
                 }
             }
         } catch (e) {
-            console.warn('[skolo] in_course_year_id=0 query failed, continuing semester iteration:', e.message);
+            console.warn('[skolo] in_course_year_id=0 fallback warning:', e.message);
         }
 
-        // 5b. Fetch results for each semester individually
-        for (const sem of semesters) {
-            if (!sem.id) continue;
-            try {
-                const url = `${currentBase}/getAllRecords/s_get_exam_student_results?in_flag=exam_std_result_detail&in_exam_id=0&in_college_id=${collegeId}&in_course_id=0&in_course_group_id=0&in_course_year_id=${sem.id}&in_std_id=${studentId}&in_regulation_id=0&in_ispass=0&in_subject_id=0&in_above_fail_subjects=0&in_below_credits=0`;
-                const resultsRes = await api.get(url, { headers: { Authorization: `Bearer ${token}` } });
-                let subjects = resultsRes.data?.data?.result;
-                if (Array.isArray(subjects) && subjects.length > 0 && Array.isArray(subjects[0])) {
-                    subjects = subjects[0];
-                }
-                if (subjects && Array.isArray(subjects) && subjects.length > 0) {
-                    const norm = (sem.name || '').trim().toUpperCase();
-                    if (!seenSemesters.has(norm)) {
-                        seenSemesters.add(norm);
-                        const processed = processSubjectGroup(sem.name, sem.yearNo, sem.semNo, subjects);
-                        if (processed) allResults.push(processed);
-                    }
-                }
-            } catch (err) {
-                console.error(`Failed to fetch results for sem ${sem.name}:`, err.message);
+        // 6. Merge any external semester results from CampX (e.g. newer semesters migrated from Skolo to CampX)
+        const campxResults = await campxPromise;
+        for (const cr of campxResults) {
+            const norm = (cr.semester || '').trim().toUpperCase();
+            if (!seenSemesters.has(norm)) {
+                seenSemesters.add(norm);
+                allResults.push(cr);
             }
         }
+
+        allResults.sort((a, b) => ((a.yearNo || 0) - (b.yearNo || 0)) || ((a.semNo || 0) - (b.semNo || 0)));
 
         return res.status(200).json({
             success: true,
@@ -229,6 +298,10 @@ export default async function(req, res) {
 
     } catch (error) {
         console.error('Error fetching semester results:', error.message);
+        const campxResults = await campxPromise.catch(() => []);
+        if (campxResults.length > 0) {
+            return res.status(200).json({ success: true, data: campxResults });
+        }
         return res.status(500).json({ error: 'Failed to fetch results. Skolo API might be down or changed.' });
     }
 }

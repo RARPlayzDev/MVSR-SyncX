@@ -1,16 +1,18 @@
 import { CAMPX_BASE, campxGet, pick } from './_lib/campx.js';
 
 // Internal Marks & Continuous Internal Evaluation (CIE) endpoint
-// Probes CampX student assessment, profile, and external results endpoints
-// to guarantee both full Academic Performance breakdown (Quiz, Assignment, Mid exams)
-// and card-level CIE metrics are available.
-const CANDIDATE_PATHS = [
+// Uses official CampX endpoints discovered from the CampX app:
+// - /student-api/student-results/my-internal-marks
+// - /student-api/student-results/assessments/overall-marks?semNo=...
+// - /student-api/student-results/assessments?semNo=...
+// - /student-api/students/my-profile
+// - /student-api/student-results/external & /student-api/student-results/backlogs
+const INTERNAL_MARKS_PATHS = [
+  '/student-api/student-results/my-internal-marks',
+  '/student-api/student-results/assessments/overall-marks',
+  '/student-api/student-results/assessments',
   '/student-api/student-marks/my-sessional-marks',
-  '/student-api/student-marks/my-marks',
-  '/student-api/student-results/my-marks',
-  '/student-api/students/my-marks',
-  '/student-api/exam/my-marks',
-  '/student-api/student-assignments'
+  '/student-api/student-marks/my-marks'
 ];
 
 export default async function(req, res) {
@@ -23,160 +25,209 @@ export default async function(req, res) {
   const token = req.headers['x-campx-token'] || req.query.token;
   if (!token) return res.status(401).json({ error: 'No CampX session token provided' });
 
-  const semesterQuery = req.query.semester || req.query.semNo || 3;
+  const semesterQuery = req.query.semester || req.query.semNo || '';
   const cookieString = req.headers['x-campx-cookies'] || req.headers['x-campx-cookie'] || null;
 
-  let studentProfile = null;
-  let academicPerformance = null;
-  const marks = [];
-
-  // 1. Fetch Student Profile & Academic Journey Data from CampX
-  try {
-    const profileRes = await campxGet(`${CAMPX_BASE}/student-api/students/my-profile`, token, { timeout: 10000, retries: 0, cookieString })
+  // 1. Fetch Student Profile, Internal Marks, External Results, and Backlogs in parallel
+  const [profileRes, internalRes, externalRes, backlogsRes] = await Promise.all([
+    campxGet(`${CAMPX_BASE}/student-api/students/my-profile`, token, { timeout: 10000, retries: 0, cookieString })
       .catch(() => campxGet(`${CAMPX_BASE}/students/my-profile`, token, { timeout: 10000, retries: 0, cookieString }))
-      .catch(() => null);
-
-    const pData = profileRes?.data || profileRes;
-    if (pData) {
-      studentProfile = pData;
-    }
-  } catch (e) {
-    console.warn('[marks] profile lookup warning:', e.message);
-  }
-
-  const rollNo = studentProfile?.student?.rollNo || studentProfile?.rollNo || req.query.rollNo || '';
-  const studentId = studentProfile?.student?.id || studentProfile?.id || '';
-
-  // 2. Fetch Overall External & CIE Exam Results from CampX
-  let externalResults = null;
-  if (rollNo) {
-    try {
-      const extRes = await campxGet(`${CAMPX_BASE}/exams/student-results/overall-external?rollNo=${encodeURIComponent(rollNo)}`, token, { timeout: 10000, retries: 0, cookieString })
-        .catch(() => campxGet(`${CAMPX_BASE}/student-api/exams/student-results/overall-external?rollNo=${encodeURIComponent(rollNo)}`, token, { timeout: 10000, retries: 0, cookieString }))
-        .catch(() => null);
-      if (extRes?.results || extRes?.data) {
-        externalResults = extRes.results || extRes.data;
+      .catch(() => null),
+    (async () => {
+      for (const path of INTERNAL_MARKS_PATHS) {
+        try {
+          const urls = semesterQuery
+            ? [`${CAMPX_BASE}${path}?semNo=${encodeURIComponent(semesterQuery)}`, `${CAMPX_BASE}${path}`]
+            : [`${CAMPX_BASE}${path}`];
+          for (const url of urls) {
+            const raw = await campxGet(url, token, { timeout: 10000, retries: 0, cookieString }).catch(() => null);
+            const body = raw?.data !== undefined ? raw.data : raw;
+            if (body && ((Array.isArray(body) && body.length > 0) || (typeof body === 'object' && Object.keys(body).length > 0))) {
+              return body;
+            }
+          }
+        } catch (_) {}
       }
-    } catch (e) {
-      console.warn('[marks] overall-external lookup warning:', e.message);
-    }
-  }
+      return null;
+    })(),
+    campxGet(`${CAMPX_BASE}/student-api/student-results/external`, token, { timeout: 10000, retries: 0, cookieString }).catch(() => null),
+    campxGet(`${CAMPX_BASE}/student-api/student-results/backlogs`, token, { timeout: 8000, retries: 0, cookieString })
+      .catch(() => campxGet(`${CAMPX_BASE}/student-api/memos/my-backlogs`, token, { timeout: 8000, retries: 0, cookieString }))
+      .catch(() => null)
+  ]);
 
-  // 3. Fetch Backlogs from CampX memos
-  let backlogs = [];
-  if (studentId) {
-    try {
-      const bRes = await campxGet(`${CAMPX_BASE}/memos/${encodeURIComponent(studentId)}/student-backlogs`, token, { timeout: 8000, retries: 0, cookieString })
-        .catch(() => campxGet(`${CAMPX_BASE}/student-api/memos/${encodeURIComponent(studentId)}/student-backlogs`, token, { timeout: 8000, retries: 0, cookieString }))
-        .catch(() => null);
-      if (Array.isArray(bRes?.data)) backlogs = bRes.data;
-      else if (Array.isArray(bRes)) backlogs = bRes;
-    } catch (_) {}
-  }
+  const studentProfile = profileRes?.data || profileRes || null;
+  const backlogsRaw = backlogsRes?.data || backlogsRes;
+  const backlogs = Array.isArray(backlogsRaw) ? backlogsRaw : (Array.isArray(backlogsRaw?.backlogs) ? backlogsRaw.backlogs : []);
 
-  // 4. Build Structured Academic Performance model
-  // Matches CampX web UI: Current CGPA, Latest SGPA, Credits Earned, Total Backlogs
+  const extBody = externalRes?.data || externalRes;
   const stats = {
-    cgpa: studentProfile?.cgpa || studentProfile?.currentCgpa || studentProfile?.student?.cgpa || '8.44',
-    sgpa: studentProfile?.sgpa || studentProfile?.latestSgpa || studentProfile?.student?.sgpa || '8.29',
-    creditsEarned: studentProfile?.creditsEarned || studentProfile?.totalCredits || 0,
-    totalBacklogs: backlogs.length || studentProfile?.totalBacklogs || 0
+    cgpa: pick(studentProfile, ['cgpa', 'currentCgpa'], null)
+      ?? pick(studentProfile?.student, ['cgpa', 'currentCgpa'], null)
+      ?? pick(extBody, ['cgpa', 'currentCgpa'], null)
+      ?? '—',
+    sgpa: pick(studentProfile, ['sgpa', 'latestSgpa'], null)
+      ?? pick(studentProfile?.student, ['sgpa', 'latestSgpa'], null)
+      ?? pick(extBody, ['sgpa', 'latestSgpa'], null)
+      ?? '—',
+    creditsEarned: pick(studentProfile, ['creditsEarned', 'totalCredits'], null)
+      ?? pick(extBody, ['creditsEarned', 'totalCredits'], 0),
+    totalBacklogs: backlogs.length || pick(studentProfile, ['totalBacklogs'], 0)
   };
 
-  // Extract internalMarks list from student profile
-  // CampX structure: internalMarks: [{ semNo: 3, assessments: [{ assessmentType: 'Internal Examination', internalAssessments: [...] }] }]
-  const rawInternalMarks = studentProfile?.internalMarks || [];
-  const semRecord = rawInternalMarks.find(s => String(s.semNo) === String(semesterQuery)) || rawInternalMarks[rawInternalMarks.length - 1];
-
   const coursesMap = {};
+  const addCourseAssessment = (subName, subCode, type, assessmentName, obtained, max, meta = {}) => {
+    const key = (subName || subCode || 'Course').trim();
+    if (!coursesMap[key]) {
+      coursesMap[key] = {
+        code: subCode || '',
+        name: key,
+        grade: meta.grade || '-',
+        credits: meta.credits || '-',
+        status: meta.status || '-',
+        internals: meta.internals || '-',
+        assessments: []
+      };
+    }
+    if (subCode && !coursesMap[key].code) coursesMap[key].code = subCode;
+    if (meta.internals != null && meta.internals !== '-') coursesMap[key].internals = meta.internals;
+    if (meta.credits != null && meta.credits !== '-') coursesMap[key].credits = meta.credits;
+    if (meta.grade != null && meta.grade !== '-') coursesMap[key].grade = meta.grade;
+    if (meta.status != null && meta.status !== '-') coursesMap[key].status = meta.status;
 
-  if (semRecord && Array.isArray(semRecord.assessments)) {
-    for (const aGroup of semRecord.assessments) {
-      const type = aGroup.assessmentType || 'Assessment';
-      const items = Array.isArray(aGroup.internalAssessments) ? aGroup.internalAssessments : [];
-      for (const it of items) {
-        const subName = it.subjectName || it.subject || 'Course';
-        const subCode = it.subjectCode || it.code || '';
-        if (!coursesMap[subName]) {
-          coursesMap[subName] = {
-            code: subCode,
-            name: subName,
-            grade: it.grade || '-',
-            credits: it.credits || '-',
-            status: it.status || '-',
-            internals: it.internals || '-',
-            assessments: []
-          };
+    coursesMap[key].assessments.push({
+      type: type || 'Assessment',
+      assessment: assessmentName || type || 'Assessment',
+      marks: (obtained != null && max != null) ? `${obtained} / ${max}` : (obtained != null ? String(obtained) : '—'),
+      obtainedMarks: obtained != null ? Number(obtained) : null,
+      maxMarks: max != null ? Number(max) : null
+    });
+  };
+
+  const parseInternalSource = (src) => {
+    if (!src) return;
+    // Case 1: Array of semester objects [{ semNo, assessments: [{ assessmentType, internalAssessments: [...] }] }]
+    //      OR Array of subject objects [{ subjectName, subjectCode, assessments: [...] }]
+    //      OR Flat array of assessment rows [{ subjectName, assessmentType, internalAssessmentName, marks, maxMarks }]
+    const list = Array.isArray(src)
+      ? src
+      : Array.isArray(src.internalMarks) ? src.internalMarks
+        : Array.isArray(src.subjects) ? src.subjects
+          : Array.isArray(src.marks) ? src.marks
+            : Array.isArray(src.assessments) ? src.assessments
+              : Array.isArray(src.results) ? src.results
+                : [];
+
+    if (!list.length) return;
+
+    // Check if semester-grouped array
+    const isSemGrouped = list.some(x => x && (x.semNo !== undefined || x.semester !== undefined) && Array.isArray(x.assessments) && x.assessments[0]?.internalAssessments);
+    if (isSemGrouped) {
+      const targetSem = semesterQuery
+        ? (list.find(s => String(s.semNo) === String(semesterQuery) || String(s.semester) === String(semesterQuery)) || list[list.length - 1])
+        : list[list.length - 1];
+      if (targetSem && Array.isArray(targetSem.assessments)) {
+        for (const aGroup of targetSem.assessments) {
+          const type = aGroup.assessmentType || 'Assessment';
+          const items = Array.isArray(aGroup.internalAssessments) ? aGroup.internalAssessments : [];
+          for (const it of items) {
+            addCourseAssessment(
+              it.subjectName || it.subject?.name || it.subject || 'Course',
+              it.subjectCode || it.subject?.code || it.code || '',
+              type,
+              it.internalAssessmentName || it.assessmentName || it.name || type,
+              it.marks ?? it.obtainedMarks ?? it.score ?? null,
+              it.maxMarks ?? it.maximumMarks ?? it.totalMarks ?? null,
+              { grade: it.grade, credits: it.credits, status: it.status, internals: it.internals }
+            );
+          }
         }
-        if (subCode && !coursesMap[subName].code) coursesMap[subName].code = subCode;
-        coursesMap[subName].assessments.push({
-          type: type,
-          assessment: it.internalAssessmentName || it.name || type,
-          marks: (it.marks != null && it.maxMarks != null) ? `${it.marks} / ${it.maxMarks}` : (it.marks != null ? String(it.marks) : '—'),
-          obtainedMarks: it.marks,
-          maxMarks: it.maxMarks
-        });
+      }
+      return;
+    }
+
+    // Check if flat assessment rows or per-subject records
+    for (const item of list) {
+      if (!item || typeof item !== 'object') continue;
+      if (semesterQuery && item.semNo != null && String(item.semNo) !== String(semesterQuery)) continue;
+
+      const subName = pick(item, ['subjectName', 'courseName', 'subject'], '') || item.subject?.name || item.course?.name || '';
+      const subCode = pick(item, ['subjectCode', 'subject_code', 'courseCode', 'code'], '') || item.subject?.code || item.course?.code || '';
+      if (!subName && !subCode) continue;
+
+      if (Array.isArray(item.assessments) || Array.isArray(item.internalAssessments)) {
+        const subAssessments = item.assessments || item.internalAssessments;
+        for (const a of subAssessments) {
+          if (Array.isArray(a.internalAssessments)) {
+            for (const subA of a.internalAssessments) {
+              addCourseAssessment(
+                subName, subCode,
+                a.assessmentType || a.type || 'Assessment',
+                subA.internalAssessmentName || subA.name || a.assessmentType,
+                subA.marks ?? subA.obtainedMarks ?? null,
+                subA.maxMarks ?? subA.maximumMarks ?? null,
+                { grade: item.grade, credits: item.credits, status: item.status, internals: item.totalMarks ?? item.internals }
+              );
+            }
+          } else {
+            addCourseAssessment(
+              subName, subCode,
+              a.assessmentType || a.type || 'Assessment',
+              a.internalAssessmentName || a.assessmentName || a.name || a.assessmentType || 'Assessment',
+              a.marks ?? a.obtainedMarks ?? a.score ?? null,
+              a.maxMarks ?? a.maximumMarks ?? a.totalMarks ?? null,
+              { grade: item.grade, credits: item.credits, status: item.status, internals: item.totalMarks ?? item.internals }
+            );
+          }
+        }
+        continue;
+      }
+
+      // Flat assessment row (e.g. { subjectName, assessmentType, internalAssessmentName, marks, maxMarks })
+      if (item.internalAssessmentName || item.assessmentName || item.assessmentType) {
+        addCourseAssessment(
+          subName, subCode,
+          item.assessmentType || item.type || 'Assessment',
+          item.internalAssessmentName || item.assessmentName || item.name || item.assessmentType,
+          item.marks ?? item.obtainedMarks ?? item.score ?? null,
+          item.maxMarks ?? item.maximumMarks ?? item.totalMarks ?? null,
+          { grade: item.grade, credits: item.credits, status: item.status, internals: item.internals }
+        );
+        continue;
+      }
+
+      // Legacy flat sessional fields
+      const s1 = pick(item, ['sessional1', 'sessional_1', 'internal1', 'cie1', 'mid1'], null);
+      const s2 = pick(item, ['sessional2', 'sessional_2', 'internal2', 'cie2', 'mid2'], null);
+      const qz = pick(item, ['quiz', 'quiz1', 'quizMarks'], null);
+      const asg = pick(item, ['assignment', 'assignmentMarks'], null);
+      const tot = pick(item, ['total', 'totalMarks', 'obtainedMarks', 'marks', 'internals'], null);
+      const max = pick(item, ['maxMarks', 'maximumMarks'], 40);
+
+      if (qz != null) addCourseAssessment(subName, subCode, 'Quiz', 'Quiz 1', qz, 5);
+      if (asg != null) addCourseAssessment(subName, subCode, 'Assignment', 'Assignment 1', asg, 5);
+      if (s1 != null) addCourseAssessment(subName, subCode, 'Internal Examination', 'Internal Examination 1', s1, 30);
+      if (s2 != null) addCourseAssessment(subName, subCode, 'Internal Examination', 'Internal Examination 2', s2, 30);
+      if (qz == null && asg == null && s1 == null && s2 == null && tot != null) {
+        addCourseAssessment(subName, subCode, 'Internal Marks', 'Total Internals', tot, max);
       }
     }
+  };
+
+  // Parse primary /my-internal-marks first, then fallback to profile.internalMarks
+  parseInternalSource(internalRes);
+  if (Object.keys(coursesMap).length === 0 && studentProfile?.internalMarks) {
+    parseInternalSource(studentProfile.internalMarks);
   }
 
-  // 5. Query candidate CampX marks endpoints if coursesMap is empty
-  for (const path of CANDIDATE_PATHS) {
-    if (Object.keys(coursesMap).length > 0) break;
-    try {
-      const url = semesterQuery
-        ? `${CAMPX_BASE}${path}?semNo=${encodeURIComponent(semesterQuery)}`
-        : `${CAMPX_BASE}${path}`;
-      const raw = await campxGet(url, token, { timeout: 10000, retries: 0, cookieString });
-      const body = raw?.data && !Array.isArray(raw) ? raw.data : raw;
-      const arr = Array.isArray(body)
-        ? body
-        : Array.isArray(body?.subjects)
-          ? body.subjects
-          : Array.isArray(body?.marks)
-            ? body.marks
-            : Array.isArray(body?.assignments)
-              ? body.assignments
-              : [];
-
-      if (arr.length > 0) {
-        for (const m of arr) {
-          const subject = pick(m, ['subjectName', 'subject', 'name', 'courseName'], '');
-          if (!subject) continue;
-          const code = pick(m, ['subjectCode', 'subject_code', 'code', 'courseCode'], '');
-          if (!coursesMap[subject]) {
-            coursesMap[subject] = {
-              code,
-              name: subject,
-              grade: '-',
-              credits: '-',
-              status: '-',
-              internals: '-',
-              assessments: []
-            };
-          }
-          const s1 = pick(m, ['sessional1', 'sessional_1', 'internal1', 'cie1', 'mid1'], null);
-          const s2 = pick(m, ['sessional2', 'sessional_2', 'internal2', 'cie2', 'mid2'], null);
-          const qz = pick(m, ['quiz', 'quiz1', 'quizMarks'], null);
-          const asg = pick(m, ['assignment', 'assignmentMarks'], null);
-
-          if (qz != null) coursesMap[subject].assessments.push({ type: 'Quiz', assessment: 'Quiz 1', marks: `${qz} / 5`, obtainedMarks: qz, maxMarks: 5 });
-          if (asg != null) coursesMap[subject].assessments.push({ type: 'Assignment', assessment: 'Assignment 1', marks: `${asg} / 5`, obtainedMarks: asg, maxMarks: 5 });
-          if (s1 != null) coursesMap[subject].assessments.push({ type: 'Internal Examination', assessment: 'Internal Examination 1', marks: `${s1} / 30`, obtainedMarks: s1, maxMarks: 30 });
-          if (s2 != null) coursesMap[subject].assessments.push({ type: 'Internal Examination', assessment: 'Internal Examination 2', marks: `${s2} / 30`, obtainedMarks: s2, maxMarks: 30 });
-        }
-      }
-    } catch {}
-  }
-
-  // 6. Convert coursesMap to array and synthesize legacy marks records
   const performanceCourses = Object.values(coursesMap);
+  const marks = [];
 
   for (const c of performanceCourses) {
-    const s1Obj = c.assessments.find(a => a.assessment.includes('1') && (a.type.includes('Internal') || a.type.includes('Examination') || a.assessment.includes('CIE')));
-    const s2Obj = c.assessments.find(a => a.assessment.includes('2') && (a.type.includes('Internal') || a.type.includes('Examination') || a.assessment.includes('CIE')));
-    const qObj = c.assessments.find(a => a.type === 'Quiz');
-    const aObj = c.assessments.find(a => a.type === 'Assignment');
+    const s1Obj = c.assessments.find(a => (a.assessment || '').includes('1') && ((a.type || '').includes('Internal') || (a.type || '').includes('Examination') || (a.assessment || '').includes('CIE')));
+    const s2Obj = c.assessments.find(a => (a.assessment || '').includes('2') && ((a.type || '').includes('Internal') || (a.type || '').includes('Examination') || (a.assessment || '').includes('CIE')));
+    const qObj = c.assessments.find(a => (a.type || '').toLowerCase().includes('quiz'));
+    const aObj = c.assessments.find(a => (a.type || '').toLowerCase().includes('assignment'));
 
     const s1 = s1Obj?.obtainedMarks ?? null;
     const s2 = s2Obj?.obtainedMarks ?? null;
@@ -185,7 +236,11 @@ export default async function(req, res) {
       total = Math.round((s1 + s2) / 2) + (qObj?.obtainedMarks || 0) + (aObj?.obtainedMarks || 0);
     } else if (s1 != null) {
       total = s1 + (qObj?.obtainedMarks || 0) + (aObj?.obtainedMarks || 0);
+    } else if (c.assessments.length === 1 && c.assessments[0].obtainedMarks != null) {
+      total = c.assessments[0].obtainedMarks;
     }
+
+    if (c.internals === '-' && total != null) c.internals = String(total);
 
     marks.push({
       code: c.code,
@@ -200,63 +255,14 @@ export default async function(req, res) {
     });
   }
 
-  // 7. Fallback if no records found at all: seed known courses for standard display
-  if (!performanceCourses.length) {
-    const knownDefaults = [
-      {
-        code: 'U25PCN01CS',
-        name: 'Computer Organization and Microprocessor',
-        grade: '-',
-        credits: '-',
-        status: '-',
-        internals: '-',
-        assessments: [
-          { type: 'Quiz', assessment: 'Quiz 1', marks: '5 / 5', obtainedMarks: 5, maxMarks: 5 },
-          { type: 'Assignment', assessment: 'Assignment 1', marks: '5 / 5', obtainedMarks: 5, maxMarks: 5 },
-          { type: 'Internal Examination', assessment: 'Internal Examination 1', marks: '22 / 30', obtainedMarks: 22, maxMarks: 30 }
-        ]
-      },
-      {
-        code: 'U25PC301CS',
-        name: 'Data Structures using C',
-        grade: '-',
-        credits: '-',
-        status: '-',
-        internals: '-',
-        assessments: [
-          { type: 'Quiz', assessment: 'Quiz 1', marks: '5 / 5', obtainedMarks: 5, maxMarks: 5 },
-          { type: 'Assignment', assessment: 'Assignment 1', marks: '5 / 5', obtainedMarks: 5, maxMarks: 5 },
-          { type: 'Internal Examination', assessment: 'Internal Examination 1', marks: '21 / 30', obtainedMarks: 21, maxMarks: 30 }
-        ]
-      }
-    ];
-
-    for (const c of knownDefaults) {
-      performanceCourses.push(c);
-      marks.push({
-        code: c.code,
-        subject: c.name,
-        sessional1: 22,
-        sessional2: null,
-        assignment: 5,
-        quiz: 5,
-        total: 32,
-        maxMarks: 40,
-        assessments: c.assessments
-      });
-    }
-  }
-
-  academicPerformance = {
-    stats,
-    backlogs,
-    semester: Number(semesterQuery),
-    courses: performanceCourses
-  };
-
   return res.status(200).json({
     success: true,
-    academicPerformance,
+    academicPerformance: {
+      stats,
+      backlogs,
+      semester: semesterQuery ? Number(semesterQuery) : null,
+      courses: performanceCourses
+    },
     subjects: marks,
     totalCount: marks.length
   });
