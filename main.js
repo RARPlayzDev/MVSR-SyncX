@@ -935,7 +935,10 @@ function attendanceBadge(dateKey, subjectName, slot) {
 async function ensureHolidays() {
   if (state._holidays) return state._holidays;
   try {
-    const json = await fetch('/api/holidays').then(r => r.json());
+    const hdrs = {};
+    if (state.token) hdrs['x-campx-token'] = state.token;
+    if (state.cookieString) hdrs['x-campx-cookies'] = state.cookieString;
+    const json = await fetch('/api/holidays', { headers: hdrs }).then(r => r.json());
     const map = {};
     const exMap = {};
     if (json.success) {

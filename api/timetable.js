@@ -210,13 +210,13 @@ export default async function (req, res) {
 
     const [campx, campxCal, sbData] = await Promise.all([campxPromise, campxCalPromise, sbPromise]);
 
-    const monthHolidays = [...(sbData.monthHolidays || [])];
-    const almanacExams = [...(sbData.almanacExams || [])];
+    const monthHolidays = [];
+    const almanacExams = [];
     const legacyHolidays = sbData.legacyHolidays;
     const monthExams = sbData.monthExams;
     const exceptions = sbData.exceptions;
 
-    // Merge official CampX academic-calendars events into holidays / exams
+    // 1. Primary: Official CampX academic-calendars events
     for (const ev of (campxCal || [])) {
       if (!ev || typeof ev !== 'object') continue;
       const start = String(ev.startDate || ev.fromDate || ev.date || ev.eventDate || '').slice(0, 10);
@@ -230,6 +230,10 @@ export default async function (req, res) {
         almanacExams.push({ start_date: start, end_date: end, title: title || 'Examinations' });
       }
     }
+
+    // 2. Backup / Manual Override: Supabase almanacs (for sudden holidays added manually)
+    monthHolidays.push(...(sbData.monthHolidays || []));
+    almanacExams.push(...(sbData.almanacExams || []));
 
     const holidayFor = (ds) => {
       const a = (monthHolidays || []).find(h =>
