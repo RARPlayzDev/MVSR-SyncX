@@ -331,7 +331,7 @@
 <div id="view-results" class="view">
                     <div class="view-head">
                         <h1>Results</h1>
-                        <p class="sub">Your official semester &amp; internal results from CampX</p>
+                        <p class="sub">Your official semester results from Skolo</p>
                     </div>
                     <div class="res-tab-row">
                         <button type="button" class="res-tab-btn active" id="tab-btn-sem" onclick="switchResultsTab('sem')">Semester End Marks</button>
@@ -339,7 +339,7 @@
                     </div>
                     <div class="panel glass" id="sem-results-panel">
                         <div id="sem-results-loading" class="loading-block" style="display:none">
-                            <div class="spinner"></div><p>Fetching semester results from CampX...</p>
+                            <div class="spinner"></div><p>Communicating securely with Skolo...</p>
                         </div>
                         <div class="sem-table-wrap">
                             <div id="sem-results-container" class="sem-results-list"></div>
@@ -381,7 +381,12 @@
                         </button>
                         <button class="tool-card glass" onclick="switchView('view-halltickets')">
                             <div class="tool-ico ic-amber"><i class="fa-solid fa-ticket"></i></div>
-                            <div><strong>Exam Hall Tickets</strong><small>Download CampX hall tickets</small></div>
+                            <div><strong>Exam Hall Tickets <span class="tool-soon-badge">COMING SOON</span></strong><small>CampX hall ticket downloads</small></div>
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </button>
+                        <button class="tool-card glass" onclick="switchView('view-feeledger')">
+                            <div class="tool-ico ic-purple"><i class="fa-solid fa-receipt"></i></div>
+                            <div><strong>Fee Ledger &amp; Dues <span class="tool-soon-badge">COMING SOON</span></strong><small>College &amp; exam fee dues</small></div>
                             <i class="fa-solid fa-chevron-right"></i>
                         </button>
 
@@ -391,12 +396,20 @@
                 <div id="view-halltickets" class="view">
                     <div class="view-head with-back">
                         <button class="icon-btn" onclick="switchView('view-more')"><i class="fa-solid fa-arrow-left"></i></button>
-                        <div><h1>Exam Hall Tickets</h1><p class="sub">Download your official CampX hall tickets</p></div>
+                        <div><h1>Exam Hall Tickets</h1><p class="sub">CampX Hall Tickets</p></div>
                     </div>
                     <div id="ht-loading" class="panel glass loading-block" style="display:none">
-                        <div class="spinner"></div><p>Fetching hall tickets from CampX...</p>
+                        <div class="spinner"></div><p>Loading...</p>
                     </div>
                     <div id="ht-container" class="bm-list"></div>
+                </div>
+
+                <div id="view-feeledger" class="view">
+                    <div class="view-head with-back">
+                        <button class="icon-btn" onclick="switchView('view-more')"><i class="fa-solid fa-arrow-left"></i></button>
+                        <div><h1>Fee Ledger &amp; Dues</h1><p class="sub">CampX College &amp; Exam Fees</p></div>
+                    </div>
+                    <div id="fl-container" class="bm-list"></div>
                 </div>
 
                 <div id="view-bunkmeter" class="view">

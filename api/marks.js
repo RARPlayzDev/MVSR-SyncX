@@ -224,33 +224,70 @@ export default async function(req, res) {
   const marks = [];
 
   for (const c of performanceCourses) {
-    const s1Obj = c.assessments.find(a => (a.assessment || '').includes('1') && ((a.type || '').includes('Internal') || (a.type || '').includes('Examination') || (a.assessment || '').includes('CIE')));
-    const s2Obj = c.assessments.find(a => (a.assessment || '').includes('2') && ((a.type || '').includes('Internal') || (a.type || '').includes('Examination') || (a.assessment || '').includes('CIE')));
+    const isLab = /\b(?:lab|practical|workshop)\b/i.test(c.name || '') ||
+      c.assessments.some(a => /\b(?:lab|practical|record|viva|observation)\b/i.test(`${a.type || ''} ${a.assessment || ''}`));
+
+    const s1Obj = c.assessments.find(a =>
+      ((a.assessment || '').includes('1') || (a.assessment || '').toLowerCase().includes('mid 1')) &&
+      ((a.type || '').toLowerCase().includes('internal') || (a.type || '').toLowerCase().includes('exam') || (a.assessment || '').toLowerCase().includes('cie'))
+    );
+    const s2Obj = c.assessments.find(a =>
+      ((a.assessment || '').includes('2') || (a.assessment || '').toLowerCase().includes('mid 2')) &&
+      ((a.type || '').toLowerCase().includes('internal') || (a.type || '').toLowerCase().includes('exam') || (a.assessment || '').toLowerCase().includes('cie'))
+    );
     const qObj = c.assessments.find(a => (a.type || '').toLowerCase().includes('quiz'));
     const aObj = c.assessments.find(a => (a.type || '').toLowerCase().includes('assignment'));
 
     const s1 = s1Obj?.obtainedMarks ?? null;
+    const s1Max = s1Obj?.maxMarks ?? (s1 != null ? 30 : null);
     const s2 = s2Obj?.obtainedMarks ?? null;
+    const s2Max = s2Obj?.maxMarks ?? (s2 != null ? 30 : null);
+
     let total = null;
-    if (s1 != null && s2 != null) {
-      total = Math.round((s1 + s2) / 2) + (qObj?.obtainedMarks || 0) + (aObj?.obtainedMarks || 0);
-    } else if (s1 != null) {
-      total = s1 + (qObj?.obtainedMarks || 0) + (aObj?.obtainedMarks || 0);
-    } else if (c.assessments.length === 1 && c.assessments[0].obtainedMarks != null) {
-      total = c.assessments[0].obtainedMarks;
+    let totalMax = isLab ? 25 : 40;
+
+    if (isLab) {
+      // Labs have different grading (e.g. Lab Internal / Record / Viva totaling 25 or 30 or 40)
+      const scored = c.assessments.filter(a => a.obtainedMarks != null);
+      if (scored.length > 0) {
+        total = scored.reduce((acc, a) => acc + Number(a.obtainedMarks || 0), 0);
+        const sumMax = scored.reduce((acc, a) => acc + Number(a.maxMarks || 0), 0);
+        if (sumMax > 0) totalMax = sumMax;
+      } else if (c.internals !== '-' && !isNaN(Number(c.internals))) {
+        total = Number(c.internals);
+      }
+    } else {
+      if (s1 != null && s2 != null) {
+        total = Math.round((s1 + s2) / 2) + (qObj?.obtainedMarks || 0) + (aObj?.obtainedMarks || 0);
+      } else if (s1 != null) {
+        total = s1 + (qObj?.obtainedMarks || 0) + (aObj?.obtainedMarks || 0);
+      } else if (c.assessments.length === 1 && c.assessments[0].obtainedMarks != null) {
+        total = c.assessments[0].obtainedMarks;
+        if (c.assessments[0].maxMarks) totalMax = c.assessments[0].maxMarks;
+      }
     }
 
+    c.isLab = isLab;
+    c.cie1 = s1;
+    c.cie1Max = s1Max;
+    c.cie2 = s2;
+    c.cie2Max = s2Max;
+    c.total = total;
+    c.totalMax = totalMax;
     if (c.internals === '-' && total != null) c.internals = String(total);
 
     marks.push({
       code: c.code,
       subject: c.name,
+      isLab,
       sessional1: s1,
+      sessional1Max: s1Max,
       sessional2: s2,
+      sessional2Max: s2Max,
       assignment: aObj?.obtainedMarks ?? null,
       quiz: qObj?.obtainedMarks ?? null,
       total,
-      maxMarks: 40,
+      maxMarks: totalMax,
       assessments: c.assessments
     });
   }

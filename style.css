@@ -3226,3 +3226,56 @@ input, select { font-family: inherit; }
   border-color: rgba(239, 68, 68, 0.3);
   color: #f87171;
 }
+
+/* ==================== UI/UX POLISH & COMING SOON BADGES ==================== */
+.subject-stats strong,
+.hp-stat-val,
+.bm-stat b,
+.clean-class-time,
+.period-time,
+.ring-pct {
+  font-variant-numeric: tabular-nums;
+}
+
+.subject-bar-cutoff {
+  position: absolute;
+  left: 75%;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: rgba(255, 255, 255, 0.45);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.tool-soon-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 6px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  border-radius: 5px;
+  background: rgba(245, 158, 11, 0.14);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  vertical-align: middle;
+}
+
+.lab-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border-radius: 5px;
+  background: rgba(168, 85, 247, 0.14);
+  color: #c084fc;
+  border: 1px solid rgba(168, 85, 247, 0.3);
+  vertical-align: middle;
+}
+
+.panel.glass {
+  border-color: rgba(255, 255, 255, 0.075);
+}

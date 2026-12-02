@@ -118,12 +118,10 @@ export function toAssignments(list, phase = 'active') {
 
     const st = str(it.status || meta.status, '').toLowerCase();
 
-    // Faculty Question Paper file (attached to assignment — check both meta and it.file)
+    // Faculty Question Paper file (attached inside assignment metadata `meta`, NEVER top-level `it.file`)
     let qpUrl = str(
       meta.file?.url ||
-      it.file?.url ||
       meta.resource?.url ||
-      it.resource?.url ||
       meta.attachment?.url ||
       it.attachment?.url ||
       meta.attachmentUrl ||
@@ -135,15 +133,15 @@ export function toAssignments(list, phase = 'active') {
       meta.url ||
       ''
     );
-    const qpKey = meta.file?.key || it.file?.key || meta.resource?.key || it.resource?.key || meta.fileKey || it.fileKey || meta.attachment?.key || it.questionPaper?.key || it.questionPaperKey || null;
-    const qpName = str(meta.file?.originalFileName || meta.file?.name || it.file?.originalFileName || it.file?.name || meta.resource?.name || meta.title || 'Question Paper.pdf');
+    const qpKey = meta.file?.key || meta.resource?.key || meta.fileKey || meta.attachment?.key || it.questionPaper?.key || it.questionPaperKey || null;
+    const qpName = str(meta.file?.originalFileName || meta.file?.name || meta.resource?.name || meta.title || 'Question Paper.pdf');
     if (!qpUrl && qpKey) {
       qpUrl = `${CAMPX_BASE}/student-api/resources/${encodeURIComponent(qpKey)}`;
     }
 
-    // Student's submitted file (strictly from student submission record — NEVER fall back to it.file!)
+    // Student's submitted file (in CampX student-assignments, top-level `it.file` IS the student's uploaded file!)
     const subRecord = it.studentAssignmentSubmission || it.submission || it.submissionFile || null;
-    const subFileObj = subRecord?.file || subRecord?.submissionFile || (Array.isArray(subRecord?.files) ? subRecord.files[0] : null) || subRecord?.resource || subRecord?.attachment || null;
+    const subFileObj = subRecord?.file || subRecord?.submissionFile || (Array.isArray(subRecord?.files) ? subRecord.files[0] : null) || subRecord?.resource || subRecord?.attachment || it.file || null;
     let subUrl = str(
       subFileObj?.url ||
       subRecord?.fileUrl ||
@@ -157,6 +155,8 @@ export function toAssignments(list, phase = 'active') {
       subRecord?.fileKey ||
       subRecord?.key ||
       it.submissionFile?.key ||
+      it.file?.key ||
+      it.fileKey ||
       it.studentAssignmentSubmission?.fileKey ||
       null;
     const subName = str(
@@ -165,6 +165,8 @@ export function toAssignments(list, phase = 'active') {
       subRecord?.fileName ||
       subRecord?.name ||
       it.submissionFile?.name ||
+      it.file?.originalFileName ||
+      it.file?.name ||
       'submission.pdf'
     );
     if (!subUrl && subKey) {

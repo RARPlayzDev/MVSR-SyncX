@@ -235,6 +235,7 @@ function switchView(targetId) {
   if (targetId === 'view-profile') renderProfile();
   if (targetId === 'view-holidayplanner') loadHolidayPlanner();
   if (targetId === 'view-halltickets') loadHallTickets();
+  if (targetId === 'view-feeledger') loadFeeLedger();
   if (targetId === 'view-learning') loadLearning();
   if (targetId === 'view-assignments') {
     if (state.learning) renderAssignmentsView();
@@ -645,7 +646,10 @@ function subjectCard(s, clickable) {
         <strong>${escapeHtml(s.subject || 'Unknown')}</strong>
       </div>
       <small>${escapeHtml(s.code || '')} · ${s.held} held</small>
-      <div class="subject-bar"><div class="subject-bar-fill bar-${cls}" style="width:${Math.min(100, pct)}%"></div></div>
+      <div class="subject-bar" style="position:relative">
+        <div class="subject-bar-fill bar-${cls}" style="width:${Math.min(100, pct)}%"></div>
+        <span class="subject-bar-cutoff" title="75% Attendance Cutoff"></span>
+      </div>
       <div class="subject-bottom">
         <span class="att-attended"><i class="fa-solid fa-user-check"></i> ${s.attended}/${s.held}</span>
         ${goalTag}
@@ -2290,12 +2294,15 @@ async function renderHPDayClasses(dateKey) {
     const slotRec = dayBunks[slot];
     const slotState = slotRec ? (slotRec.state || 'bunk') : 'nil';
 
-    // Find matched subject in attendance records
+    // Strict subject matching in attendance records (never match Theory to Lab or Lab to Theory)
     const targetNorm = norm(subTitle);
+    const targetIsLab = /\b(?:lab|practical|workshop)\b/i.test(subTitle);
     const matched = subs.find(s => {
       const sn = norm(s.subject);
       const sc = norm(s.code);
-      return sn === targetNorm || (targetNorm && (sn.includes(targetNorm) || targetNorm.includes(sn))) || (sc && targetNorm.includes(sc));
+      const subIsLab = /\b(?:lab|practical|workshop)\b/i.test(s.subject || '');
+      if (subIsLab !== targetIsLab) return false;
+      return sn === targetNorm || (sc && targetNorm === sc) || (targetNorm.length > 5 && (sn.includes(targetNorm) || targetNorm.includes(sn)));
     });
 
     let impactHtml = '';
@@ -2501,6 +2508,9 @@ function isHpBreakDay(dateStr, hol, bunks) {
 
 async function loadHolidayPlanner() {
   getPlannedBunks();
+  if (!state.attendance?.overall?.held && typeof loadAttendance === 'function') {
+    try { await loadAttendance(); } catch (_) {}
+  }
   if (!_hpCursor) {
     const now = new Date();
     _hpCursor = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -2862,9 +2872,9 @@ async function openCurrentSubmissionFile() {
       const det = await api(`/api/learning?action=detail&id=${encodeURIComponent(a.id)}`);
       const d = det?.data?.data || det?.data || {};
       const sr = d.studentAssignmentSubmission || d.submission || d.submissionFile || null;
-      const sf = sr?.file || sr?.submissionFile || (Array.isArray(sr?.files) ? sr.files[0] : null) || sr?.resource || null;
+      const sf = sr?.file || sr?.submissionFile || (Array.isArray(sr?.files) ? sr.files[0] : null) || sr?.resource || d.file || null;
       subUrl = sf?.url || sr?.fileUrl || sr?.url || d.submissionUrl || '';
-      subKey = sf?.key || sr?.fileKey || sr?.key || null;
+      subKey = sf?.key || sr?.fileKey || sr?.key || d.fileKey || null;
       subName = sf?.originalFileName || sf?.name || sr?.fileName || subName;
     } catch (_) {}
   }
@@ -2877,13 +2887,27 @@ async function openCurrentSubmissionFile() {
 }
 window.openCurrentSubmissionFile = openCurrentSubmissionFile;
 
-function openAssignmentQuestionPaper() {
+async function openAssignmentQuestionPaper() {
   const a = state._currentAssignment;
   if (!a) return;
-  const qpUrl = a.qpUrl || '';
-  const qpKey = a.qpKey || null;
+  let qpUrl = a.qpUrl || '';
+  let qpKey = a.qpKey || null;
+  let qpName = a.qpName || `${a.title || 'Assignment'} - Question Paper.pdf`;
+
+  if (!qpUrl && !qpKey && a.id != null) {
+    try {
+      const det = await api(`/api/learning?action=detail&id=${encodeURIComponent(a.id)}`);
+      const d = det?.data?.data || det?.data || {};
+      const meta = d.assignment || {};
+      const qf = meta.file || meta.resource || meta.attachment || d.questionPaper || null;
+      qpUrl = qf?.url || meta.attachmentUrl || d.questionPaperUrl || '';
+      qpKey = qf?.key || meta.fileKey || d.questionPaperKey || null;
+      qpName = qf?.originalFileName || qf?.name || qpName;
+    } catch (_) {}
+  }
+
   if (qpUrl || qpKey) {
-    viewSubmissionPdf(qpUrl, qpKey, a.qpName || `${a.title || 'Assignment'} - Question Paper.pdf`);
+    viewSubmissionPdf(qpUrl, qpKey, qpName);
   } else {
     toast('No question paper file attached by faculty for this assignment', false);
   }
@@ -3603,34 +3627,38 @@ async function loadInternalMarks(force = false) {
     const courses = perf?.courses || subjects.map(s => ({
       code: s.code || '',
       name: s.subject || '',
+      isLab: /\b(?:lab|practical|workshop)\b/i.test(s.subject || ''),
+      cie1: s.sessional1,
+      cie1Max: s.sessional1Max,
+      cie2: s.sessional2,
+      cie2Max: s.sessional2Max,
+      total: s.total,
+      totalMax: s.maxMarks,
       internals: '-',
       assessments: s.assessments || []
     }));
 
-    const pickScore = (assessments, matchFn) => {
-      const found = (assessments || []).find(matchFn);
-      if (!found) return '—';
-      if (found.obtainedMarks != null && found.maxMarks != null) return `${found.obtainedMarks}/${found.maxMarks}`;
-      if (found.marks && found.marks !== '—') return found.marks.replace(/\s+/g, '');
-      return '—';
-    };
+    const fmtPart = (val, max) => (val != null ? (max ? `${val}/${max}` : String(val)) : '—');
 
     const tableRows = courses.map(c => {
-      const aList = c.assessments || [];
-      const quizStr = pickScore(aList, a => (a.type || '').toLowerCase().includes('quiz') || (a.assessment || '').toLowerCase().includes('quiz'));
-      const asgStr = pickScore(aList, a => (a.type || '').toLowerCase().includes('assignment') || (a.assessment || '').toLowerCase().includes('assignment'));
-      const intStr = pickScore(aList, a => (a.type || '').toLowerCase().includes('internal') || (a.type || '').toLowerCase().includes('exam') || (a.assessment || '').toLowerCase().includes('internal'));
+      const isLab = Boolean(c.isLab || /\b(?:lab|practical|workshop)\b/i.test(c.name || ''));
+      const c1 = isLab ? '—' : fmtPart(c.cie1, c.cie1Max);
+      const c2 = isLab ? '—' : fmtPart(c.cie2, c.cie2Max);
+      const totVal = c.total != null ? c.total : (c.internals !== '-' ? c.internals : null);
+      const totStr = totVal != null ? (c.totalMax ? `${totVal}/${c.totalMax}` : String(totVal)) : '—';
 
       return `
       <tr style="border-bottom:1px solid rgba(255,255,255,0.04)">
         <td style="padding:12px 8px;font-family:monospace;font-size:0.78rem;color:var(--text-faint)">${escapeHtml(c.code || '—')}</td>
-        <td style="padding:12px 8px;font-weight:600;color:#f3f4f6">${escapeHtml(c.name || 'Course')}</td>
-        <td style="padding:12px 8px;text-align:center;color:var(--text-main)">${escapeHtml(quizStr)}</td>
-        <td style="padding:12px 8px;text-align:center;color:var(--text-main)">${escapeHtml(asgStr)}</td>
-        <td style="padding:12px 8px;text-align:center;color:var(--text-main)">${escapeHtml(intStr)}</td>
-        <td style="padding:12px 8px;text-align:center;font-weight:700;color:var(--accent)">${escapeHtml(String(c.internals || '-'))}</td>
+        <td style="padding:12px 8px;font-weight:600;color:#f3f4f6">
+          ${escapeHtml(c.name || 'Course')}
+          ${isLab ? '<span class="lab-pill">LAB</span>' : ''}
+        </td>
+        <td style="padding:12px 8px;text-align:center;color:var(--text-main);font-variant-numeric:tabular-nums">${escapeHtml(c1)}</td>
+        <td style="padding:12px 8px;text-align:center;color:var(--text-main);font-variant-numeric:tabular-nums">${escapeHtml(c2)}</td>
+        <td style="padding:12px 8px;text-align:center;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums">${escapeHtml(totStr)}</td>
         <td style="padding:12px 8px;text-align:center">
-          <button type="button" class="icon-btn" onclick="openInternalAssessmentModal('${escapeHtml(c.code || c.name)}')" title="View Detailed Breakdown" style="width:30px;height:30px">
+          <button type="button" class="icon-btn" onclick="openInternalAssessmentModal('${escapeHtml(c.code || c.name)}')" title="View Quiz, Assignment &amp; Detailed Marks" style="width:30px;height:30px">
             <i class="fa-regular fa-eye" style="color:var(--accent)"></i>
           </button>
         </td>
@@ -3638,20 +3666,19 @@ async function loadInternalMarks(force = false) {
     }).join('');
 
     const tableHtml = `
-      <div class="panel glass" style="margin-bottom:18px;border:1px solid var(--border);overflow:hidden">
-        <div class="panel-head" style="padding:14px 16px;border-bottom:1px solid var(--border)">
+      <div class="panel glass" style="border:1px solid rgba(255,255,255,0.07);overflow:hidden">
+        <div class="panel-head" style="padding:14px 16px;border-bottom:1px solid rgba(255,255,255,0.07)">
           <h3 style="font-size:0.95rem;color:#f3f4f6"><i class="fa-solid fa-clipboard-check" style="color:var(--accent);margin-right:6px"></i> Semester ${escapeHtml(String(semNo))} Internal Marks</h3>
-          <small class="sub" style="font-size:0.72rem">Tap eye icon for full breakdown</small>
+          <small class="sub" style="font-size:0.72rem">Tap eye icon for Quiz, Assignment &amp; Lab breakdown</small>
         </div>
         <div style="overflow-x:auto">
           <table class="res-table" style="width:100%;text-align:left;border-collapse:collapse;font-size:0.82rem">
             <thead>
-              <tr style="border-bottom:1px solid var(--border);color:var(--text-faint);font-size:0.72rem;text-transform:uppercase">
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.07);color:var(--text-faint);font-size:0.72rem;text-transform:uppercase">
                 <th style="padding:10px 8px">Code</th>
                 <th style="padding:10px 8px">Subject</th>
-                <th style="padding:10px 8px;text-align:center">Quiz</th>
-                <th style="padding:10px 8px;text-align:center">Assignment</th>
-                <th style="padding:10px 8px;text-align:center">Internal</th>
+                <th style="padding:10px 8px;text-align:center">CIE-1</th>
+                <th style="padding:10px 8px;text-align:center">CIE-2</th>
                 <th style="padding:10px 8px;text-align:center">Total</th>
                 <th style="padding:10px 8px;text-align:center">Details</th>
               </tr>
@@ -3664,42 +3691,7 @@ async function loadInternalMarks(force = false) {
       </div>
     `;
 
-    // 3. CIE Quick Sessional Summary Cards
-    const cardsHtml = subjects.map(s => {
-      const s1 = s.sessional1 != null ? s.sessional1 : '—';
-      const s2 = s.sessional2 != null ? s.sessional2 : '—';
-      const tot = s.total != null ? s.total : (s.sessional1 != null && s.sessional2 != null ? Math.round((s.sessional1 + s.sessional2) / 2) : '—');
-      const max = s.maxMarks || 40;
-      const pct = typeof tot === 'number' ? Math.round((tot / max) * 100) : null;
-      const statusCls = pct != null ? (pct >= 75 ? 'good' : pct >= 50 ? 'warn' : 'bad') : '';
-
-      return `
-        <div class="panel glass" style="margin-bottom:12px;padding:16px;border:1px solid var(--border)">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px">
-            <div>
-              <strong style="font-size:0.95rem;color:#f3f4f6;display:block">${escapeHtml(s.subject)}</strong>
-              <small class="sub" style="font-size:0.75rem">${escapeHtml(s.code || 'Course Code')}</small>
-            </div>
-            ${tot !== '—' ? `<span class="bm-chip ${statusCls}" style="font-weight:700">${tot} / ${max}</span>` : '<span class="bm-chip" style="color:var(--text-faint)">Pending</span>'}
-          </div>
-          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;background:rgba(255,255,255,0.02);padding:10px;border-radius:8px;border:1px solid var(--border)">
-            <div style="text-align:center">
-              <small style="color:var(--text-faint);display:block;font-size:0.68rem;text-transform:uppercase">CIE-1 (Mid 1)</small>
-              <strong style="color:var(--text-main);font-size:0.9rem">${escapeHtml(String(s1))}</strong>
-            </div>
-            <div style="text-align:center;border-left:1px solid var(--border);border-right:1px solid var(--border)">
-              <small style="color:var(--text-faint);display:block;font-size:0.68rem;text-transform:uppercase">CIE-2 (Mid 2)</small>
-              <strong style="color:var(--text-main);font-size:0.9rem">${escapeHtml(String(s2))}</strong>
-            </div>
-            <div style="text-align:center">
-              <small style="color:var(--text-faint);display:block;font-size:0.68rem;text-transform:uppercase">Total CIE</small>
-              <strong style="color:var(--accent);font-size:0.9rem">${escapeHtml(String(tot))}</strong>
-            </div>
-          </div>
-        </div>`;
-    }).join('');
-
-    cont.innerHTML = tableHtml + cardsHtml;
+    cont.innerHTML = tableHtml;
   } catch (err) {
     if (loader) loader.style.display = 'none';
     cont.innerHTML = `<div class="empty-state">Could not load internal marks (${escapeHtml(err.message)})</div>`;
@@ -3761,73 +3753,35 @@ function syncDataToAndroidWidget() {
 }
 window.syncDataToAndroidWidget = syncDataToAndroidWidget;
 
-// ==================== EXAM HALL TICKETS (CAMPX) ====================
-let _hallTicketsMeta = { rollNo: '', studentId: '', tickets: [] };
-
+// ==================== EXAM HALL TICKETS & FEE LEDGER (COMING SOON) ====================
 async function loadHallTickets() {
   const cont = $('ht-container');
   const loader = $('ht-loading');
+  if (loader) loader.style.display = 'none';
   if (!cont) return;
-  if (loader) loader.style.display = 'block';
-  cont.innerHTML = '';
-
-  try {
-    const res = await api('/api/learning?action=halltickets');
-    if (loader) loader.style.display = 'none';
-    const tickets = res?.tickets || [];
-    _hallTicketsMeta = { rollNo: res?.rollNo || '', studentId: res?.studentId || '', tickets };
-
-    if (!tickets.length) {
-      cont.innerHTML = `
-        <div class="panel glass empty-state" style="padding:36px 20px">
-          <i class="fa-solid fa-ticket" style="font-size:2rem;color:var(--accent);margin-bottom:10px"></i>
-          <h3>No Hall Tickets Available</h3>
-          <p style="font-size:0.82rem;color:var(--text-dim);max-width:320px;margin:6px auto 0">
-            Active exam hall tickets published on CampX will appear here automatically.
-          </p>
-        </div>`;
-      return;
-    }
-
-    cont.innerHTML = tickets.map((t, idx) => `
-      <div class="panel glass" style="margin-bottom:12px;padding:16px;border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-        <div>
-          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
-            <span class="bm-chip" style="font-size:0.68rem">${escapeHtml(t.examType || 'EXAM')}</span>
-            ${t.semNo ? `<span class="sub" style="font-size:0.72rem">Sem ${escapeHtml(String(t.semNo))}</span>` : ''}
-          </div>
-          <strong style="font-size:0.95rem;color:#f3f4f6;display:block">${escapeHtml(t.title)}</strong>
-          <small class="sub" style="font-size:0.75rem">${escapeHtml(t.monthYear || 'CampX Examination')}</small>
-        </div>
-        <button type="button" class="btn-primary" style="padding:9px 14px;font-size:0.8rem" onclick="downloadHallTicket(${idx})">
-          <i class="fa-solid fa-file-arrow-down" style="margin-right:6px"></i>View / Download
-        </button>
-      </div>
-    `).join('');
-  } catch (err) {
-    if (loader) loader.style.display = 'none';
-    cont.innerHTML = `<div class="panel glass empty-state">Could not fetch hall tickets (${escapeHtml(err.message)})</div>`;
-  }
+  cont.innerHTML = `
+    <div class="panel glass empty-state" style="padding:44px 22px">
+      <div class="tool-ico ic-amber" style="margin:0 auto 14px;width:48px;height:48px;font-size:1.25rem"><i class="fa-solid fa-ticket"></i></div>
+      <span class="tool-soon-badge" style="margin-bottom:10px;display:inline-block">COMING SOON</span>
+      <h3 style="margin:4px 0 6px">Exam Hall Tickets</h3>
+      <p style="font-size:0.84rem;color:var(--text-dim);max-width:340px;margin:0 auto">
+        Direct CampX hall ticket preview &amp; one-tap PDF download is in development and will be unlocked in an upcoming update.
+      </p>
+    </div>`;
 }
 window.loadHallTickets = loadHallTickets;
 
-async function downloadHallTicket(idx) {
-  const t = _hallTicketsMeta.tickets[idx];
-  if (!t) return;
-  if (t.hallTicketUrl) {
-    openPdfViewer(t.hallTicketUrl, `${t.title} - Hall Ticket`);
-    return;
-  }
-  toast('Generating hall ticket from CampX...', false);
-  try {
-    const res = await api(`/api/learning?action=download-hallticket&examId=${encodeURIComponent(t.id || '')}&examGroupId=${encodeURIComponent(t.examGroupId || '')}&examType=${encodeURIComponent(t.examType || 'REGULAR')}&rollNo=${encodeURIComponent(_hallTicketsMeta.rollNo)}&studentId=${encodeURIComponent(_hallTicketsMeta.studentId)}`);
-    if (res?.url) {
-      openPdfViewer(res.url, `${t.title} - Hall Ticket`);
-    } else {
-      toast('Hall ticket PDF is not yet released for download.', true);
-    }
-  } catch (e) {
-    toast(e.message || 'Could not download hall ticket', true);
-  }
+function loadFeeLedger() {
+  const cont = $('fl-container');
+  if (!cont) return;
+  cont.innerHTML = `
+    <div class="panel glass empty-state" style="padding:44px 22px">
+      <div class="tool-ico ic-purple" style="margin:0 auto 14px;width:48px;height:48px;font-size:1.25rem"><i class="fa-solid fa-receipt"></i></div>
+      <span class="tool-soon-badge" style="margin-bottom:10px;display:inline-block">COMING SOON</span>
+      <h3 style="margin:4px 0 6px">Fee Ledger &amp; Pending Dues</h3>
+      <p style="font-size:0.84rem;color:var(--text-dim);max-width:340px;margin:0 auto">
+        Live college &amp; exam fee ledger tracking directly from CampX will be available here soon.
+      </p>
+    </div>`;
 }
-window.downloadHallTicket = downloadHallTicket;
+window.loadFeeLedger = loadFeeLedger;
