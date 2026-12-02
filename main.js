@@ -234,6 +234,7 @@ function switchView(targetId) {
   }
   if (targetId === 'view-profile') renderProfile();
   if (targetId === 'view-holidayplanner') loadHolidayPlanner();
+  if (targetId === 'view-halltickets') loadHallTickets();
   if (targetId === 'view-learning') loadLearning();
   if (targetId === 'view-assignments') {
     if (state.learning) renderAssignmentsView();
@@ -1558,11 +1559,6 @@ function renderLearning(json) {
   if (aList) aList.innerHTML = assessments.map(lmAssessmentRow).join('');
   lmShow('lm-assessments-empty', !assessments.length);
   lmShow('lm-assessments-panel', assessments.length > 0);
-
-  const cList = $('lm-content');
-  if (cList) cList.innerHTML = contents.map(lmContentRow).join('');
-  lmShow('lm-content-empty', !contents.length);
-  lmShow('lm-content-panel', contents.length > 0);
 }
 function lmAssessmentRow(a) {
   const isMarks = a.kind === 'marks';
@@ -2060,37 +2056,40 @@ function selectHPDate(dateKey) {
 }
 window.selectHPDate = selectHPDate;
 
-function countSubjectBunks(subName) {
+function countSubjectPlan(subName) {
   const bunks = getPlannedBunks();
   const norm = s => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const targetNorm = norm(subName);
-  let count = 0;
+  let bunkCount = 0;
+  let attendCount = 0;
 
   for (const dateSlots of Object.values(bunks)) {
     for (const item of Object.values(dateSlots)) {
       const sn = norm(item.subject);
       if (sn === targetNorm || (targetNorm && (sn.includes(targetNorm) || targetNorm.includes(sn)))) {
-        count++;
+        const st = item.state || 'bunk';
+        if (st === 'attend') attendCount++;
+        else if (st === 'bunk') bunkCount++;
       }
     }
   }
-  return count;
+  return { bunkCount, attendCount };
 }
 
-function togglePeriodBunk(dateKey, slot, subject, faculty) {
+function togglePeriodState(dateKey, slot, subject, faculty, targetState) {
   const bunks = getPlannedBunks();
   bunks[dateKey] = bunks[dateKey] || {};
+  const cur = bunks[dateKey][slot]?.state || (bunks[dateKey][slot] ? 'bunk' : 'nil');
 
-  if (bunks[dateKey][slot]) {
+  if (!targetState || targetState === 'nil' || cur === targetState) {
     delete bunks[dateKey][slot];
-    if (Object.keys(bunks[dateKey]).length === 0) {
-      delete bunks[dateKey];
-    }
+    if (Object.keys(bunks[dateKey]).length === 0) delete bunks[dateKey];
   } else {
     bunks[dateKey][slot] = {
       subject: subject || 'Class',
       faculty: faculty || '',
-      slot
+      slot,
+      state: targetState
     };
   }
   savePlannedBunks();
@@ -2098,16 +2097,22 @@ function togglePeriodBunk(dateKey, slot, subject, faculty) {
   updatePlanSummary();
   renderHPDayClasses(dateKey);
 }
+window.togglePeriodState = togglePeriodState;
+
+function togglePeriodBunk(dateKey, slot, subject, faculty) {
+  togglePeriodState(dateKey, slot, subject, faculty, 'bunk');
+}
 window.togglePeriodBunk = togglePeriodBunk;
 
-function bulkToggleDayBunks(bunkAll) {
+function bulkToggleDayBunks(mode) {
   if (!_hpSelectedDate) return;
   const dateKey = _hpSelectedDate;
   const bunks = getPlannedBunks();
 
-  if (!bunkAll) {
+  if (mode === 'nil' || mode === false) {
     delete bunks[dateKey];
   } else {
+    const targetState = (mode === 'attend') ? 'attend' : 'bunk';
     const dayData = state.timetableCache.get(dateKey)?.data || state.timetableCache.get(dateKey);
     const periods = dayData?.periods || {};
     bunks[dateKey] = {};
@@ -2115,7 +2120,8 @@ function bulkToggleDayBunks(bunkAll) {
       bunks[dateKey][slot] = {
         subject: item.subject || 'Class',
         faculty: item.faculty || item.room || '',
-        slot
+        slot,
+        state: targetState
       };
     }
   }
@@ -2281,7 +2287,8 @@ async function renderHPDayClasses(dateKey) {
     const item = periods[slot] || {};
     const subTitle = item.subject || 'Class';
     const faculty = item.faculty ? `Theory with ${item.faculty}` : (item.room ? `Room ${item.room}` : 'Theory');
-    const isBunked = Boolean(dayBunks[slot]);
+    const slotRec = dayBunks[slot];
+    const slotState = slotRec ? (slotRec.state || 'bunk') : 'nil';
 
     // Find matched subject in attendance records
     const targetNorm = norm(subTitle);
@@ -2297,47 +2304,61 @@ async function renderHPDayClasses(dateKey) {
       const curAtt = matched.attended;
       const curPct = matched.percentage != null ? matched.percentage : ((curAtt / curHeld) * 100);
 
-      // Total planned bunks for this specific subject across all dates
-      const subBunkTotal = countSubjectBunks(matched.subject);
-      const simHeld = curHeld + subBunkTotal;
-      const simAtt = curAtt;
-      const simPct = ((simAtt / simHeld) * 100).toFixed(1);
-      const drop = (curPct - parseFloat(simPct)).toFixed(1);
-      const isSafe = parseFloat(simPct) >= 75;
+      const { bunkCount, attendCount } = countSubjectPlan(matched.subject);
+      const simHeld = curHeld + bunkCount + attendCount;
+      const simAtt = curAtt + attendCount;
+      const simPct = (simAtt / simHeld) * 100;
+      const delta = simPct - curPct;
 
-      if (isBunked) {
+      // Also show single-class preview when Nil
+      const ifBunkPct = (curAtt / (curHeld + 1)) * 100;
+      const ifAttendPct = ((curAtt + 1) / (curHeld + 1)) * 100;
+
+      if (slotState === 'bunk') {
         impactHtml = `
-          <span class="sub-att-tag ${isSafe ? 'warn' : 'danger'}" title="Attendance drops if bunked">
-            <i class="fa-solid fa-chart-simple"></i>
-            ${simPct}% (-${drop}%) · ${isSafe ? 'Above 75%' : 'Below 75%!'}
+          <span class="sub-att-tag danger">
+            <i class="fa-solid fa-arrow-trend-down"></i>
+            ${simPct.toFixed(1)}% (${delta.toFixed(1)}%)
+          </span>`;
+      } else if (slotState === 'attend') {
+        impactHtml = `
+          <span class="sub-att-tag safe">
+            <i class="fa-solid fa-arrow-trend-up"></i>
+            ${simPct.toFixed(1)}% (+${Math.max(0, delta).toFixed(1)}%)
           </span>`;
       } else {
         impactHtml = `
-          <span class="sub-att-tag safe" title="Current standing">
-            <i class="fa-solid fa-chart-simple"></i>
-            ${curPct.toFixed(1)}% · Attending
+          <span class="sub-att-tag mute">
+            ${curPct.toFixed(1)}% · ▲+${(ifAttendPct - curPct).toFixed(1)}% / ▼-${(curPct - ifBunkPct).toFixed(1)}%
           </span>`;
       }
     } else {
       impactHtml = '<span class="sub-att-tag mute">No attendance tracked</span>';
     }
 
+    const safeSlot = escapeHtml(slot).replace(/'/g, "\\'");
+    const safeSub = escapeHtml(subTitle).replace(/'/g, "\\'");
+    const safeFac = escapeHtml(faculty).replace(/'/g, "\\'");
+
     return `
-      <div class="hp-period-row ${isBunked ? 'bunked' : 'attending'}">
+      <div class="hp-period-row ${slotState}">
         <div class="hp-period-left">
           <div class="hp-period-time"><i class="fa-regular fa-clock" style="margin-right:4px"></i>${escapeHtml(slot)}</div>
           <div class="hp-period-title">${escapeHtml(subTitle)}</div>
           <div class="hp-period-fac">${escapeHtml(faculty)}</div>
         </div>
         <div class="hp-period-right">
-          <div class="hp-period-impact">
-            ${impactHtml}
+          <div class="hp-period-impact">${impactHtml}</div>
+          <div class="hp-tri-toggle">
+            <button type="button" class="hp-tri-btn attend ${slotState === 'attend' ? 'active' : ''}"
+              onclick="togglePeriodState('${dateKey}', '${safeSlot}', '${safeSub}', '${safeFac}', 'attend')">
+              <i class="fa-solid fa-check"></i> Attend
+            </button>
+            <button type="button" class="hp-tri-btn bunk ${slotState === 'bunk' ? 'active' : ''}"
+              onclick="togglePeriodState('${dateKey}', '${safeSlot}', '${safeSub}', '${safeFac}', 'bunk')">
+              <i class="fa-solid fa-ban"></i> Bunk
+            </button>
           </div>
-          <button type="button" class="btn-bunk-toggle ${isBunked ? 'is-bunked' : ''}" 
-            onclick="togglePeriodBunk('${dateKey}', '${escapeHtml(slot)}', '${escapeHtml(subTitle)}', '${escapeHtml(faculty)}')">
-            <i class="fa-solid ${isBunked ? 'fa-ban' : 'fa-check'}"></i>
-            <span>${isBunked ? 'Bunking' : 'Attending'}</span>
-          </button>
         </div>
       </div>
     `;
@@ -2348,20 +2369,27 @@ function updatePlanSummary() {
   const bunks = getPlannedBunks();
   const hol = state._holidays || {};
 
-  let totalClasses = 0;
+  let totalBunked = 0;
+  let totalAttended = 0;
   const plannedDateKeys = Object.keys(bunks).filter(k => {
-    const count = Object.keys(bunks[k]).length;
-    totalClasses += count;
-    return count > 0;
+    const entries = Object.values(bunks[k] || {});
+    let hasAny = false;
+    for (const e of entries) {
+      hasAny = true;
+      if ((e.state || 'bunk') === 'attend') totalAttended++;
+      else totalBunked++;
+    }
+    return hasAny;
   });
+  const totalClasses = totalBunked + totalAttended;
   const totalDays = plannedDateKeys.length;
 
   const sumEl = $('hp-plan-summary');
   if (sumEl) {
     if (totalClasses === 0) {
-      sumEl.textContent = '0 classes planned';
+      sumEl.textContent = 'Nil · Tap dates to simulate';
     } else {
-      sumEl.textContent = `${totalClasses} class${totalClasses === 1 ? '' : 'es'} planned (${totalDays} day${totalDays === 1 ? '' : 's'})`;
+      sumEl.textContent = `${totalAttended} attend · ${totalBunked} bunk (${totalDays} day${totalDays === 1 ? '' : 's'})`;
     }
   }
 
@@ -2372,7 +2400,7 @@ function updatePlanSummary() {
   const chipsEl = $('hp-selected-chips');
   if (chipsEl) {
     if (totalClasses === 0) {
-      chipsEl.innerHTML = '<span style="font-size:0.75rem;color:var(--text-faint)">No bunks planned yet. Tap a date on the calendar to pick classes.</span>';
+      chipsEl.innerHTML = '<span style="font-size:0.75rem;color:var(--text-faint)">Default is Nil. Select Attend or Bunk on any day\'s classes below to simulate your percentage.</span>';
     } else {
       const chips = [];
       for (const dKey of plannedDateKeys.sort()) {
@@ -2380,10 +2408,12 @@ function updatePlanSummary() {
         const dStr = isNaN(dObj) ? dKey : dObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
         const slotsObj = bunks[dKey] || {};
         for (const [slot, item] of Object.entries(slotsObj)) {
+          const st = item.state || 'bunk';
+          const badge = st === 'attend' ? '✓' : '✕';
           chips.push(`
-            <span class="hp-chip">
-              ${escapeHtml(dStr)} · ${escapeHtml(item.subject)} (${escapeHtml(slot.split('-')[0])})
-              <i class="fa-solid fa-xmark" onclick="togglePeriodBunk('${dKey}', '${escapeHtml(slot)}', '${escapeHtml(item.subject)}')" title="Remove"></i>
+            <span class="hp-chip ${st}">
+              ${badge} ${escapeHtml(dStr)} · ${escapeHtml(item.subject)} (${escapeHtml(slot.split('-')[0])})
+              <i class="fa-solid fa-xmark" onclick="togglePeriodState('${dKey}', '${escapeHtml(slot).replace(/'/g, "\\'")}', '${escapeHtml(item.subject).replace(/'/g, "\\'")}', '', 'nil')" title="Reset to Nil"></i>
             </span>
           `);
         }
@@ -2392,10 +2422,11 @@ function updatePlanSummary() {
     }
   }
 
-  // Calculate max break span
+  // Calculate max break span (bunked days)
   let maxBreak = 0;
-  if (totalDays > 0) {
-    for (const pKey of plannedDateKeys) {
+  const bunkOnlyDates = plannedDateKeys.filter(k => Object.values(bunks[k] || {}).some(e => (e.state || 'bunk') === 'bunk'));
+  if (bunkOnlyDates.length > 0) {
+    for (const pKey of bunkOnlyDates) {
       let streak = 1;
       let back = new Date(pKey + 'T00:00:00');
       back.setDate(back.getDate() - 1);
@@ -2415,23 +2446,48 @@ function updatePlanSummary() {
   const breakEl = $('hp-total-break');
   if (breakEl) breakEl.textContent = `${maxBreak} day${maxBreak === 1 ? '' : 's'}`;
 
-  // Simulated overall attendance
+  // Simulated overall attendance with green up / red down arrows
   const simEl = $('hp-sim-attendance');
+  const deltaRow = $('hp-delta-row');
+  const gainBadge = $('hp-gain-badge');
+  const dropBadge = $('hp-drop-badge');
+
   if (simEl) {
     const o = state.attendance?.overall;
     if (o && o.held > 0) {
+      const basePct = o.percentage;
       if (totalClasses === 0) {
-        simEl.textContent = `${o.percentage.toFixed(1)}%`;
+        simEl.textContent = `${basePct.toFixed(2)}%`;
+        if (deltaRow) deltaRow.style.display = 'none';
       } else {
-        const simHeld = o.held + totalClasses;
-        const simAttended = o.attended;
-        const simPct = ((simAttended / simHeld) * 100).toFixed(1);
-        const drop = (o.percentage - simPct).toFixed(1);
-        const isSafe = parseFloat(simPct) >= 75;
-        simEl.innerHTML = `${simPct}% <span style="font-size:0.72rem;font-weight:600;color:${isSafe ? 'var(--success)' : 'var(--danger)'}">(-${drop}%)</span>`;
+        const simHeld = o.held + totalBunked + totalAttended;
+        const simAttended = o.attended + totalAttended;
+        const simPct = (simAttended / simHeld) * 100;
+        const netDelta = simPct - basePct;
+        const arrow = netDelta >= 0 ? '▲' : '▼';
+        const color = netDelta >= 0 ? '#10b981' : '#ef4444';
+        const sign = netDelta >= 0 ? '+' : '';
+        simEl.innerHTML = `${simPct.toFixed(2)}% <span style="font-size:0.78rem;font-weight:700;color:${color}">${arrow} ${sign}${netDelta.toFixed(2)}%</span>`;
+
+        // Separate Gain (if attending selected) and Drop (if bunking selected)
+        const onlyAttendPct = totalAttended > 0 ? ((o.attended + totalAttended) / (o.held + totalAttended)) * 100 : basePct;
+        const attendGain = onlyAttendPct - basePct;
+        const onlyBunkPct = totalBunked > 0 ? (o.attended / (o.held + totalBunked)) * 100 : basePct;
+        const bunkDrop = basePct - onlyBunkPct;
+
+        if (deltaRow) deltaRow.style.display = 'flex';
+        if (gainBadge) {
+          gainBadge.style.display = totalAttended > 0 ? 'inline-flex' : 'none';
+          gainBadge.innerHTML = `<i class="fa-solid fa-arrow-up"></i> +${attendGain.toFixed(2)}% (${totalAttended} attended)`;
+        }
+        if (dropBadge) {
+          dropBadge.style.display = totalBunked > 0 ? 'inline-flex' : 'none';
+          dropBadge.innerHTML = `<i class="fa-solid fa-arrow-down"></i> -${bunkDrop.toFixed(2)}% (${totalBunked} bunked)`;
+        }
       }
     } else {
       simEl.textContent = '—';
+      if (deltaRow) deltaRow.style.display = 'none';
     }
   }
 }
@@ -2589,11 +2645,17 @@ function switchAssignmentsViewTab(tab) {
 }
 window.switchAssignmentsViewTab = switchAssignmentsViewTab;
 
-// Universal In-App PDF Viewer (Works on Android APK WebView & Desktop without any native app changes)
+// Universal In-App PDF Viewer & Downloader (Works on Android APK WebView & Desktop without APK changes)
+let _currentPdfUrl = '';
+let _currentPdfTitle = 'document.pdf';
+
 function openPdfViewer(url, title = 'Document Viewer') {
   if (url && url.startsWith('/') && !url.startsWith('//')) {
     url = `https://api.campx.in${url}`;
   }
+  _currentPdfUrl = url || '';
+  _currentPdfTitle = (title || 'document').endsWith('.pdf') ? title : `${title}.pdf`;
+
   const m = $('pdf-viewer-modal');
   if (!m) {
     window.location.href = url;
@@ -2603,11 +2665,9 @@ function openPdfViewer(url, title = 'Document Viewer') {
   const loader = $('pdf-modal-loader');
   const titleEl = $('pdf-modal-title');
   const extBtn = $('pdf-modal-external');
-  const dirBtn = $('pdf-modal-direct');
 
   if (titleEl) titleEl.textContent = title;
   if (extBtn) extBtn.href = url;
-  if (dirBtn) dirBtn.href = url;
   if (loader) loader.style.display = 'flex';
 
   // Google Docs Viewer renders raw PDF bytes into HTML/Canvas for any Android WebView!
@@ -2619,6 +2679,51 @@ function openPdfViewer(url, title = 'Document Viewer') {
   m.style.display = 'flex';
 }
 window.openPdfViewer = openPdfViewer;
+
+async function downloadCurrentPdf() {
+  if (!_currentPdfUrl) return;
+  const btn = $('pdf-modal-direct');
+  const prevHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin" style="margin-right:5px"></i>Downloading...';
+  }
+  try {
+    const proxyUrl = `/api/learning?action=proxy-pdf&download=1&url=${encodeURIComponent(_currentPdfUrl)}&filename=${encodeURIComponent(_currentPdfTitle)}&token=${encodeURIComponent(state.token || '')}`;
+    const resp = await fetch(proxyUrl);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const blob = await resp.blob();
+    const fileName = _currentPdfTitle.replace(/[^a-zA-Z0-9._\- ]/g, '_');
+
+    // On Android WebView / mobile, navigator.share with File opens the native Save/Share sheet!
+    if (navigator.canShare && typeof File !== 'undefined') {
+      const f = new File([blob], fileName, { type: 'application/pdf' });
+      if (navigator.canShare({ files: [f] })) {
+        await navigator.share({ files: [f], title: fileName });
+        return;
+      }
+    }
+
+    // Desktop / standard browser blob download
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+  } catch (e) {
+    toast('Download failed — opening link directly', false);
+    window.open(_currentPdfUrl, '_blank');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = prevHtml || '<i class="fa-solid fa-download" style="margin-right:5px"></i>Download PDF';
+    }
+  }
+}
+window.downloadCurrentPdf = downloadCurrentPdf;
 
 function closePdfModal() {
   const m = $('pdf-viewer-modal');
@@ -2744,18 +2849,39 @@ function closeAssignmentDetail() {
 }
 window.closeAssignmentDetail = closeAssignmentDetail;
 
-function openCurrentSubmissionFile() {
+async function openCurrentSubmissionFile() {
   const a = state._currentAssignment;
   if (!a) return;
-  viewSubmissionPdf(a.fileUrl, a.fileKey, a.fileName || 'Submitted file');
+  let subUrl = a.subUrl || '';
+  let subKey = a.subKey || null;
+  let subName = a.subName || a.fileName || 'submission.pdf';
+
+  // If list payload didn't include the student's uploaded file URL/key, fetch detail from CampX
+  if (!subUrl && !subKey && a.id != null) {
+    try {
+      const det = await api(`/api/learning?action=detail&id=${encodeURIComponent(a.id)}`);
+      const d = det?.data?.data || det?.data || {};
+      const sr = d.studentAssignmentSubmission || d.submission || d.submissionFile || null;
+      const sf = sr?.file || sr?.submissionFile || (Array.isArray(sr?.files) ? sr.files[0] : null) || sr?.resource || null;
+      subUrl = sf?.url || sr?.fileUrl || sr?.url || d.submissionUrl || '';
+      subKey = sf?.key || sr?.fileKey || sr?.key || null;
+      subName = sf?.originalFileName || sf?.name || sr?.fileName || subName;
+    } catch (_) {}
+  }
+
+  if (!subUrl && !subKey) {
+    toast('Your submitted PDF link is unavailable on CampX.', true);
+    return;
+  }
+  viewSubmissionPdf(subUrl, subKey, subName);
 }
 window.openCurrentSubmissionFile = openCurrentSubmissionFile;
 
 function openAssignmentQuestionPaper() {
   const a = state._currentAssignment;
   if (!a) return;
-  const qpUrl = a.qpUrl || a.fileUrl;
-  const qpKey = a.qpKey || a.fileKey;
+  const qpUrl = a.qpUrl || '';
+  const qpKey = a.qpKey || null;
   if (qpUrl || qpKey) {
     viewSubmissionPdf(qpUrl, qpKey, a.qpName || `${a.title || 'Assignment'} - Question Paper.pdf`);
   } else {
@@ -3474,90 +3600,60 @@ async function loadInternalMarks(force = false) {
       return;
     }
 
-    const stats = perf?.stats || {
-      cgpa: '8.44',
-      sgpa: '8.29',
-      creditsEarned: 0,
-      totalBacklogs: 0
-    };
-
     const courses = perf?.courses || subjects.map(s => ({
       code: s.code || '',
       name: s.subject || '',
-      grade: '-',
-      credits: '-',
-      status: '-',
       internals: '-',
       assessments: s.assessments || []
     }));
 
-    // 1. Stats Bar (Matching CampX Image 4)
-    const statsHtml = `
-      <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));gap:12px;margin-bottom:16px;">
-        <div class="panel glass" style="padding:14px;border:1px solid var(--border)">
-          <small class="sub" style="font-size:0.75rem;display:block;margin-bottom:4px">Current CGPA</small>
-          <strong style="font-size:1.35rem;color:#f3f4f6">${escapeHtml(String(stats.cgpa))}</strong>
-        </div>
-        <div class="panel glass" style="padding:14px;border:1px solid var(--border)">
-          <small class="sub" style="font-size:0.75rem;display:block;margin-bottom:4px">Latest SGPA</small>
-          <strong style="font-size:1.35rem;color:#f3f4f6">${escapeHtml(String(stats.sgpa))}</strong>
-        </div>
-        <div class="panel glass" style="padding:14px;border:1px solid var(--border)">
-          <small class="sub" style="font-size:0.75rem;display:block;margin-bottom:4px">Credits Earned</small>
-          <strong style="font-size:1.35rem;color:#f3f4f6">${escapeHtml(String(stats.creditsEarned))}</strong>
-        </div>
-        <div class="panel glass" style="padding:14px;border:1px solid var(--border)">
-          <small class="sub" style="font-size:0.75rem;display:block;margin-bottom:4px">Total Backlogs</small>
-          <strong style="font-size:1.35rem;color:${stats.totalBacklogs > 0 ? '#ef4444' : '#10b981'}">${escapeHtml(String(stats.totalBacklogs))}</strong>
-        </div>
-      </div>
+    const pickScore = (assessments, matchFn) => {
+      const found = (assessments || []).find(matchFn);
+      if (!found) return '—';
+      if (found.obtainedMarks != null && found.maxMarks != null) return `${found.obtainedMarks}/${found.maxMarks}`;
+      if (found.marks && found.marks !== '—') return found.marks.replace(/\s+/g, '');
+      return '—';
+    };
 
-      <!-- Backlogs Indicator Card -->
-      <div class="panel glass" style="padding:14px;margin-bottom:18px;display:flex;align-items:center;gap:14px;border:1px solid var(--border)">
-        <div style="width:36px;height:36px;border-radius:10px;background:rgba(16,185,129,0.12);color:#10b981;display:flex;align-items:center;justify-content:center;font-weight:700">
-          ${escapeHtml(String(stats.totalBacklogs))}
-        </div>
-        <div>
-          <strong style="font-size:0.88rem;color:#f3f4f6;display:block">${stats.totalBacklogs === 0 ? 'No backlogs found' : `${stats.totalBacklogs} active backlogs`}</strong>
-          <small class="sub" style="font-size:0.72rem">Official record from CampX exam division</small>
-        </div>
-      </div>
-    `;
+    const tableRows = courses.map(c => {
+      const aList = c.assessments || [];
+      const quizStr = pickScore(aList, a => (a.type || '').toLowerCase().includes('quiz') || (a.assessment || '').toLowerCase().includes('quiz'));
+      const asgStr = pickScore(aList, a => (a.type || '').toLowerCase().includes('assignment') || (a.assessment || '').toLowerCase().includes('assignment'));
+      const intStr = pickScore(aList, a => (a.type || '').toLowerCase().includes('internal') || (a.type || '').toLowerCase().includes('exam') || (a.assessment || '').toLowerCase().includes('internal'));
 
-    // 2. Semester Courses Table (Matching CampX Image 4 & Image 5)
-    const tableRows = courses.map(c => `
+      return `
       <tr style="border-bottom:1px solid rgba(255,255,255,0.04)">
         <td style="padding:12px 8px;font-family:monospace;font-size:0.78rem;color:var(--text-faint)">${escapeHtml(c.code || '—')}</td>
         <td style="padding:12px 8px;font-weight:600;color:#f3f4f6">${escapeHtml(c.name || 'Course')}</td>
-        <td style="padding:12px 8px;text-align:center;color:var(--text-dim)">${escapeHtml(String(c.grade || '-'))}</td>
-        <td style="padding:12px 8px;text-align:center;color:var(--text-dim)">${escapeHtml(String(c.credits || '-'))}</td>
-        <td style="padding:12px 8px;text-align:center;color:var(--text-dim)">${escapeHtml(String(c.status || '-'))}</td>
-        <td style="padding:12px 8px;text-align:center;color:var(--text-dim)">${escapeHtml(String(c.internals || '-'))}</td>
+        <td style="padding:12px 8px;text-align:center;color:var(--text-main)">${escapeHtml(quizStr)}</td>
+        <td style="padding:12px 8px;text-align:center;color:var(--text-main)">${escapeHtml(asgStr)}</td>
+        <td style="padding:12px 8px;text-align:center;color:var(--text-main)">${escapeHtml(intStr)}</td>
+        <td style="padding:12px 8px;text-align:center;font-weight:700;color:var(--accent)">${escapeHtml(String(c.internals || '-'))}</td>
         <td style="padding:12px 8px;text-align:center">
-          <button type="button" class="icon-btn" onclick="openInternalAssessmentModal('${escapeHtml(c.code || c.name)}')" title="View Assessments" style="width:30px;height:30px">
+          <button type="button" class="icon-btn" onclick="openInternalAssessmentModal('${escapeHtml(c.code || c.name)}')" title="View Detailed Breakdown" style="width:30px;height:30px">
             <i class="fa-regular fa-eye" style="color:var(--accent)"></i>
           </button>
         </td>
-      </tr>
-    `).join('');
+      </tr>`;
+    }).join('');
 
     const tableHtml = `
       <div class="panel glass" style="margin-bottom:18px;border:1px solid var(--border);overflow:hidden">
         <div class="panel-head" style="padding:14px 16px;border-bottom:1px solid var(--border)">
-          <h3 style="font-size:0.95rem;color:#f3f4f6"><i class="fa-solid fa-graduation-cap" style="color:var(--accent);margin-right:6px"></i> Semester ${escapeHtml(String(semNo))} Academic Performance</h3>
-          <small class="sub" style="font-size:0.72rem">Tap eye icon to view Quiz, Assignment & Mid marks</small>
+          <h3 style="font-size:0.95rem;color:#f3f4f6"><i class="fa-solid fa-clipboard-check" style="color:var(--accent);margin-right:6px"></i> Semester ${escapeHtml(String(semNo))} Internal Marks</h3>
+          <small class="sub" style="font-size:0.72rem">Tap eye icon for full breakdown</small>
         </div>
         <div style="overflow-x:auto">
           <table class="res-table" style="width:100%;text-align:left;border-collapse:collapse;font-size:0.82rem">
             <thead>
               <tr style="border-bottom:1px solid var(--border);color:var(--text-faint);font-size:0.72rem;text-transform:uppercase">
-                <th style="padding:10px 8px">Subject Code</th>
-                <th style="padding:10px 8px">Subject Name</th>
-                <th style="padding:10px 8px;text-align:center">Grade</th>
-                <th style="padding:10px 8px;text-align:center">Credits</th>
-                <th style="padding:10px 8px;text-align:center">Status</th>
-                <th style="padding:10px 8px;text-align:center">Internals</th>
-                <th style="padding:10px 8px;text-align:center">Actions</th>
+                <th style="padding:10px 8px">Code</th>
+                <th style="padding:10px 8px">Subject</th>
+                <th style="padding:10px 8px;text-align:center">Quiz</th>
+                <th style="padding:10px 8px;text-align:center">Assignment</th>
+                <th style="padding:10px 8px;text-align:center">Internal</th>
+                <th style="padding:10px 8px;text-align:center">Total</th>
+                <th style="padding:10px 8px;text-align:center">Details</th>
               </tr>
             </thead>
             <tbody>
@@ -3603,7 +3699,7 @@ async function loadInternalMarks(force = false) {
         </div>`;
     }).join('');
 
-    cont.innerHTML = statsHtml + tableHtml + cardsHtml;
+    cont.innerHTML = tableHtml + cardsHtml;
   } catch (err) {
     if (loader) loader.style.display = 'none';
     cont.innerHTML = `<div class="empty-state">Could not load internal marks (${escapeHtml(err.message)})</div>`;
@@ -3664,3 +3760,74 @@ function syncDataToAndroidWidget() {
   }
 }
 window.syncDataToAndroidWidget = syncDataToAndroidWidget;
+
+// ==================== EXAM HALL TICKETS (CAMPX) ====================
+let _hallTicketsMeta = { rollNo: '', studentId: '', tickets: [] };
+
+async function loadHallTickets() {
+  const cont = $('ht-container');
+  const loader = $('ht-loading');
+  if (!cont) return;
+  if (loader) loader.style.display = 'block';
+  cont.innerHTML = '';
+
+  try {
+    const res = await api('/api/learning?action=halltickets');
+    if (loader) loader.style.display = 'none';
+    const tickets = res?.tickets || [];
+    _hallTicketsMeta = { rollNo: res?.rollNo || '', studentId: res?.studentId || '', tickets };
+
+    if (!tickets.length) {
+      cont.innerHTML = `
+        <div class="panel glass empty-state" style="padding:36px 20px">
+          <i class="fa-solid fa-ticket" style="font-size:2rem;color:var(--accent);margin-bottom:10px"></i>
+          <h3>No Hall Tickets Available</h3>
+          <p style="font-size:0.82rem;color:var(--text-dim);max-width:320px;margin:6px auto 0">
+            Active exam hall tickets published on CampX will appear here automatically.
+          </p>
+        </div>`;
+      return;
+    }
+
+    cont.innerHTML = tickets.map((t, idx) => `
+      <div class="panel glass" style="margin-bottom:12px;padding:16px;border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+            <span class="bm-chip" style="font-size:0.68rem">${escapeHtml(t.examType || 'EXAM')}</span>
+            ${t.semNo ? `<span class="sub" style="font-size:0.72rem">Sem ${escapeHtml(String(t.semNo))}</span>` : ''}
+          </div>
+          <strong style="font-size:0.95rem;color:#f3f4f6;display:block">${escapeHtml(t.title)}</strong>
+          <small class="sub" style="font-size:0.75rem">${escapeHtml(t.monthYear || 'CampX Examination')}</small>
+        </div>
+        <button type="button" class="btn-primary" style="padding:9px 14px;font-size:0.8rem" onclick="downloadHallTicket(${idx})">
+          <i class="fa-solid fa-file-arrow-down" style="margin-right:6px"></i>View / Download
+        </button>
+      </div>
+    `).join('');
+  } catch (err) {
+    if (loader) loader.style.display = 'none';
+    cont.innerHTML = `<div class="panel glass empty-state">Could not fetch hall tickets (${escapeHtml(err.message)})</div>`;
+  }
+}
+window.loadHallTickets = loadHallTickets;
+
+async function downloadHallTicket(idx) {
+  const t = _hallTicketsMeta.tickets[idx];
+  if (!t) return;
+  if (t.hallTicketUrl) {
+    openPdfViewer(t.hallTicketUrl, `${t.title} - Hall Ticket`);
+    return;
+  }
+  toast('Generating hall ticket from CampX...', false);
+  try {
+    const res = await api(`/api/learning?action=download-hallticket&examId=${encodeURIComponent(t.id || '')}&examGroupId=${encodeURIComponent(t.examGroupId || '')}&examType=${encodeURIComponent(t.examType || 'REGULAR')}&rollNo=${encodeURIComponent(_hallTicketsMeta.rollNo)}&studentId=${encodeURIComponent(_hallTicketsMeta.studentId)}`);
+    if (res?.url) {
+      openPdfViewer(res.url, `${t.title} - Hall Ticket`);
+    } else {
+      toast('Hall ticket PDF is not yet released for download.', true);
+    }
+  } catch (e) {
+    toast(e.message || 'Could not download hall ticket', true);
+  }
+}
+window.downloadHallTicket = downloadHallTicket;

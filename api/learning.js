@@ -118,47 +118,51 @@ export function toAssignments(list, phase = 'active') {
 
     const st = str(it.status || meta.status, '').toLowerCase();
 
-    // Faculty Question Paper file (attached to assignment)
+    // Faculty Question Paper file (attached to assignment — check both meta and it.file)
     let qpUrl = str(
       meta.file?.url ||
+      it.file?.url ||
       meta.resource?.url ||
-      meta.attachment?.url ||
-      meta.attachmentUrl ||
-      meta.questionPaper?.url ||
-      meta.questionPaperUrl ||
-      it.questionPaper?.url ||
-      it.questionPaperUrl ||
-      it.attachmentUrl ||
       it.resource?.url ||
+      meta.attachment?.url ||
+      it.attachment?.url ||
+      meta.attachmentUrl ||
+      it.attachmentUrl ||
+      meta.questionPaper?.url ||
+      it.questionPaper?.url ||
+      meta.questionPaperUrl ||
+      it.questionPaperUrl ||
       meta.url ||
       ''
     );
-    const qpKey = meta.file?.key || meta.resource?.key || meta.fileKey || meta.attachment?.key || it.questionPaper?.key || it.questionPaperKey || it.resource?.key || null;
-    const qpName = str(meta.file?.originalFileName || meta.file?.name || meta.resource?.name || meta.title || 'Question Paper.pdf');
+    const qpKey = meta.file?.key || it.file?.key || meta.resource?.key || it.resource?.key || meta.fileKey || it.fileKey || meta.attachment?.key || it.questionPaper?.key || it.questionPaperKey || null;
+    const qpName = str(meta.file?.originalFileName || meta.file?.name || it.file?.originalFileName || it.file?.name || meta.resource?.name || meta.title || 'Question Paper.pdf');
     if (!qpUrl && qpKey) {
       qpUrl = `${CAMPX_BASE}/student-api/resources/${encodeURIComponent(qpKey)}`;
     }
 
-    // Student's submitted file (uploaded by student)
-    const subRecord = it.studentAssignmentSubmission || it.submission || it.submissionFile;
+    // Student's submitted file (strictly from student submission record — NEVER fall back to it.file!)
+    const subRecord = it.studentAssignmentSubmission || it.submission || it.submissionFile || null;
+    const subFileObj = subRecord?.file || subRecord?.submissionFile || (Array.isArray(subRecord?.files) ? subRecord.files[0] : null) || subRecord?.resource || subRecord?.attachment || null;
     let subUrl = str(
-      subRecord?.file?.url ||
+      subFileObj?.url ||
+      subRecord?.fileUrl ||
+      subRecord?.submissionUrl ||
       subRecord?.url ||
       it.submissionFile?.url ||
-      (it.studentAssignmentSubmission ? it.file?.url : '') ||
       it.submissionUrl ||
       ''
     );
-    const subKey = subRecord?.file?.key ||
+    const subKey = subFileObj?.key ||
       subRecord?.fileKey ||
       subRecord?.key ||
       it.submissionFile?.key ||
-      (it.studentAssignmentSubmission ? it.file?.key : '') ||
       it.studentAssignmentSubmission?.fileKey ||
       null;
     const subName = str(
-      subRecord?.file?.originalFileName ||
-      subRecord?.file?.name ||
+      subFileObj?.originalFileName ||
+      subFileObj?.name ||
+      subRecord?.fileName ||
       subRecord?.name ||
       it.submissionFile?.name ||
       'submission.pdf'
@@ -237,8 +241,8 @@ export function toAssignments(list, phase = 'active') {
       submissionsLeft: it.submissionsLeft ?? null,
       maxSubmissions: meta.maxSubmissions ?? null,
       submittedAt: it.submittedAt ?? subRecord?.createdAt ?? null,
-      fileUrl: subUrl || qpUrl || '',
-      fileKey: subKey || qpKey || null,
+      fileUrl: subUrl || '',
+      fileKey: subKey || null,
       fileName: subName || 'submission.pdf',
       qpUrl,
       qpKey,
@@ -411,6 +415,120 @@ export default async function(req, res) {
     }
   }
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
+
+  // ---- GET ?action=proxy-pdf&url=... (fast PDF stream / download for Android WebView & Desktop) ----
+  if (action === 'proxy-pdf') {
+    const rawUrl = String(req.query.url || '').trim();
+    if (!rawUrl || !/^https?:\/\//i.test(rawUrl)) {
+      return res.status(400).json({ error: 'Valid PDF url required' });
+    }
+    try {
+      const targetUrl = new URL(rawUrl);
+      const isCampx = targetUrl.hostname.endsWith('campx.in');
+      const fetchHeaders = { Accept: 'application/pdf,*/*' };
+      if (isCampx) {
+        fetchHeaders['x-tenant-id'] = 'mvsr';
+        fetchHeaders['x-institution-code'] = 'mvsr';
+        fetchHeaders['x-platform-id'] = 'campx';
+        fetchHeaders['Cookie'] = cookieString || `campx_session_key=${token}`;
+      }
+      const upstream = await fetch(rawUrl, { headers: fetchHeaders });
+      if (!upstream.ok) {
+        return res.status(upstream.status).json({ error: `Upstream returned ${upstream.status}` });
+      }
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      const fname = String(req.query.filename || 'document.pdf').replace(/[^a-zA-Z0-9._\- ]/g, '_');
+      const disp = req.query.download === '1' ? 'attachment' : 'inline';
+      res.setHeader('Content-Type', upstream.headers.get('content-type') || 'application/pdf');
+      res.setHeader('Content-Disposition', `${disp}; filename="${fname}"`);
+      res.setHeader('Cache-Control', 'private, max-age=300');
+      return res.status(200).send(buf);
+    } catch (e) {
+      return res.status(502).json({ error: 'Failed to proxy document: ' + e.message });
+    }
+  }
+
+  // ---- GET ?action=halltickets (CampX Exam Hall Tickets list) ----
+  if (action === 'halltickets') {
+    try {
+      const [regRes, supRes, extRes, intRes, profRes] = await Promise.allSettled([
+        campxGet(`${CAMPX_BASE}/student-api/exam-fee/get-student-external-exams?examType=REGULAR`, token, { timeout: 12000, retries: 0, cookieString }),
+        campxGet(`${CAMPX_BASE}/student-api/exam-fee/get-student-external-exams?examType=SUPPLY`, token, { timeout: 10000, retries: 0, cookieString }),
+        campxGet(`${CAMPX_BASE}/student-api/exam-fee/external-exams`, token, { timeout: 10000, retries: 0, cookieString }),
+        campxGet(`${CAMPX_BASE}/student-api/exam-fee/get-student-internal-exams`, token, { timeout: 10000, retries: 0, cookieString }),
+        campxGet(`${CAMPX_BASE}/student-api/students/my-profile`, token, { timeout: 8000, retries: 0, cookieString })
+      ]);
+
+      const extractExams = (r, kind) => {
+        if (r.status !== 'fulfilled' || !r.value) return [];
+        const b = r.value?.data ?? r.value;
+        const arr = Array.isArray(b) ? b : (Array.isArray(b?.exams) ? b.exams : (Array.isArray(b?.data) ? b.data : []));
+        return arr.map(e => ({
+          id: e.id || e.examId || e.examGroupId || e.externalExamId || null,
+          examGroupId: e.examGroupId || e.id || null,
+          title: e.examName || e.groupName || e.title || e.name || 'Examination',
+          examType: e.examType || kind,
+          semNo: e.semNo || e.semester || null,
+          monthYear: e.examMonthYear || e.monthYear || e.examDate || '',
+          hallTicketUrl: e.hallTicketUrl || e.hallticketUrl || e.pdfUrl || e.url || null,
+          isEligible: e.isEligible ?? e.eligible ?? true,
+          isPaid: e.isPaid ?? e.feePaid ?? e.paid ?? true,
+          raw: e
+        })).filter(x => x.id != null || x.title);
+      };
+
+      const seen = new Set();
+      const tickets = [];
+      for (const item of [
+        ...extractExams(regRes, 'REGULAR'),
+        ...extractExams(supRes, 'SUPPLY'),
+        ...extractExams(extRes, 'EXTERNAL'),
+        ...extractExams(intRes, 'INTERNAL')
+      ]) {
+        const k = `${item.id || ''}:${item.title}`;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        tickets.push(item);
+      }
+
+      const prof = profRes.status === 'fulfilled' ? (profRes.value?.data ?? profRes.value) : null;
+      const rollNo = prof?.student?.rollNo || prof?.rollNo || '';
+      const studentId = prof?.student?.id || prof?.id || '';
+
+      return res.status(200).json({ success: true, tickets, rollNo, studentId });
+    } catch (e) {
+      return res.status(500).json({ error: 'Failed to load hall tickets from CampX: ' + e.message });
+    }
+  }
+
+  // ---- GET ?action=download-hallticket&examId=... ----
+  if (action === 'download-hallticket') {
+    const examId = req.query.examId || req.query.examGroupId || '';
+    const rollNo = req.query.rollNo || '';
+    const studentId = req.query.studentId || '';
+    const examType = req.query.examType || 'REGULAR';
+    try {
+      const candidates = [
+        `${CAMPX_BASE}/student-api/hallticket/generate?examId=${encodeURIComponent(examId)}&examGroupId=${encodeURIComponent(examId)}&examType=${encodeURIComponent(examType)}`,
+        `${CAMPX_BASE}/student-api/hallticket/generate?examGroupId=${encodeURIComponent(examId)}`,
+        `${CAMPX_BASE}/student-api/hallticket/generate?studentId=${encodeURIComponent(studentId)}&rollNo=${encodeURIComponent(rollNo)}&examId=${encodeURIComponent(examId)}`
+      ];
+      for (const url of candidates) {
+        const resp = await campxGet(url, token, { timeout: 15000, retries: 0, cookieString }).catch(() => null);
+        const body = resp?.data ?? resp;
+        const pdfUrl = body?.url || body?.pdfUrl || body?.hallTicketUrl || body?.file?.url || (typeof body === 'string' && body.startsWith('http') ? body : null);
+        if (pdfUrl) {
+          return res.status(200).json({ success: true, url: pdfUrl, data: body });
+        }
+        if (body && typeof body === 'object' && Object.keys(body).length > 0) {
+          return res.status(200).json({ success: true, data: body });
+        }
+      }
+      return res.status(404).json({ error: 'Hall ticket PDF not yet generated on CampX for this exam.' });
+    } catch (e) {
+      return res.status(500).json({ error: 'Failed to generate hall ticket: ' + e.message });
+    }
+  }
 
   // ---- GET ?action=detail&id=... (one assignment) ----
   if (action === 'detail') {
@@ -589,25 +707,8 @@ export default async function(req, res) {
       kind: 'assignment'
     }));
 
-    // Handouts → content panel (best effort, capped at 6 subjects, needs classroomId)
-    let contents = [];
-    if (classroomId) {
-      const sample = courses.filter(c => c.id != null).slice(0, 6);
-      const results = await Promise.allSettled(sample.map(c => campxGet(
-        `${ENDPOINTS.handouts}?subjectId=${encodeURIComponent(c.id)}&classroomId=${encodeURIComponent(classroomId)}`,
-        token, { timeout: 12000, retries: 0, cookieString }
-      )));
-      for (let i = 0; i < sample.length; i++) {
-        const r = results[i];
-        if (r.status !== 'fulfilled') continue;
-        const parsed = toContents(pickList(r.value));
-        parsed.forEach(p => {
-          if (!p.course) p.course = sample[i].name || '';
-          if (!p.courseCode) p.courseCode = sample[i].code || '';
-        });
-        contents.push(...parsed);
-      }
-    }
+    // Course content / handouts removed per user preference (saves 6 upstream calls for faster load)
+    const contents = [];
 
     return res.status(200).json({
       success: true,

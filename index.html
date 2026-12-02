@@ -39,91 +39,64 @@
 
     <div id="app">
         <section id="login-screen" class="screen active">
-            <!-- Modern Ambient Mesh Background -->
-            <div class="login-mesh-bg" aria-hidden="true">
-                <div class="mesh-orb orb-primary"></div>
-                <div class="mesh-orb orb-secondary"></div>
-                <div class="mesh-grid-pattern"></div>
-            </div>
-
-            <div class="login-shell">
-                <!-- Top Status Badge -->
-                <div class="login-status-badge">
-                    <span class="status-dot"></span>
-                    <span>CampX Live Portal Sync</span>
-                </div>
-
-                <!-- Brand Hero -->
-                <div class="brand-row login-brand-hero">
-                    <div class="brand-icon pulse-glow">
-                        <i class="fa-solid fa-bolt"></i>
-                    </div>
-                    <div class="brand-text">
-                        <h1>MVSR<span class="brand-accent-text">Sync</span></h1>
-                        <p class="brand-tagline">CampX Student Companion</p>
-                    </div>
-                </div>
-
-                <!-- Main Login Card with Glassmorphism -->
-                <form id="login-form" class="login-card login-card-cool">
-                    <div class="login-card-highlight"></div>
-
-                    <div class="login-head">
-                        <h2>Welcome back</h2>
-                        <p>Sign in with your official CampX student account</p>
-                    </div>
-
-                    <div class="field">
-                        <label for="username">
-                            <span>Roll Number</span>
-                            <span class="label-hint">e.g. 2451-22-733-001</span>
-                        </label>
-                        <div class="field-wrap">
-                            <i class="fa-solid fa-id-card field-icon"></i>
-                            <input type="text" id="username" placeholder="Your Roll Number Here" required autocomplete="username" spellcheck="false" autocapitalize="characters">
+            <div class="login-v4-wrap">
+                <div class="login-v4-card">
+                    <div class="login-v4-brand">
+                        <div class="login-v4-mark">
+                            <i class="fa-solid fa-bolt"></i>
+                        </div>
+                        <div class="login-v4-title-group">
+                            <div class="login-v4-title-row">
+                                <h1>MVSR Sync</h1>
+                                <span class="login-v4-badge">v4.0</span>
+                            </div>
+                            <p>MVSR Engineering College · CampX Workspace</p>
                         </div>
                     </div>
 
-                    <div class="field">
-                        <label for="password">
-                            <span>Password</span>
-                            <span class="label-hint">CampX portal password</span>
-                        </label>
-                        <div class="field-wrap">
-                            <i class="fa-solid fa-lock field-icon"></i>
-                            <input type="password" id="password" placeholder="••••••••••" required autocomplete="current-password">
-                            <button type="button" class="eye-toggle" id="toggle-password" aria-label="Toggle password"><i class="fa-solid fa-eye"></i></button>
+                    <div class="login-v4-divider"></div>
+
+                    <form id="login-form" class="login-v4-form">
+                        <div class="field">
+                            <label for="username">
+                                <span>Roll Number</span>
+                                <span class="label-hint">e.g. 2451-22-733-001</span>
+                            </label>
+                            <div class="field-wrap">
+                                <i class="fa-solid fa-id-card field-icon"></i>
+                                <input type="text" id="username" placeholder="Enter your roll number" required autocomplete="username" spellcheck="false" autocapitalize="characters">
+                            </div>
                         </div>
-                    </div>
 
-                    <div class="login-options-row">
-                        <label class="remember">
-                            <input type="checkbox" id="remember-me" checked>
-                            <span>Remember me on this device</span>
-                        </label>
-                    </div>
+                        <div class="field">
+                            <label for="password">
+                                <span>Password</span>
+                                <span class="label-hint">CampX portal password</span>
+                            </label>
+                            <div class="field-wrap">
+                                <i class="fa-solid fa-lock field-icon"></i>
+                                <input type="password" id="password" placeholder="Enter your password" required autocomplete="current-password">
+                                <button type="button" class="eye-toggle" id="toggle-password" aria-label="Toggle password"><i class="fa-solid fa-eye"></i></button>
+                            </div>
+                        </div>
 
-                    <button type="submit" id="login-btn" class="btn-primary btn-block btn-cool-login">
-                        <span>Sync In</span>
-                        <i class="fa-solid fa-arrow-right-to-bracket"></i>
-                    </button>
+                        <div class="login-options-row">
+                            <label class="remember">
+                                <input type="checkbox" id="remember-me" checked>
+                                <span>Keep me signed in</span>
+                            </label>
+                        </div>
 
-                    <!-- Trust and Privacy Highlights -->
-                    <div class="login-features-strip">
-                        <div class="feat-pill"><i class="fa-solid fa-shield-halved"></i> Direct CampX API</div>
-                        <div class="feat-pill"><i class="fa-solid fa-bolt"></i> Real-Time Sync</div>
-                        <div class="feat-pill"><i class="fa-solid fa-lock"></i> 100% On-Device Auth</div>
-                    </div>
-                </form>
+                        <button type="submit" id="login-btn" class="btn-primary btn-block login-v4-submit">
+                            <span>Sign in</span>
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </button>
+                    </form>
 
-                <!-- Footer with College Affiliation & System Status -->
-                <div class="login-foot login-foot-cool">
-                    <div class="foot-affil">
-                        <i class="fa-solid fa-graduation-cap"></i>
-                        <span>Maturi Venkata Subba Rao (MVSR) Engineering College</span>
-                    </div>
-                    <div class="foot-sub">
-                        <span>Autonomous</span><span>·</span><span>Affiliated to Osmania University</span><span>·</span><span>v3.0</span>
+                    <div class="login-v4-foot">
+                        <span>Maturi Venkata Subba Rao Engineering College</span>
+                        <span class="login-v4-dot">·</span>
+                        <span>Direct CampX Sync</span>
                     </div>
                 </div>
             </div>
@@ -358,7 +331,7 @@
 <div id="view-results" class="view">
                     <div class="view-head">
                         <h1>Results</h1>
-                        <p class="sub">Your official semester results from Skolo</p>
+                        <p class="sub">Your official semester &amp; internal results from CampX</p>
                     </div>
                     <div class="res-tab-row">
                         <button type="button" class="res-tab-btn active" id="tab-btn-sem" onclick="switchResultsTab('sem')">Semester End Marks</button>
@@ -366,7 +339,7 @@
                     </div>
                     <div class="panel glass" id="sem-results-panel">
                         <div id="sem-results-loading" class="loading-block" style="display:none">
-                            <div class="spinner"></div><p>Communicating securely with Skolo...</p>
+                            <div class="spinner"></div><p>Fetching semester results from CampX...</p>
                         </div>
                         <div class="sem-table-wrap">
                             <div id="sem-results-container" class="sem-results-list"></div>
@@ -403,11 +376,27 @@
                         </button>
                         <button class="tool-card glass" onclick="switchView('view-holidayplanner')">
                             <div class="tool-ico ic-green"><i class="fa-solid fa-umbrella-beach"></i></div>
-                            <div><strong>Holiday Planner</strong><small>Plan bunks wisely</small></div>
+                            <div><strong>Holiday Planner</strong><small>Plan bunks &amp; attendance</small></div>
+                            <i class="fa-solid fa-chevron-right"></i>
+                        </button>
+                        <button class="tool-card glass" onclick="switchView('view-halltickets')">
+                            <div class="tool-ico ic-amber"><i class="fa-solid fa-ticket"></i></div>
+                            <div><strong>Exam Hall Tickets</strong><small>Download CampX hall tickets</small></div>
                             <i class="fa-solid fa-chevron-right"></i>
                         </button>
 
                     </div>
+                </div>
+
+                <div id="view-halltickets" class="view">
+                    <div class="view-head with-back">
+                        <button class="icon-btn" onclick="switchView('view-more')"><i class="fa-solid fa-arrow-left"></i></button>
+                        <div><h1>Exam Hall Tickets</h1><p class="sub">Download your official CampX hall tickets</p></div>
+                    </div>
+                    <div id="ht-loading" class="panel glass loading-block" style="display:none">
+                        <div class="spinner"></div><p>Fetching hall tickets from CampX...</p>
+                    </div>
+                    <div id="ht-container" class="bm-list"></div>
                 </div>
 
                 <div id="view-bunkmeter" class="view">
@@ -503,8 +492,12 @@
                             </div>
                             <div class="bm-stat">
                                 <b id="hp-sim-attendance">—</b>
-                                <span>Simulated attendance</span>
+                                <span>Overall simulated</span>
                             </div>
+                        </div>
+                        <div id="hp-delta-row" class="hp-delta-row" style="display:none">
+                            <span id="hp-gain-badge" class="hp-delta-pill up"><i class="fa-solid fa-arrow-trend-up"></i> +0.00% if attending</span>
+                            <span id="hp-drop-badge" class="hp-delta-pill down"><i class="fa-solid fa-arrow-trend-down"></i> -0.00% if bunking</span>
                         </div>
                         <div id="hp-selected-chips" class="hp-chips-wrap">
                             <span style="font-size:0.75rem;color:var(--text-faint)">No bunks planned yet. Tap working days on the calendar to plan.</span>
@@ -529,9 +522,10 @@
                                 <h3 id="hp-day-title" style="font-size:0.95rem;color:#f3f4f6"><i class="fa-regular fa-clock" style="color:var(--accent);margin-right:6px"></i> Day Classes</h3>
                                 <small id="hp-day-subtitle" class="sub" style="font-size:0.72rem">Select individual classes to bunk and track impacts</small>
                             </div>
-                            <div id="hp-day-actions" style="display:flex;gap:8px">
-                                <button type="button" class="btn-day-bulk" onclick="bulkToggleDayBunks(true)"><i class="fa-solid fa-ban"></i> Bunk All</button>
-                                <button type="button" class="btn-day-bulk" onclick="bulkToggleDayBunks(false)"><i class="fa-solid fa-check"></i> Attend All</button>
+                            <div id="hp-day-actions" style="display:flex;gap:8px;flex-wrap:wrap">
+                                <button type="button" class="btn-day-bulk attend" onclick="bulkToggleDayBunks('attend')"><i class="fa-solid fa-check"></i> Attend All</button>
+                                <button type="button" class="btn-day-bulk bunk" onclick="bulkToggleDayBunks('bunk')"><i class="fa-solid fa-ban"></i> Bunk All</button>
+                                <button type="button" class="btn-day-bulk" onclick="bulkToggleDayBunks('nil')"><i class="fa-solid fa-rotate-left"></i> Reset (Nil)</button>
                             </div>
                         </div>
                         <div id="hp-day-classes-list" class="hp-classes-list"></div>
@@ -585,12 +579,6 @@
                                 </div>
                                 <i class="fa-solid fa-chevron-right" style="color:var(--text-faint)"></i>
                             </div>
-                        </div>
-
-                        <div class="panel glass" id="lm-content-panel">
-                            <div class="panel-head"><h3><i class="fa-solid fa-folder-open"></i> Course content</h3></div>
-                            <div id="lm-content" class="bm-list"></div>
-                            <div id="lm-content-empty" class="empty-state" style="display:none">No course content shared yet</div>
                         </div>
                     </div>
                 </div>
@@ -832,27 +820,34 @@
 
     <div id="maintenance-overlay" class="maintenance-overlay" style="display:none">
         <div class="maint-bg" aria-hidden="true">
+            <div class="maint-grid"></div>
             <div class="maint-blob mb1"></div>
             <div class="maint-blob mb2"></div>
             <div class="maint-blob mb3"></div>
-            <div class="maint-glow-ring"></div>
+            <div class="maint-orbit-ring r1"></div>
+            <div class="maint-orbit-ring r2"></div>
             <div class="maint-sparkles">
                 <span class="ms s1">✦</span><span class="ms s2">✦</span><span class="ms s3">·</span><span class="ms s4">✦</span><span class="ms s5">✦</span>
             </div>
         </div>
-        <div class="maintenance-card glass">
+        <div class="maintenance-card maint-card-v4 glass">
+            <div class="maint-status-pill">
+                <span class="maint-pulse-dot"></span>
+                <span>SYSTEM UPGRADE IN PROGRESS</span>
+            </div>
             <div class="maint-scene">
                 <span class="maint-float mf1"><i class="fa-solid fa-gear"></i></span>
                 <span class="maint-float mf2"><i class="fa-solid fa-wrench"></i></span>
-                <span class="maint-float mf3"><i class="fa-solid fa-hammer"></i></span>
+                <span class="maint-float mf3"><i class="fa-solid fa-bolt"></i></span>
                 <span class="maint-float mf4"><i class="fa-solid fa-screwdriver-wrench"></i></span>
                 <span class="maint-ico" id="maint-ico" title="tap me"><i class="fa-solid fa-helmet-safety"></i><span class="tap-count" id="maint-tap-count"></span></span>
             </div>
-            <h2>We'll be right back</h2>
-            <p>MVSR Sync is under maintenance. Stretch, grab a chai — we're making things better for you.</p>
+            <h2>Upgrading MVSR Sync</h2>
+            <p>We're deploying performance improvements and syncing fresh campus modules. Back online shortly.</p>
+            <div class="maint-progress-track" aria-hidden="true"><div class="maint-progress-fill"></div></div>
             <div class="maint-loader" aria-hidden="true"><span></span><span></span><span></span></div>
             <div id="maint-timer" class="maint-timer"></div>
-            <small class="maint-hint">psst… tap the helmet 👆</small>
+            <small class="maint-hint">psst… tap the helmet</small>
         </div>
     </div>
 
@@ -904,7 +899,7 @@
             </div>
             <div class="pdf-modal-foot">
                 <span style="font-size:0.72rem;color:var(--text-faint)">Preview via document renderer</span>
-                <a id="pdf-modal-direct" href="#" target="_blank" rel="noopener noreferrer" style="font-size:0.75rem;color:var(--accent);font-weight:600">Direct Download</a>
+                <button type="button" id="pdf-modal-direct" onclick="downloadCurrentPdf()" style="background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.35);border-radius:8px;padding:6px 12px;font-size:0.75rem;color:var(--accent);font-weight:600;cursor:pointer"><i class="fa-solid fa-download" style="margin-right:5px"></i>Download PDF</button>
             </div>
         </div>
     </div>
