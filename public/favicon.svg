@@ -1,10 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#09090D"/>
-  <rect x="2" y="2" width="60" height="60" rx="12" fill="none" stroke="#F59E0B" stroke-opacity="0.25" stroke-width="2"/>
-  <!-- Graduation Cap (Mortarboard) -->
-  <polygon points="32,14 54,24 32,34 10,24" fill="#F59E0B"/>
-  <path d="M18,28.5 L18,39 C18,43 24.5,46 32,46 C39.5,46 46,43 46,39 L46,28.5 L32,35 Z" fill="#F8FAFC"/>
-  <!-- Tassel -->
-  <line x1="50" y1="25.5" x2="50" y2="39" stroke="#F59E0B" stroke-width="2.6" stroke-linecap="round"/>
-  <circle cx="50" cy="40.5" r="2.6" fill="#F59E0B"/>
+  <defs>
+    <radialGradient id="g" cx="50%" cy="42%" r="55%">
+      <stop offset="0%" stop-color="#291B05"/>
+      <stop offset="55%" stop-color="#110E0A"/>
+      <stop offset="100%" stop-color="#09090D"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#g)"/>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="12.5" fill="none" stroke="#F59E0B" stroke-opacity="0.22" stroke-width="1.2"/>
+  <!-- Left M-Wing -->
+  <polygon points="10.7,48.3 10.7,16.5 13.6,13.5 19.9,13.5 21.4,16.8 21.4,28.7 19.2,24.2 19.2,48.3" fill="#F8FAFC"/>
+  <!-- Right M-Wing -->
+  <polygon points="53.3,48.3 53.3,16.5 50.4,13.5 44.1,13.5 42.6,16.8 42.6,28.7 44.8,24.2 44.8,48.3" fill="#E2E8F0"/>
+  <!-- Center Sync V-Core -->
+  <polygon points="23.6,14.2 32,34.2 40.4,14.2 40.4,26.4 32,47.6 23.6,26.4" fill="#F59E0B"/>
+  <!-- Left V-Facet Highlight -->
+  <polygon points="23.6,14.2 32,34.2 32,47.6 23.6,26.4" fill="#FBBF24"/>
+  <!-- Top Sync Spark -->
+  <polygon points="32,10.2 33.9,15.3 37.2,17.2 33.9,19.1 32,23.5 30.1,19.1 26.8,17.2 30.1,15.3" fill="#FEF3C7"/>
 </svg>
