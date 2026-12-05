@@ -575,6 +575,7 @@ function renderAttendanceHome() {
   set('class-avg', d.classAverage != null ? fmtPct(d.classAverage) + '%' : '—');
   renderPredictions(d.overall);
   updateBooster();
+  try { syncDataToAndroidWidget(); } catch (_) {}
 }
 
 // ---------- Attendance Booster (overall tab) ----------
@@ -3695,6 +3696,19 @@ async function loadInternalMarks(force = false) {
     `;
 
     cont.innerHTML = tableHtml;
+    // Save summary of latest theory CIE marks for Android home screen widget
+    const theoryCourses = courses.filter(c => !c.isLab && (c.cie1 != null || c.total != null));
+    if (theoryCourses.length > 0) {
+      const avgC1 = theoryCourses.filter(c => c.cie1 != null);
+      const avgC2 = theoryCourses.filter(c => c.cie2 != null);
+      const avgTot = theoryCourses.filter(c => c.total != null);
+      state.latestMarks = {
+        sessional1: avgC1.length ? `${(avgC1.reduce((a, b) => a + Number(b.cie1), 0) / avgC1.length).toFixed(1)} avg` : '—',
+        sessional2: avgC2.length ? `${(avgC2.reduce((a, b) => a + Number(b.cie2), 0) / avgC2.length).toFixed(1)} avg` : '—',
+        total: avgTot.length ? `${(avgTot.reduce((a, b) => a + Number(b.total), 0) / avgTot.length).toFixed(1)} / 40` : '—'
+      };
+      try { syncDataToAndroidWidget(); } catch (_) {}
+    }
   } catch (err) {
     if (loader) loader.style.display = 'none';
     cont.innerHTML = `<div class="empty-state">Could not load internal marks (${escapeHtml(err.message)})</div>`;
@@ -3729,18 +3743,30 @@ window.updateTimetableIndicator = updateTimetableIndicator;
 function syncDataToAndroidWidget() {
   if (typeof window.AndroidBridge !== 'undefined' && window.AndroidBridge && typeof window.AndroidBridge.syncWidgetData === 'function') {
     try {
-      const overall = state.attendance?.overall ?? state.attendance?.percentage ?? null;
-      const attended = state.attendance?.totalAttended ?? null;
-      const total = state.attendance?.totalClasses ?? null;
-      const nextInfo = (typeof resolveNextClass === 'function') ? resolveNextClass() : null;
-      
+      const o = state.attendance?.overall;
+      const pct = (o && typeof o === 'object') ? o.percentage : (typeof o === 'number' ? o : null);
+      const attended = (o && typeof o === 'object') ? o.attended : (state.attendance?.totalAttended ?? null);
+      const total = (o && typeof o === 'object') ? o.held : (state.attendance?.totalClasses ?? null);
+      const bunks = (attended != null && total != null && total > 0)
+        ? Math.max(0, Math.floor((attended - 0.75 * total) / 0.75))
+        : (state.bunkStats?.bunksSafe ?? 0);
+
+      const todayKey = fmtDateKey(new Date());
+      const todayTt = state.timetableCache.get(todayKey)?.data || state.timetableCache.get(todayKey) || null;
+      const nextInfo = (typeof resolveNextClass === 'function') ? resolveNextClass(todayTt) : null;
+
       const payload = {
         name: state.profile?.name || '',
-        rollNo: state.profile?.rollNo || '',
-        attendance: overall != null ? Math.round(overall) : -1,
-        attended: attended != null ? attended : -1,
-        total: total != null ? total : -1,
-        bunks: state.bunkStats?.bunksSafe ?? 0,
+        rollNo: state.profile?.roll || state.profile?.rollNo || '',
+        section: state.profile?.section || state.profile?.classId || '',
+        semNo: state.profile?.semNo || 3,
+        token: state.token || '',
+        cookies: state.cookieString || '',
+        attendance: (pct != null && !isNaN(pct)) ? Math.round(pct) : -1,
+        attendanceExact: (pct != null && !isNaN(pct)) ? Number(pct).toFixed(1) : '',
+        attended: (attended != null && !isNaN(attended)) ? Number(attended) : -1,
+        total: (total != null && !isNaN(total)) ? Number(total) : -1,
+        bunks: bunks,
         nextClass: nextInfo?.title && nextInfo.title !== 'No upcoming classes' ? nextInfo.title : 'No upcoming classes',
         nextClassTime: nextInfo?.tag || 'Schedule clear',
         nextClassRoom: nextInfo?.details || '',
