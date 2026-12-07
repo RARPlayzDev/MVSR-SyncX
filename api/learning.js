@@ -301,27 +301,23 @@ async function fetchAttendance(token, cookieString, semNo) {
     const semNos = [...new Set((Array.isArray(rawSems) ? rawSems : []).map(n => parseInt(n, 10)).filter(n => Number.isFinite(n) && n > 0))].sort((a, b) => a - b);
     const currentSemNo = sel.semNo;
 
+    const targetSem = semNo ? parseInt(semNo, 10) : (currentSemNo || (semNos.length ? semNos[semNos.length - 1] : null));
     let subjects = [];
     let overall = sel.overall;
     let classAvg = sel.classAvg;
-    let activeSemNo = semNo ? parseInt(semNo, 10) : currentSemNo;
+    let activeSemNo = targetSem;
 
-    const candidates = semNo
-      ? [parseInt(semNo, 10)]
-      : [...new Set([...(currentSemNo ? [currentSemNo] : []), ...[...semNos].reverse()])];
-
-    for (const n of candidates) {
-      if (!n) continue;
-      const r = await campxGet(`${CAMPX_ENDPOINTS.allSemesterAttendance}?semNo=${encodeURIComponent(n)}`,
+    if (targetSem) {
+      const r = await campxGet(`${CAMPX_ENDPOINTS.allSemesterAttendance}?semNo=${encodeURIComponent(targetSem)}`,
         token, { timeout: 15000, retries: 0, cookieString }).catch(() => null);
-      if (!r) continue;
-      const parsed = normalizeSubjectList(r);
-      if (parsed.subjects.length) {
-        subjects = parsed.subjects;
-        overall = parsed.overall ?? overall;
-        classAvg = parsed.classAvg ?? classAvg;
-        activeSemNo = parsed.semNo || n;
-        break;
+      if (r) {
+        const parsed = normalizeSubjectList(r);
+        if (parsed.subjects.length) {
+          subjects = parsed.subjects;
+          overall = parsed.overall ?? overall;
+          classAvg = parsed.classAvg ?? classAvg;
+          activeSemNo = parsed.semNo || targetSem;
+        }
       }
     }
 
@@ -600,7 +596,7 @@ export default async function(req, res) {
       settle(campxGet(withType(ENDPOINTS.completedAssignments), token, { timeout: 15000, retries: 0, cookieString })),
       settle(campxGet(ENDPOINTS.completedAssignments, token, { timeout: 15000, retries: 0, cookieString })),
       settle(campxGet(`${CAMPX_BASE}/student-api/student-assignments`, token, { timeout: 15000, retries: 0, cookieString })),
-      fetchAttendance(token, cookieString)
+      fetchAttendance(token, cookieString, semNo)
     ]);
 
     // Everything failed → real error (not an empty 200)
@@ -609,6 +605,10 @@ export default async function(req, res) {
     }
 
     let courses = toCourses(pickList(subjectsRaw));
+    const targetSemNo = semNo || attendance.currentSemNo || null;
+    if (targetSemNo && courses.some(c => c.semester != null)) {
+      courses = courses.filter(c => c.semester == null || String(c.semester) === String(targetSemNo));
+    }
     const rawAll = [
       ...toAssignments(pickList(activeRaw), 'active'),
       ...toAssignments(pickList(activeRawPlain), 'active'),
@@ -727,9 +727,7 @@ export default async function(req, res) {
       assessments,       // completed assignments (graded)
       content: contents, // handouts
       meta: {
-        currentSemNo: (courses.length && courses[0].semester != null)
-          ? courses[0].semester
-          : (attendance.activeSemNo ?? attendance.currentSemNo ?? (semNo || null)),
+        currentSemNo: targetSemNo ? Number(targetSemNo) : (attendance.currentSemNo ?? null),
         semNos: attendance.semNos || [],
         classAverage: attendance.classAvg,
         overall: attendance.overall,

@@ -107,70 +107,40 @@ export default async function(req, res) {
       activeSemNo = parsed.semNo || requestedSemNo;
     }
 
-    // If user explicitly picked a semester (e.g. Semester 4), return ONLY that semester's data (even if empty)
-    if (requestedSemNo && explicitSem) {
-      const totalHeld = subjects.reduce((a, s) => a + s.held, 0);
-      const totalAttended = subjects.reduce((a, s) => a + s.attended, 0);
-      if (overallPct == null) overallPct = totalHeld > 0 ? (totalAttended / totalHeld) * 100 : 0;
-
-      return res.status(200).json({
-        success: true,
-        data: {
-          currentSemNo: currentSemNo || requestedSemNo,
-          activeSemNo: requestedSemNo,
-          semNos: semNos.length ? semNos : [requestedSemNo],
-          classAverage: classAvg,
-          overall: { percentage: overallPct, held: totalHeld, attended: totalAttended },
-          subjects,
-          semWise: [{ semester: `Semester ${requestedSemNo}`, semNo: requestedSemNo, subjects }]
-        }
-      });
-    }
-
-    // 2. Initial / auto load: if target semester wasn't fetched or is empty (e.g. newly promoted to Sem 4),
-    //    try currentSemNo first, then walk backwards through semNos to find the latest non-empty semester
-    //    WITHOUT ever merging multiple semesters together.
-    if (!subjects.length) {
-      const candidates = [...new Set([
-        ...(currentSemNo ? [currentSemNo] : []),
-        ...[...semNos].reverse()
-      ])].filter(n => n !== requestedSemNo);
-
-      for (const n of candidates) {
-        const r = await campxGet(
-          `${CAMPX_ENDPOINTS.allSemesterAttendance}?semNo=${encodeURIComponent(n)}`,
-          token, { timeout: 15000, retries: 0, cookieString }
-        ).catch(() => null);
-        if (!r) continue;
+    // If user explicitly picked a semester OR initial load has a target/current semester:
+    // ALWAYS stick strictly to that single semester (never fall back to older semesters).
+    const targetSem = requestedSemNo || currentSemNo || (semNos.length ? semNos[semNos.length - 1] : null);
+    if (!requestedSemNo && targetSem) {
+      const r = await campxGet(
+        `${CAMPX_ENDPOINTS.allSemesterAttendance}?semNo=${encodeURIComponent(targetSem)}`,
+        token, { timeout: 15000, retries: 0, cookieString }
+      ).catch(() => null);
+      if (r) {
         const parsed = normalizeSubjectList(r);
-        if (parsed.subjects.length) {
-          subjects = parsed.subjects;
-          overallPct = parsed.overall;
-          classAvg = parsed.classAvg;
-          activeSemNo = parsed.semNo || n;
-          break;
-        }
+        subjects = parsed.subjects;
+        overallPct = parsed.overall;
+        classAvg = parsed.classAvg;
+        activeSemNo = parsed.semNo || targetSem;
       }
     }
 
-    // 3. Secondary fallback: per-classroom attendance ONLY for activeSemNo if still empty
-    if (!subjects.length) {
+    // Secondary fallback: per-classroom attendance ONLY for targetSem if still empty
+    if (!subjects.length && targetSem) {
       let cId = classroomId;
       if (!cId) {
         const prof = await campxGet(CAMPX_ENDPOINTS.myProfile, token, { timeout: 15000, retries: 0, cookieString }).catch(() => null);
         cId = prof?.student?.classroomId ?? prof?.classroomId ?? prof?.data?.student?.classroomId ?? null;
       }
-      const fallbackSem = activeSemNo || currentSemNo || semNos[semNos.length - 1];
-      if (cId && fallbackSem) {
+      if (cId) {
         const r = await campxGet(
-          `${CAMPX_ENDPOINTS.secondaryAttendance}?classroomId=${cId}&semNo=${encodeURIComponent(fallbackSem)}`,
+          `${CAMPX_ENDPOINTS.secondaryAttendance}?classroomId=${cId}&semNo=${encodeURIComponent(targetSem)}`,
           token, { timeout: 20000, retries: 0, cookieString }
         ).catch(() => null);
         if (r) {
           const parsed = normalizeSubjectList(r);
           if (parsed.subjects.length) {
             subjects = parsed.subjects;
-            activeSemNo = parsed.semNo || fallbackSem;
+            activeSemNo = parsed.semNo || targetSem;
           }
         }
       }
@@ -179,7 +149,7 @@ export default async function(req, res) {
     const totalHeld = subjects.reduce((a, s) => a + s.held, 0);
     const totalAttended = subjects.reduce((a, s) => a + s.attended, 0);
     if (overallPct == null) overallPct = totalHeld > 0 ? (totalAttended / totalHeld) * 100 : 0;
-    const resolvedSem = activeSemNo || currentSemNo || (semNos.length ? semNos[semNos.length - 1] : null);
+    const resolvedSem = activeSemNo || targetSem || null;
 
     return res.status(200).json({
       success: true,
