@@ -26,6 +26,7 @@ export default async function(req, res) {
   if (!token) return res.status(401).json({ error: 'No CampX session token provided' });
 
   const semesterQuery = req.query.semester || req.query.semNo || '';
+  const explicitSem = req.query.explicit === '1' || req.query.explicit === 'true';
   const cookieString = req.headers['x-campx-cookies'] || req.headers['x-campx-cookie'] || null;
 
   // 1. Fetch Student Profile, Internal Marks, External Results, and Backlogs in parallel
@@ -57,6 +58,7 @@ export default async function(req, res) {
   ]);
 
   const studentProfile = profileRes?.data || profileRes || null;
+  const profileSemNo = Number(pick(studentProfile, ['semNo', 'semester'], null) ?? pick(studentProfile?.student, ['semNo', 'semester'], null)) || null;
   const backlogsRaw = backlogsRes?.data || backlogsRes;
   const backlogs = Array.isArray(backlogsRaw) ? backlogsRaw : (Array.isArray(backlogsRaw?.backlogs) ? backlogsRaw.backlogs : []);
 
@@ -121,11 +123,33 @@ export default async function(req, res) {
     if (!list.length) return;
 
     // Check if semester-grouped array
-    const isSemGrouped = list.some(x => x && (x.semNo !== undefined || x.semester !== undefined) && Array.isArray(x.assessments) && x.assessments[0]?.internalAssessments);
+    const isSemGrouped = list.some(x => x && (x.semNo !== undefined || x.semester !== undefined) && Array.isArray(x.assessments));
     if (isSemGrouped) {
-      const targetSem = semesterQuery
-        ? (list.find(s => String(s.semNo) === String(semesterQuery) || String(s.semester) === String(semesterQuery)) || list[list.length - 1])
-        : list[list.length - 1];
+      for (const s of list) {
+        const sn = Number(s?.semNo ?? s?.semester);
+        if (Number.isFinite(sn) && sn > 0) discoveredSems.add(sn);
+      }
+
+      const hasMarksData = (s) => Array.isArray(s?.assessments) && s.assessments.some(ag =>
+        Array.isArray(ag?.internalAssessments) ? ag.internalAssessments.length > 0 : Boolean(ag)
+      );
+
+      let targetSem = null;
+      if (semesterQuery) {
+        targetSem = list.find(s => String(s.semNo) === String(semesterQuery) || String(s.semester) === String(semesterQuery)) || null;
+        // If explicit semester requested and not found (e.g. Sem 4 has no marks yet), stay empty for Sem 4
+        if (!targetSem && !explicitSem) {
+          targetSem = [...list].reverse().find(hasMarksData) || list[list.length - 1] || null;
+        }
+      } else {
+        targetSem = [...list].reverse().find(hasMarksData) || list[list.length - 1] || null;
+      }
+
+      if (targetSem) {
+        const resolved = Number(targetSem.semNo ?? targetSem.semester);
+        if (Number.isFinite(resolved) && resolved > 0) resolvedSemNo = resolved;
+      }
+
       if (targetSem && Array.isArray(targetSem.assessments)) {
         for (const aGroup of targetSem.assessments) {
           const type = aGroup.assessmentType || 'Assessment';
@@ -214,11 +238,18 @@ export default async function(req, res) {
     }
   };
 
+  const discoveredSems = new Set();
+  if (profileSemNo && profileSemNo > 0) {
+    for (let i = 1; i <= profileSemNo; i++) discoveredSems.add(i);
+  }
+  let resolvedSemNo = semesterQuery ? Number(semesterQuery) : profileSemNo;
+
   // Parse primary /my-internal-marks first, then fallback to profile.internalMarks
   parseInternalSource(internalRes);
-  if (Object.keys(coursesMap).length === 0 && studentProfile?.internalMarks) {
+  if (Object.keys(coursesMap).length === 0 && !explicitSem && studentProfile?.internalMarks) {
     parseInternalSource(studentProfile.internalMarks);
   }
+  const availableSemesters = [...discoveredSems].sort((a, b) => a - b);
 
   const performanceCourses = Object.values(coursesMap);
   const marks = [];
@@ -297,10 +328,13 @@ export default async function(req, res) {
     academicPerformance: {
       stats,
       backlogs,
-      semester: semesterQuery ? Number(semesterQuery) : null,
+      semester: resolvedSemNo || (semesterQuery ? Number(semesterQuery) : null),
+      availableSemesters,
       courses: performanceCourses
     },
     subjects: marks,
+    availableSemesters,
+    semester: resolvedSemNo || (semesterQuery ? Number(semesterQuery) : null),
     totalCount: marks.length
   });
 }

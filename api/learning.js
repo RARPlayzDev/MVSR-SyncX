@@ -291,38 +291,44 @@ export function toContents(list) {
 
 // ---------- Verified attendance endpoint → course % overlay ---------------
 async function fetchAttendance(token, cookieString, semNo) {
-  const empty = { subjects: [], overall: null, classAvg: null, currentSemNo: null };
+  const empty = { subjects: [], overall: null, classAvg: null, currentSemNo: null, activeSemNo: null, semNos: [] };
   try {
     const selector = await campxGet(CAMPX_ENDPOINTS.allSemesterAttendance, token, {
       timeout: 12000, retries: 0, cookieString
     });
     const sel = normalizeSubjectList(selector);
-    const semNos = (selector?.semNos || selector?.data?.semNos || [sel.semNo].filter(Boolean));
+    const rawSems = selector?.semNos || selector?.data?.semNos || [sel.semNo].filter(Boolean);
+    const semNos = [...new Set((Array.isArray(rawSems) ? rawSems : []).map(n => parseInt(n, 10)).filter(n => Number.isFinite(n) && n > 0))].sort((a, b) => a - b);
     const currentSemNo = sel.semNo;
 
     let subjects = [];
     let overall = sel.overall;
     let classAvg = sel.classAvg;
-    if (semNos.length) {
-      const results = await Promise.allSettled(
-        semNos.map(n => campxGet(`${CAMPX_ENDPOINTS.allSemesterAttendance}?semNo=${encodeURIComponent(n)}`,
-          token, { timeout: 20000, retries: 0, cookieString }))
-      );
-      for (const r of results) {
-        if (r.status !== 'fulfilled') continue;
-        const parsed = normalizeSubjectList(r.value);
-        if (parsed.subjects.length) {
-          subjects.push(...parsed.subjects);
-          if (parsed.overall != null && parsed.semNo === currentSemNo) overall = parsed.overall;
-          if (parsed.classAvg != null && parsed.semNo === currentSemNo) classAvg = parsed.classAvg;
-        }
+    let activeSemNo = semNo ? parseInt(semNo, 10) : currentSemNo;
+
+    const candidates = semNo
+      ? [parseInt(semNo, 10)]
+      : [...new Set([...(currentSemNo ? [currentSemNo] : []), ...[...semNos].reverse()])];
+
+    for (const n of candidates) {
+      if (!n) continue;
+      const r = await campxGet(`${CAMPX_ENDPOINTS.allSemesterAttendance}?semNo=${encodeURIComponent(n)}`,
+        token, { timeout: 15000, retries: 0, cookieString }).catch(() => null);
+      if (!r) continue;
+      const parsed = normalizeSubjectList(r);
+      if (parsed.subjects.length) {
+        subjects = parsed.subjects;
+        overall = parsed.overall ?? overall;
+        classAvg = parsed.classAvg ?? classAvg;
+        activeSemNo = parsed.semNo || n;
+        break;
       }
     }
 
     const totalHeld = subjects.reduce((a, s) => a + s.held, 0);
     const totalAttended = subjects.reduce((a, s) => a + s.attended, 0);
     if (overall == null) overall = totalHeld > 0 ? (totalAttended / totalHeld) * 100 : null;
-    return { subjects, overall, classAvg, currentSemNo };
+    return { subjects, overall, classAvg, currentSemNo, activeSemNo, semNos };
   } catch (err) {
     if (err?.code === 'SESSION_EXPIRED') throw err;
     console.warn('[learning] attendance overlay unavailable:', err.message);
@@ -721,7 +727,10 @@ export default async function(req, res) {
       assessments,       // completed assignments (graded)
       content: contents, // handouts
       meta: {
-        currentSemNo: attendance.currentSemNo ?? (semNo || null),
+        currentSemNo: (courses.length && courses[0].semester != null)
+          ? courses[0].semester
+          : (attendance.activeSemNo ?? attendance.currentSemNo ?? (semNo || null)),
+        semNos: attendance.semNos || [],
         classAverage: attendance.classAvg,
         overall: attendance.overall,
         endpoints: {

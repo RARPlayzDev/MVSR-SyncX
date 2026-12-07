@@ -672,20 +672,78 @@ function renderSubjectList() {
 function buildSemesterSelect() {
   const sel = $('semester-select');
   if (!sel) return;
-  const semWise = state.attendance?.semWise || [];
-  sel.innerHTML = semWise.map((s, i) => `<option value="${i}">${escapeHtml(s.semester || ('Semester ' + (i + 1)))}</option>`).join('') || '<option>No semester data</option>';
-  sel.onchange = () => renderSemesterAttendance(parseInt(sel.value));
-  if (semWise.length) renderSemesterAttendance(0);
+  const att = state.attendance || {};
+  const activeSem = att.activeSemNo || att.currentSemNo || (att.semWise?.[0]?.semNo) || null;
+  const semNos = Array.isArray(att.semNos) && att.semNos.length
+    ? [...new Set(att.semNos.map(n => Number(n)).filter(n => n > 0))].sort((a, b) => a - b)
+    : (activeSem ? [Number(activeSem)] : []);
+
+  if (!state.semAttendanceCache) state.semAttendanceCache = {};
+  if (activeSem && att.subjects) {
+    state.semAttendanceCache[activeSem] = {
+      semNo: activeSem,
+      overall: att.overall || null,
+      subjects: att.subjects || []
+    };
+  }
+
+  if (!semNos.length) {
+    sel.innerHTML = '<option>No semester data</option>';
+    renderSemesterAttendance(null);
+    return;
+  }
+
+  sel.innerHTML = semNos
+    .map(n => `<option value="${n}" ${Number(n) === Number(activeSem) ? 'selected' : ''}>Semester ${n}</option>`)
+    .join('');
+  sel.onchange = () => renderSemesterAttendance(parseInt(sel.value, 10));
+  renderSemesterAttendance(Number(sel.value) || semNos[semNos.length - 1]);
 }
 
-function renderSemesterAttendance(idx) {
+async function renderSemesterAttendance(semNo) {
   const wrap = $('semester-attendance-container');
   if (!wrap) return;
-  const semWise = state.attendance?.semWise || [];
-  const sem = semWise[idx];
-  if (!sem) { wrap.innerHTML = '<div class="empty-state">No data</div>'; return; }
-  wrap.innerHTML = sem.subjects.map((s, i) => {
-    const flatIdx = (state.attendance.subjects || []).findIndex(x => x.subject === s.subject || x.code === s.code);
+  if (!semNo) { wrap.innerHTML = '<div class="empty-state">No semester data</div>'; return; }
+
+  if (!state.semAttendanceCache) state.semAttendanceCache = {};
+  let semData = state.semAttendanceCache[semNo];
+
+  if (!semData) {
+    wrap.innerHTML = '<div class="empty-state"><i class="fa-solid fa-circle-notch fa-spin" style="color:var(--accent);margin-right:8px"></i> Loading Semester ' + escapeHtml(String(semNo)) + ' attendance...</div>';
+    try {
+      const cr = state.profile?.classRoomId ?? state.profile?.classroomId;
+      const q = [`semNo=${encodeURIComponent(semNo)}`, 'explicit=1'];
+      if (cr) q.push(`classroomId=${encodeURIComponent(cr)}`);
+      const res = await api(`/api/attendance?${q.join('&')}`);
+      if (!res?.success) throw new Error(res?.error || 'Failed');
+      semData = {
+        semNo,
+        overall: res.data?.overall || null,
+        subjects: res.data?.subjects || []
+      };
+      state.semAttendanceCache[semNo] = semData;
+    } catch (e) {
+      wrap.innerHTML = `<div class="empty-state">Could not load Semester ${escapeHtml(String(semNo))} attendance</div>`;
+      return;
+    }
+  }
+
+  const subs = semData.subjects || [];
+  if (!subs.length) {
+    wrap.innerHTML = `<div class="empty-state"><i class="fa-regular fa-calendar-xmark" style="font-size:1.5rem;color:var(--accent);margin-bottom:8px"></i><div>No classes recorded for Semester ${escapeHtml(String(semNo))} yet</div></div>`;
+    return;
+  }
+
+  const ov = semData.overall;
+  const headerHtml = ov && ov.held > 0
+    ? `<div class="glass" style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;margin-bottom:12px;border-radius:12px;border:1px solid rgba(255,255,255,0.06)">
+         <span style="font-size:0.82rem;color:var(--text-dim)">Semester ${escapeHtml(String(semNo))} Overall</span>
+         <strong style="font-size:0.95rem;color:var(--${attColor(ov.percentage)})">${fmtPct(ov.percentage)}% <span style="font-weight:500;color:var(--text-faint);font-size:0.78rem">(${ov.attended}/${ov.held})</span></strong>
+       </div>`
+    : '';
+
+  wrap.innerHTML = headerHtml + subs.map((s) => {
+    const flatIdx = (state.attendance?.subjects || []).findIndex(x => x.subject === s.subject || x.code === s.code);
     return subjectCard({ _i: flatIdx >= 0 ? flatIdx : -1, ...s }, flatIdx >= 0);
   }).join('');
 }
@@ -3585,45 +3643,58 @@ function closeInternalAssessmentModal() {
 }
 window.closeInternalAssessmentModal = closeInternalAssessmentModal;
 
-async function loadInternalMarks(force = false) {
+async function loadInternalMarks(force = false, selectedSem = null) {
   const cont = $('internal-results-container');
   const loader = $('internal-results-loading');
   if (!cont) return;
   if (loader) loader.style.display = 'block';
 
   try {
-    const semNo = state.profile?.semNo || 3;
     let subjects = [];
     let perf = null;
+    let res = null;
     try {
-      const res = await api(`/api/marks?semNo=${encodeURIComponent(semNo)}`);
+      const url = selectedSem != null
+        ? `/api/marks?semNo=${encodeURIComponent(selectedSem)}&explicit=1`
+        : '/api/marks';
+      res = await api(url);
       subjects = res?.subjects || [];
       perf = res?.academicPerformance || null;
       _academicPerformanceData = perf;
     } catch (e) {
-      console.warn('[marks] fetch failed, falling back:', e);
+      console.warn('[marks] fetch failed:', e);
     }
 
-    if (!subjects.length && state.attendance?.subjects?.length) {
-      subjects = state.attendance.subjects.map(s => ({
-        code: s.code || '',
-        subject: s.subject || '',
-        sessional1: null,
-        sessional2: null,
-        total: null,
-        maxMarks: 40
-      }));
-    }
+    const semNo = selectedSem ?? res?.semester ?? perf?.semester ?? state.profile?.semNo ?? 3;
+    const availSems = Array.isArray(res?.availableSemesters) && res.availableSemesters.length
+      ? res.availableSemesters
+      : (Array.isArray(perf?.availableSemesters) && perf.availableSemesters.length
+          ? perf.availableSemesters
+          : Array.from({ length: Math.max(Number(semNo) || 3, Number(state.profile?.semNo) || 3) }, (_, i) => i + 1));
+
+    const semSelectHtml = `
+      <select id="internal-sem-select" class="select" onchange="loadInternalMarks(true, Number(this.value))" style="min-width:130px;padding:6px 10px;font-size:0.8rem">
+        ${availSems.map(n => `<option value="${n}" ${Number(n) === Number(semNo) ? 'selected' : ''}>Semester ${n}</option>`).join('')}
+      </select>`;
 
     if (loader) loader.style.display = 'none';
     if (!subjects.length && !perf?.courses?.length) {
       cont.innerHTML = `
-        <div class="empty-state">
-          <i class="fa-solid fa-clipboard-list" style="font-size:2rem;color:var(--accent);margin-bottom:10px"></i>
-          <h3>No Internal Marks Published Yet</h3>
-          <p style="font-size:0.82rem;color:var(--text-dim);max-width:320px;margin:0 auto">
-            Continuous Internal Evaluation (CIE) and Sessional marks from CampX will appear here as soon as faculty publishes them.
-          </p>
+        <div class="panel glass" style="border:1px solid rgba(255,255,255,0.07);overflow:hidden">
+          <div class="panel-head" style="padding:14px 16px;border-bottom:1px solid rgba(255,255,255,0.07);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+            <div>
+              <h3 style="font-size:0.95rem;color:#f3f4f6"><i class="fa-solid fa-clipboard-check" style="color:var(--accent);margin-right:6px"></i> Semester ${escapeHtml(String(semNo))} Internal Marks</h3>
+              <small class="sub" style="font-size:0.72rem">Switch semester above to view previous CIE records</small>
+            </div>
+            ${semSelectHtml}
+          </div>
+          <div class="empty-state" style="padding:36px 16px">
+            <i class="fa-solid fa-clipboard-list" style="font-size:2rem;color:var(--accent);margin-bottom:10px"></i>
+            <h3>No Internal Marks Published Yet</h3>
+            <p style="font-size:0.82rem;color:var(--text-dim);max-width:340px;margin:0 auto">
+              Semester ${escapeHtml(String(semNo))} CIE / Sessional marks from CampX will appear here once published. Select another semester above to view past internal marks.
+            </p>
+          </div>
         </div>`;
       return;
     }
@@ -3671,9 +3742,12 @@ async function loadInternalMarks(force = false) {
 
     const tableHtml = `
       <div class="panel glass" style="border:1px solid rgba(255,255,255,0.07);overflow:hidden">
-        <div class="panel-head" style="padding:14px 16px;border-bottom:1px solid rgba(255,255,255,0.07)">
-          <h3 style="font-size:0.95rem;color:#f3f4f6"><i class="fa-solid fa-clipboard-check" style="color:var(--accent);margin-right:6px"></i> Semester ${escapeHtml(String(semNo))} Internal Marks</h3>
-          <small class="sub" style="font-size:0.72rem">Tap eye icon for Quiz, Assignment &amp; Lab breakdown</small>
+        <div class="panel-head" style="padding:14px 16px;border-bottom:1px solid rgba(255,255,255,0.07);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+          <div>
+            <h3 style="font-size:0.95rem;color:#f3f4f6"><i class="fa-solid fa-clipboard-check" style="color:var(--accent);margin-right:6px"></i> Semester ${escapeHtml(String(semNo))} Internal Marks</h3>
+            <small class="sub" style="font-size:0.72rem">Tap eye icon for Quiz, Assignment &amp; Lab breakdown</small>
+          </div>
+          ${semSelectHtml}
         </div>
         <div style="overflow-x:auto">
           <table class="res-table" style="width:100%;text-align:left;border-collapse:collapse;font-size:0.82rem">
