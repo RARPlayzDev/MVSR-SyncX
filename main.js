@@ -160,12 +160,14 @@ function startCountdown() {
 }
 
 function applyBunkGate() {
-  const card = $('tool-bunkmeter');
-  if (!card) return;
+  const bunkCard = $('tool-bunkmeter');
+  if (bunkCard) bunkCard.style.display = '';
+  const holCard = $('tool-holiday');
+  if (!holCard) return;
   const restriction = (state.config?.bunk_meter_restricted_to || '').trim();
   const allowed = !restriction || inList(restriction);
-  card.style.display = allowed ? '' : 'none';
-  if (!allowed && state.lastView === 'view-bunkmeter') switchView('view-more');
+  holCard.style.display = allowed ? '' : 'none';
+  if (!allowed && state.lastView === 'view-holidayplanner') switchView('view-more');
 }
 window.applyBunkGate = applyBunkGate;
 
@@ -232,8 +234,13 @@ function switchView(targetId) {
     if (state.lastResults) renderSemesterResults(state.lastResults);
     else fetchSemesterResults();
   }
+  if (targetId === 'view-timetable') ensureHolidays().then(() => { try { buildDateSlider(); } catch (_) {} });
   if (targetId === 'view-profile') renderProfile();
-  if (targetId === 'view-holidayplanner') loadHolidayPlanner();
+  if (targetId === 'view-holidayplanner') {
+    const restriction = (state.config?.bunk_meter_restricted_to || '').trim();
+    if (restriction && !inList(restriction)) { switchView('view-more'); return; }
+    loadHolidayPlanner();
+  }
   if (targetId === 'view-halltickets') loadHallTickets();
   if (targetId === 'view-feeledger') loadFeeLedger();
   if (targetId === 'view-learning') loadLearning();
@@ -805,9 +812,19 @@ window.switchAttendanceSeg = switchAttendanceSeg;
         const chipKey = fmtDateKey(d);
         const isToday = chipKey === todayKey;
         const isSelected = chipKey === selKey;
+        const holTitle = (state._holidays || {})[chipKey];
+        const examArr = (state._exams || {})[chipKey];
+        const isExam = Array.isArray(examArr) ? examArr.length > 0 : Boolean(examArr);
+        const isHol = Boolean(holTitle) && !isExam;
 
         const chip = document.createElement('div');
-        chip.className = 'date-chip' + (isSelected ? ' active' : '') + (isToday ? ' is-today' : '');
+        chip.className = 'date-chip'
+          + (isSelected ? ' active' : '')
+          + (isToday ? ' is-today' : '')
+          + (isExam ? ' is-exam' : '')
+          + (isHol ? ' is-holiday' : '');
+        if (isExam) chip.title = 'Exam: ' + (Array.isArray(examArr) ? examArr.join(', ') : String(examArr));
+        else if (isHol) chip.title = String(holTitle);
         chip.innerHTML = `
       <small>${isToday ? 'Today' : DAY_SHORT[d.getDay()]}</small>
       <strong>${d.getDate()}</strong>
@@ -2696,7 +2713,7 @@ window.switchAttendanceSeg = switchAttendanceSeg;
         semBtn?.classList.remove('active');
         if (semPanel) semPanel.style.display = 'none';
         if (intPanel) intPanel.style.display = 'block';
-        loadInternalMarks();
+        loadInternalMarks(false);
       }
     }
     window.switchResultsTab = switchResultsTab;
@@ -3606,8 +3623,9 @@ window.switchAttendanceSeg = switchAttendanceSeg;
 
     // ==================== INTERNAL MARKS (CIE) ====================
     let _academicPerformanceData = null;
+    let _internalMarksInflight = null;
 
-    function openInternalAssessmentModal(courseCode) {
+    function openInternalAssessmentModal(courseIdxOrKey) {
       const m = $('internal-assessment-modal');
       if (!m) return;
       const nameEl = $('iam-subject-name');
@@ -3615,7 +3633,13 @@ window.switchAttendanceSeg = switchAttendanceSeg;
       const bodyEl = $('iam-table-body');
 
       const courses = _academicPerformanceData?.courses || [];
-      const course = courses.find(c => (c.code || '').trim() === (courseCode || '').trim() || (c.name || '').trim() === (courseCode || '').trim()) || courses[0];
+      let course = null;
+      if (typeof courseIdxOrKey === 'number' && courses[courseIdxOrKey]) {
+        course = courses[courseIdxOrKey];
+      } else {
+        const k = String(courseIdxOrKey || '').trim();
+        course = courses.find(c => (c.code || '').trim() === k || (c.name || '').trim() === k) || courses[0];
+      }
 
       if (!course) return;
 
@@ -3647,43 +3671,44 @@ window.switchAttendanceSeg = switchAttendanceSeg;
     }
     window.closeInternalAssessmentModal = closeInternalAssessmentModal;
 
-    async function loadInternalMarks(force = false, selectedSem = null) {
+    function renderInternalMarksPayload(res, selectedSem) {
       const cont = $('internal-results-container');
-      const loader = $('internal-results-loading');
       if (!cont) return;
-      if (loader) loader.style.display = 'block';
 
-      try {
-        let subjects = [];
-        let perf = null;
-        let res = null;
-        try {
-          const url = selectedSem != null
-            ? `/api/marks?semNo=${encodeURIComponent(selectedSem)}&explicit=1`
-            : '/api/marks';
-          res = await api(url);
-          subjects = res?.subjects || [];
-          perf = res?.academicPerformance || null;
-          _academicPerformanceData = perf;
-        } catch (e) {
-          console.warn('[marks] fetch failed:', e);
-        }
+      const subjects = res?.subjects || [];
+      const perf = res?.academicPerformance || null;
+      _academicPerformanceData = perf;
 
-        const semNo = selectedSem ?? res?.semester ?? perf?.semester ?? state.profile?.semNo ?? 3;
-        const availSems = Array.isArray(res?.availableSemesters) && res.availableSemesters.length
-          ? res.availableSemesters
-          : (Array.isArray(perf?.availableSemesters) && perf.availableSemesters.length
-            ? perf.availableSemesters
-            : Array.from({ length: Math.max(Number(semNo) || 3, Number(state.profile?.semNo) || 3) }, (_, i) => i + 1));
+      const semNo = selectedSem ?? res?.semester ?? perf?.semester ?? state.profile?.semNo ?? 3;
+      const availSems = Array.isArray(res?.availableSemesters) && res.availableSemesters.length
+        ? res.availableSemesters
+        : (Array.isArray(perf?.availableSemesters) && perf.availableSemesters.length
+          ? perf.availableSemesters
+          : Array.from({ length: Math.max(Number(semNo) || 3, Number(state.profile?.semNo) || 3) }, (_, i) => i + 1));
 
-        const semSelectHtml = `
-      <select id="internal-sem-select" class="select" onchange="loadInternalMarks(true, Number(this.value))" style="min-width:130px;padding:6px 10px;font-size:0.8rem">
+      const semSelectHtml = `
+      <select id="internal-sem-select" class="select" onchange="loadInternalMarks(false, Number(this.value))" style="min-width:130px;padding:6px 10px;font-size:0.8rem">
         ${availSems.map(n => `<option value="${n}" ${Number(n) === Number(semNo) ? 'selected' : ''}>Semester ${n}</option>`).join('')}
       </select>`;
 
-        if (loader) loader.style.display = 'none';
-        if (!subjects.length && !perf?.courses?.length) {
-          cont.innerHTML = `
+      const courses = (perf?.courses && perf.courses.length) ? perf.courses : subjects.map(s => ({
+        code: s.code || '',
+        name: s.subject || '',
+        isLab: /\b(?:lab|practical|workshop)\b/i.test(s.subject || ''),
+        cie1: s.sessional1,
+        cie1Max: s.sessional1Max,
+        cie2: s.sessional2,
+        cie2Max: s.sessional2Max,
+        total: s.total,
+        totalMax: s.maxMarks,
+        internals: '-',
+        assessments: s.assessments || []
+      }));
+      if (!_academicPerformanceData) _academicPerformanceData = { courses };
+      else if (!_academicPerformanceData.courses?.length) _academicPerformanceData.courses = courses;
+
+      if (!courses.length) {
+        cont.innerHTML = `
         <div class="panel glass" style="border:1px solid rgba(255,255,255,0.07);overflow:hidden">
           <div class="panel-head" style="padding:14px 16px;border-bottom:1px solid rgba(255,255,255,0.07);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
             <div>
@@ -3700,33 +3725,18 @@ window.switchAttendanceSeg = switchAttendanceSeg;
             </p>
           </div>
         </div>`;
-          return;
-        }
+        return;
+      }
 
-          const courses = perf?.courses || subjects.map(s => ({
-            code: s.code || '',
-            name: s.subject || '',
-            isLab: /\b(?:lab|practical|workshop)\b/i.test(s.subject || ''),
-            cie1: s.sessional1,
-            cie1Max: s.sessional1Max,
-            cie2: s.sessional2,
-            cie2Max: s.sessional2Max,
-            total: s.total,
-            totalMax: s.maxMarks,
-            internals: '-',
-            assessments: s.assessments || []
-          }));
+      const fmtPart = (val, max) => (val != null ? (max ? `${val}/${max}` : String(val)) : '—');
+      const tableRows = courses.map((c, idx) => {
+        const isLab = Boolean(c.isLab || /\b(?:lab|practical|workshop)\b/i.test(c.name || ''));
+        const c1 = isLab ? '—' : fmtPart(c.cie1, c.cie1Max);
+        const c2 = isLab ? '—' : fmtPart(c.cie2, c.cie2Max);
+        const totVal = c.total != null ? c.total : (c.internals !== '-' ? c.internals : null);
+        const totStr = totVal != null ? (c.totalMax ? `${totVal}/${c.totalMax}` : String(totVal)) : '—';
 
-          const fmtPart = (val, max) => (val != null ? (max ? `${val}/${max}` : String(val)) : '—');
-
-          const tableRows = courses.map(c => {
-            const isLab = Boolean(c.isLab || /\b(?:lab|practical|workshop)\b/i.test(c.name || ''));
-            const c1 = isLab ? '—' : fmtPart(c.cie1, c.cie1Max);
-            const c2 = isLab ? '—' : fmtPart(c.cie2, c.cie2Max);
-            const totVal = c.total != null ? c.total : (c.internals !== '-' ? c.internals : null);
-            const totStr = totVal != null ? (c.totalMax ? `${totVal}/${c.totalMax}` : String(totVal)) : '—';
-
-            return `
+        return `
       <tr style="border-bottom:1px solid rgba(255,255,255,0.04)">
         <td style="padding:12px 8px;font-family:monospace;font-size:0.78rem;color:var(--text-faint)">${escapeHtml(c.code || '—')}</td>
         <td style="padding:12px 8px;font-weight:600;color:#f3f4f6">
@@ -3737,18 +3747,15 @@ window.switchAttendanceSeg = switchAttendanceSeg;
         <td style="padding:12px 8px;text-align:center;color:var(--text-main);font-variant-numeric:tabular-nums">${escapeHtml(c2)}</td>
         <td style="padding:12px 8px;text-align:center;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums">${escapeHtml(totStr)}</td>
         <td style="padding:12px 8px;text-align:center">
-          <button type="button" class="icon-btn" onclick="openInternalAssessmentModal('${escapeHtml(c.code || c.name)}')" title="View Quiz, Assignment &amp; Detailed Marks" style="width:30px;height:30px">
+          <button type="button" class="icon-btn" onclick="openInternalAssessmentModal(${idx})" title="View Quiz, Assignment &amp; Detailed Marks" style="width:30px;height:30px">
             <i class="fa-regular fa-eye" style="color:var(--accent)"></i>
           </button>
         </td>
       </tr>`;
-          }).join('');
+      }).join('');
 
-          const tableHtml = `
+      cont.innerHTML = `
       <div class="panel glass" style="border:1px solid rgba(255,255,255,0.07);overflow:hidden">
-        <div class="panel-head" style="padding:14px 16px;border-bottom:1px solid rgba(255,255,255,0.07)">
-          <h3 style="font-size:0.95rem;color:#f3f4f6"><i class="fa-solid fa-clipboard-check" style="color:var(--accent);margin-right:6px"></i> Semester ${escapeHtml(String(semNo))} Internal Marks</h3>
-          <small class="sub" style="font-size:0.72rem">Tap eye icon for Quiz, Assignment &amp; Lab breakdown</small>
         <div class="panel-head" style="padding:14px 16px;border-bottom:1px solid rgba(255,255,255,0.07);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
           <div>
             <h3 style="font-size:0.95rem;color:#f3f4f6"><i class="fa-solid fa-clipboard-check" style="color:var(--accent);margin-right:6px"></i> Semester ${escapeHtml(String(semNo))} Internal Marks</h3>
@@ -3773,29 +3780,69 @@ window.switchAttendanceSeg = switchAttendanceSeg;
             </tbody>
           </table>
         </div>
-      </div>
-    `;
+      </div>`;
 
-          cont.innerHTML = tableHtml;
-          // Save summary of latest theory CIE marks for Android home screen widget
-          const theoryCourses = courses.filter(c => !c.isLab && (c.cie1 != null || c.total != null));
-          if (theoryCourses.length > 0) {
-            const avgC1 = theoryCourses.filter(c => c.cie1 != null);
-            const avgC2 = theoryCourses.filter(c => c.cie2 != null);
-            const avgTot = theoryCourses.filter(c => c.total != null);
-            state.latestMarks = {
-              sessional1: avgC1.length ? `${(avgC1.reduce((a, b) => a + Number(b.cie1), 0) / avgC1.length).toFixed(1)} avg` : '—',
-              sessional2: avgC2.length ? `${(avgC2.reduce((a, b) => a + Number(b.cie2), 0) / avgC2.length).toFixed(1)} avg` : '—',
-              total: avgTot.length ? `${(avgTot.reduce((a, b) => a + Number(b.total), 0) / avgTot.length).toFixed(1)} / 40` : '—'
-            };
-            try { syncDataToAndroidWidget(); } catch (_) { }
+      const theoryCourses = courses.filter(c => !c.isLab && (c.cie1 != null || c.total != null));
+      if (theoryCourses.length > 0) {
+        const avgC1 = theoryCourses.filter(c => c.cie1 != null);
+        const avgC2 = theoryCourses.filter(c => c.cie2 != null);
+        const avgTot = theoryCourses.filter(c => c.total != null);
+        state.latestMarks = {
+          sessional1: avgC1.length ? `${(avgC1.reduce((a, b) => a + Number(b.cie1), 0) / avgC1.length).toFixed(1)} avg` : '—',
+          sessional2: avgC2.length ? `${(avgC2.reduce((a, b) => a + Number(b.cie2), 0) / avgC2.length).toFixed(1)} avg` : '—',
+          total: avgTot.length ? `${(avgTot.reduce((a, b) => a + Number(b.total), 0) / avgTot.length).toFixed(1)} / 40` : '—'
+        };
+        try { syncDataToAndroidWidget(); } catch (_) {}
+      }
+    }
+
+    async function loadInternalMarks(force = false, selectedSem = null) {
+      const cont = $('internal-results-container');
+      const loader = $('internal-results-loading');
+      if (!cont) return;
+      if (!state.internalMarksCache) state.internalMarksCache = {};
+
+      const cacheKey = selectedSem != null ? String(selectedSem) : 'auto';
+      if (!force && state.internalMarksCache[cacheKey]) {
+        if (loader) loader.style.display = 'none';
+        renderInternalMarksPayload(state.internalMarksCache[cacheKey], selectedSem);
+        return;
+      }
+
+      if (_internalMarksInflight && _internalMarksInflight.key === cacheKey && !force) {
+        return _internalMarksInflight.promise;
+      }
+
+      if (loader) loader.style.display = 'block';
+      cont.style.opacity = '0.45';
+
+      const reqPromise = (async () => {
+        try {
+          const url = selectedSem != null
+            ? `/api/marks?semNo=${encodeURIComponent(selectedSem)}&explicit=1`
+            : '/api/marks';
+          const res = await api(url);
+          if (res?.success) {
+            state.internalMarksCache[cacheKey] = res;
+            if (res.semester != null) state.internalMarksCache[String(res.semester)] = res;
           }
+          if (loader) loader.style.display = 'none';
+          cont.style.opacity = '1';
+          renderInternalMarksPayload(res, selectedSem);
         } catch (err) {
           if (loader) loader.style.display = 'none';
+          cont.style.opacity = '1';
           cont.innerHTML = `<div class="empty-state">Could not load internal marks (${escapeHtml(err.message)})</div>`;
+        } finally {
+          if (_internalMarksInflight && _internalMarksInflight.key === cacheKey) {
+            _internalMarksInflight = null;
+          }
         }
-      }
-      window.loadInternalMarks = loadInternalMarks;
+      })();
+      _internalMarksInflight = { key: cacheKey, promise: reqPromise };
+      return reqPromise;
+    }
+    window.loadInternalMarks = loadInternalMarks;
 
       function updateTimetableIndicator() {
         const ind = $('timetable-selected-indicator');
@@ -3881,17 +3928,87 @@ window.switchAttendanceSeg = switchAttendanceSeg;
       }
       window.loadHallTickets = loadHallTickets;
 
-      function loadFeeLedger() {
+      async function loadFeeLedger(force = false) {
         const cont = $('fl-container');
         if (!cont) return;
+        if (!force && state.feeLedger) {
+          renderFeeLedger(state.feeLedger);
+          return;
+        }
+        cont.innerHTML = `<div class="panel glass empty-state" style="padding:40px 20px"><i class="fa-solid fa-circle-notch fa-spin" style="font-size:1.5rem;color:var(--accent);margin-bottom:10px"></i><p style="font-size:0.84rem;color:var(--text-dim)">Syncing fee ledger &amp; dues from CampX...</p></div>`;
+        try {
+          const res = await api('/api/learning?action=fees');
+          if (!res?.success) throw new Error(res?.error || 'Failed to fetch fee ledger');
+          state.feeLedger = res;
+          renderFeeLedger(res);
+        } catch (err) {
+          cont.innerHTML = `<div class="panel glass empty-state" style="padding:36px 20px"><i class="fa-solid fa-triangle-exclamation" style="font-size:1.6rem;color:var(--warn);margin-bottom:10px"></i><h3>Could not load Fee Ledger</h3><p style="font-size:0.82rem;color:var(--text-dim);margin:6px 0 14px">${escapeHtml(err.message || 'CampX ledger unavailable')}</p><button class="btn-primary" style="width:auto;padding:8px 18px" onclick="loadFeeLedger(true)">Retry</button></div>`;
+        }
+      }
+      function renderFeeLedger(data) {
+        const cont = $('fl-container');
+        if (!cont) return;
+        const fmtINR = (n) => (n == null || isNaN(Number(n))) ? '—' : '₹' + Number(n).toLocaleString('en-IN');
+        const due = Number(data.totalDue || 0);
+        const isClear = due <= 0;
+        const ledgers = data.ledgers || [];
+        const examFees = data.examFees || [];
+        const payments = data.payments || [];
+
+        const ledgerHtml = ledgers.length ? ledgers.map(l => {
+          const pDue = Number(l.due || 0);
+          return `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid rgba(255,255,255,0.05)">
+              <div style="min-width:0">
+                <strong style="display:block;font-size:0.88rem;color:#f3f4f6">${escapeHtml(l.title)}</strong>
+                <small style="color:var(--text-faint);font-size:0.74rem">${[l.category, l.dueDate ? 'Due ' + l.dueDate : ''].filter(Boolean).map(escapeHtml).join(' · ') || 'College Fee'}</small>
+              </div>
+              <div style="text-align:right;flex-shrink:0">
+                <strong style="display:block;font-size:0.88rem;font-variant-numeric:tabular-nums;color:${pDue > 0 ? 'var(--warn)' : 'var(--success)'}">${pDue > 0 ? fmtINR(pDue) + ' due' : fmtINR(l.amount ?? l.paid ?? 0)}</strong>
+                <span class="bm-chip ${pDue > 0 ? 'warn' : 'good'}" style="font-size:0.65rem;padding:2px 8px">${escapeHtml(l.status || (pDue > 0 ? 'Pending' : 'Paid'))}</span>
+              </div>
+            </div>`;
+        }).join('') : '<div class="empty-state" style="padding:22px;font-size:0.82rem">No pending college ledger items found.</div>';
+
+        const examHtml = examFees.length ? examFees.map(e => `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid rgba(255,255,255,0.05)">
+            <div style="min-width:0">
+              <strong style="display:block;font-size:0.86rem;color:#f3f4f6">${escapeHtml(e.title)}</strong>
+              <small style="color:var(--text-faint);font-size:0.74rem">${[e.examType, e.semNo ? 'Sem ' + e.semNo : '', e.dueDate ? 'Last date ' + e.dueDate : ''].filter(Boolean).map(escapeHtml).join(' · ')}</small>
+            </div>
+            <div style="text-align:right;flex-shrink:0">
+              ${e.amount != null ? `<strong style="display:block;font-size:0.86rem;font-variant-numeric:tabular-nums">${fmtINR(e.amount)}</strong>` : ''}
+              <span class="bm-chip ${e.isPaid ? 'good' : 'warn'}" style="font-size:0.65rem;padding:2px 8px">${e.isPaid ? 'Paid' : 'Due'}</span>
+            </div>
+          </div>`).join('') : '<div class="empty-state" style="padding:20px;font-size:0.82rem">No active exam fee notifications.</div>';
+
+        const payHtml = payments.length ? payments.map(p => `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid rgba(255,255,255,0.05)">
+            <div>
+              <strong style="display:block;font-size:0.84rem;color:#f3f4f6">${escapeHtml(p.title)}</strong>
+              <small style="color:var(--text-faint);font-size:0.72rem">${[p.receiptNo ? '#' + p.receiptNo : '', p.date].filter(Boolean).map(escapeHtml).join(' · ')}</small>
+            </div>
+            <strong style="font-size:0.86rem;color:var(--success);font-variant-numeric:tabular-nums">${fmtINR(p.amount)}</strong>
+          </div>`).join('') : '';
+
         cont.innerHTML = `
-    <div class="panel glass empty-state" style="padding:44px 22px">
-      <div class="tool-ico ic-purple" style="margin:0 auto 14px;width:48px;height:48px;font-size:1.25rem"><i class="fa-solid fa-receipt"></i></div>
-      <span class="tool-soon-badge" style="margin-bottom:10px;display:inline-block">COMING SOON</span>
-      <h3 style="margin:4px 0 6px">Fee Ledger &amp; Pending Dues</h3>
-      <p style="font-size:0.84rem;color:var(--text-dim);max-width:340px;margin:0 auto">
-        Live college &amp; exam fee ledger tracking directly from CampX will be available here soon.
-      </p>
-    </div>`;
+          <div class="panel glass" style="padding:18px 20px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap">
+            <div>
+              <small style="color:var(--text-dim);font-size:0.76rem;text-transform:uppercase;letter-spacing:0.5px">Total Pending Due</small>
+              <div style="font-size:1.75rem;font-weight:800;font-variant-numeric:tabular-nums;color:${isClear ? 'var(--success)' : 'var(--warn)'}">${fmtINR(due)}</div>
+              <small style="color:var(--text-faint);font-size:0.76rem">${isClear ? 'All college dues cleared' : 'Pending payment on CampX'}${data.totalPaid != null ? ` · Paid: ${fmtINR(data.totalPaid)}` : ''}</small>
+            </div>
+            <button type="button" class="icon-btn" onclick="loadFeeLedger(true)" title="Refresh Fee Ledger"><i class="fa-solid fa-rotate"></i></button>
+          </div>
+          <div class="panel glass" style="margin-bottom:14px;overflow:hidden">
+            <div class="panel-head" style="padding:14px 16px"><h3><i class="fa-solid fa-file-invoice-dollar" style="color:var(--accent);margin-right:6px"></i> Fee Ledger</h3></div>
+            ${ledgerHtml}
+          </div>
+          <div class="panel glass" style="margin-bottom:14px;overflow:hidden">
+            <div class="panel-head" style="padding:14px 16px"><h3><i class="fa-solid fa-graduation-cap" style="color:var(--accent-2);margin-right:6px"></i> Exam Fees</h3></div>
+            ${examHtml}
+          </div>
+          ${payHtml ? `<div class="panel glass" style="overflow:hidden"><div class="panel-head" style="padding:14px 16px"><h3><i class="fa-solid fa-clock-rotate-left" style="color:var(--success);margin-right:6px"></i> Recent Payments</h3></div>${payHtml}</div>` : ''}
+        `;
       }
       window.loadFeeLedger = loadFeeLedger;

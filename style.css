@@ -824,6 +824,15 @@ input, select { font-family: inherit; }
 .cal-day.exam:hover { background: rgba(56, 189, 248, 0.12); }
 .cal-day.selected.exam { background: var(--accent-2); color: #041019; }
 
+/* Horizontal timetable date-slider chips for Exam (blue) and Holiday (designated green) */
+.date-chip.is-holiday { border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.08); }
+.date-chip.is-holiday small, .date-chip.is-holiday strong { color: var(--success); }
+.date-chip.is-holiday.active { border-color: var(--success); background: rgba(52, 211, 153, 0.18); }
+
+.date-chip.is-exam { border-color: rgba(56, 189, 248, 0.55); background: rgba(56, 189, 248, 0.10); }
+.date-chip.is-exam small, .date-chip.is-exam strong { color: var(--accent-2); }
+.date-chip.is-exam.active { border-color: var(--accent-2); background: rgba(56, 189, 248, 0.22); }
+
 /* ---- Mobile bottom navigation (<= 860px) ---- */
 .bottom-nav { display: none; }
 @media (max-width: 860px) {

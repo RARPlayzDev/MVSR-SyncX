@@ -15,7 +15,7 @@ const INTERNAL_MARKS_PATHS = [
   '/student-api/student-marks/my-marks'
 ];
 
-export default async function(req, res) {
+export default async function (req, res) {
   res.setHeader('Access-Control-Allow-Credentials', true);
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS');
@@ -29,33 +29,30 @@ export default async function(req, res) {
   const explicitSem = req.query.explicit === '1' || req.query.explicit === 'true';
   const cookieString = req.headers['x-campx-cookies'] || req.headers['x-campx-cookie'] || null;
 
-  // 1. Fetch Student Profile, Internal Marks, External Results, and Backlogs in parallel
-  const [profileRes, internalRes, externalRes, backlogsRes] = await Promise.all([
+  // 1. Fetch Student Profile, Internal Marks (all-sem + sem-specific + overall-marks), External Results, and Backlogs in parallel
+  const [profileRes, internalAllRes, internalSemRes, overallMarksRes, externalRes, backlogsRes] = await Promise.all([
     campxGet(`${CAMPX_BASE}/student-api/students/my-profile`, token, { timeout: 10000, retries: 0, cookieString })
       .catch(() => campxGet(`${CAMPX_BASE}/students/my-profile`, token, { timeout: 10000, retries: 0, cookieString }))
       .catch(() => null),
-    (async () => {
-      for (const path of INTERNAL_MARKS_PATHS) {
-        try {
-          const urls = semesterQuery
-            ? [`${CAMPX_BASE}${path}?semNo=${encodeURIComponent(semesterQuery)}`, `${CAMPX_BASE}${path}`]
-            : [`${CAMPX_BASE}${path}`];
-          for (const url of urls) {
-            const raw = await campxGet(url, token, { timeout: 10000, retries: 0, cookieString }).catch(() => null);
-            const body = raw?.data !== undefined ? raw.data : raw;
-            if (body && ((Array.isArray(body) && body.length > 0) || (typeof body === 'object' && Object.keys(body).length > 0))) {
-              return body;
-            }
-          }
-        } catch (_) {}
-      }
-      return null;
-    })(),
+    campxGet(`${CAMPX_BASE}/student-api/student-results/my-internal-marks`, token, { timeout: 12000, retries: 0, cookieString }).catch(() => null),
+    semesterQuery
+      ? campxGet(`${CAMPX_BASE}/student-api/student-results/my-internal-marks?semNo=${encodeURIComponent(semesterQuery)}`, token, { timeout: 10000, retries: 0, cookieString }).catch(() => null)
+      : Promise.resolve(null),
+    campxGet(`${CAMPX_BASE}/student-api/student-results/assessments/overall-marks${semesterQuery ? `?semNo=${encodeURIComponent(semesterQuery)}` : ''}`, token, { timeout: 10000, retries: 0, cookieString }).catch(() => null),
     campxGet(`${CAMPX_BASE}/student-api/student-results/external`, token, { timeout: 10000, retries: 0, cookieString }).catch(() => null),
     campxGet(`${CAMPX_BASE}/student-api/student-results/backlogs`, token, { timeout: 8000, retries: 0, cookieString })
       .catch(() => campxGet(`${CAMPX_BASE}/student-api/memos/my-backlogs`, token, { timeout: 8000, retries: 0, cookieString }))
       .catch(() => null)
   ]);
+
+  const pickBody = (r) => {
+    const b = r?.data !== undefined ? r.data : r;
+    if (!b) return null;
+    if (Array.isArray(b)) return b.length > 0 ? b : null;
+    if (typeof b === 'object' && Object.keys(b).length > 0) return b;
+    return null;
+  };
+  const internalRes = pickBody(internalSemRes) || pickBody(internalAllRes) || pickBody(overallMarksRes);
 
   const studentProfile = profileRes?.data || profileRes || null;
   const profileSemNo = Number(pick(studentProfile, ['semNo', 'semester'], null) ?? pick(studentProfile?.student, ['semNo', 'semester'], null)) || null;
@@ -244,97 +241,117 @@ export default async function(req, res) {
   }
   let resolvedSemNo = semesterQuery ? Number(semesterQuery) : profileSemNo;
 
-  // Parse primary /my-internal-marks first, then fallback to profile.internalMarks
+  // Parse primary /my-internal-marks first, then fallback to overall-marks / all-sems / profile.internalMarks
   parseInternalSource(internalRes);
+  if (Object.keys(coursesMap).length === 0 && internalAllRes && internalRes !== pickBody(internalAllRes)) {
+    parseInternalSource(pickBody(internalAllRes));
+  }
+  if (Object.keys(coursesMap).length === 0 && overallMarksRes && internalRes !== pickBody(overallMarksRes)) {
+    parseInternalSource(pickBody(overallMarksRes));
+  }
   if (Object.keys(coursesMap).length === 0 && !explicitSem && studentProfile?.internalMarks) {
     parseInternalSource(studentProfile.internalMarks);
   }
   const availableSemesters = [...discoveredSems].sort((a, b) => a - b);
 
-  const performanceCourses = Object.values(coursesMap);
-  const marks = [];
+    const performanceCourses = Object.values(coursesMap);
+    const marks = [];
 
-  for (const c of performanceCourses) {
-    const isLab = /\b(?:lab|practical|workshop)\b/i.test(c.name || '') ||
-      c.assessments.some(a => /\b(?:lab|practical|record|viva|observation)\b/i.test(`${a.type || ''} ${a.assessment || ''}`));
+    for (const c of performanceCourses) {
+      const isLab = /\b(?:lab|practical|workshop)\b/i.test(c.name || '') ||
+        c.assessments.some(a => /\b(?:lab|practical|record|viva|observation)\b/i.test(`${a.type || ''} ${a.assessment || ''}`));
 
-    const s1Obj = c.assessments.find(a =>
-      ((a.assessment || '').includes('1') || (a.assessment || '').toLowerCase().includes('mid 1')) &&
-      ((a.type || '').toLowerCase().includes('internal') || (a.type || '').toLowerCase().includes('exam') || (a.assessment || '').toLowerCase().includes('cie'))
-    );
-    const s2Obj = c.assessments.find(a =>
-      ((a.assessment || '').includes('2') || (a.assessment || '').toLowerCase().includes('mid 2')) &&
-      ((a.type || '').toLowerCase().includes('internal') || (a.type || '').toLowerCase().includes('exam') || (a.assessment || '').toLowerCase().includes('cie'))
-    );
-    const qObj = c.assessments.find(a => (a.type || '').toLowerCase().includes('quiz'));
-    const aObj = c.assessments.find(a => (a.type || '').toLowerCase().includes('assignment'));
+      const isExamType = (a) => {
+        const t = `${a.type || ''} ${a.assessment || ''}`.toLowerCase();
+        return t.includes('internal') || t.includes('exam') || t.includes('cie') || t.includes('mid') || t.includes('sessional');
+      };
+      const s1Obj = c.assessments.find(a => {
+        const n = (a.assessment || '').toLowerCase();
+        return isExamType(a) && (/\b(?:1|i)\b/.test(n) || n.includes('1') || n.includes('mid-i') || n.includes('cie-i'));
+      });
+      const s2Obj = c.assessments.find(a => {
+        const n = (a.assessment || '').toLowerCase();
+        return isExamType(a) && (/\b(?:2|ii)\b/.test(n) || n.includes('2') || n.includes('mid-ii') || n.includes('cie-ii'));
+      });
+      const qObjs = c.assessments.filter(a => (a.type || a.assessment || '').toLowerCase().includes('quiz'));
+      const aObjs = c.assessments.filter(a => (a.type || a.assessment || '').toLowerCase().includes('assignment'));
 
-    const s1 = s1Obj?.obtainedMarks ?? null;
-    const s1Max = s1Obj?.maxMarks ?? (s1 != null ? 30 : null);
-    const s2 = s2Obj?.obtainedMarks ?? null;
-    const s2Max = s2Obj?.maxMarks ?? (s2 != null ? 30 : null);
+      const qSum = qObjs.some(q => q.obtainedMarks != null)
+        ? qObjs.reduce((acc, q) => acc + Number(q.obtainedMarks || 0), 0)
+        : null;
+      const aSum = aObjs.some(a => a.obtainedMarks != null)
+        ? aObjs.reduce((acc, a) => acc + Number(a.obtainedMarks || 0), 0)
+        : null;
 
-    let total = null;
-    let totalMax = isLab ? 25 : 40;
+      const s1 = s1Obj?.obtainedMarks ?? null;
+      const s1Max = s1Obj?.maxMarks ?? (s1 != null ? 30 : null);
+      const s2 = s2Obj?.obtainedMarks ?? null;
+      const s2Max = s2Obj?.maxMarks ?? (s2 != null ? 30 : null);
 
-    if (isLab) {
-      // Labs have different grading (e.g. Lab Internal / Record / Viva totaling 25 or 30 or 40)
-      const scored = c.assessments.filter(a => a.obtainedMarks != null);
-      if (scored.length > 0) {
-        total = scored.reduce((acc, a) => acc + Number(a.obtainedMarks || 0), 0);
-        const sumMax = scored.reduce((acc, a) => acc + Number(a.maxMarks || 0), 0);
-        if (sumMax > 0) totalMax = sumMax;
+      let total = null;
+      let totalMax = isLab ? 25 : 40;
+
+      if (isLab) {
+        const scored = c.assessments.filter(a => a.obtainedMarks != null);
+        if (scored.length > 0) {
+          total = scored.reduce((acc, a) => acc + Number(a.obtainedMarks || 0), 0);
+          const sumMax = scored.reduce((acc, a) => acc + Number(a.maxMarks || 0), 0);
+          if (sumMax > 0) totalMax = sumMax;
+        } else if (c.internals !== '-' && !isNaN(Number(c.internals))) {
+          total = Number(c.internals);
+        }
       } else if (c.internals !== '-' && !isNaN(Number(c.internals))) {
         total = Number(c.internals);
+      } else {
+        if (s1 != null && s2 != null) {
+          total = Math.round((s1 + s2) / 2) + (qSum || 0) + (aSum || 0);
+        } else if (s1 != null) {
+          total = s1 + (qSum || 0) + (aSum || 0);
+        } else if (s2 != null) {
+          total = s2 + (qSum || 0) + (aSum || 0);
+        } else if (c.assessments.length === 1 && c.assessments[0].obtainedMarks != null) {
+          total = c.assessments[0].obtainedMarks;
+          if (c.assessments[0].maxMarks) totalMax = c.assessments[0].maxMarks;
+        }
       }
-    } else {
-      if (s1 != null && s2 != null) {
-        total = Math.round((s1 + s2) / 2) + (qObj?.obtainedMarks || 0) + (aObj?.obtainedMarks || 0);
-      } else if (s1 != null) {
-        total = s1 + (qObj?.obtainedMarks || 0) + (aObj?.obtainedMarks || 0);
-      } else if (c.assessments.length === 1 && c.assessments[0].obtainedMarks != null) {
-        total = c.assessments[0].obtainedMarks;
-        if (c.assessments[0].maxMarks) totalMax = c.assessments[0].maxMarks;
-      }
+
+      c.isLab = isLab;
+      c.cie1 = s1;
+      c.cie1Max = s1Max;
+      c.cie2 = s2;
+      c.cie2Max = s2Max;
+      c.total = total;
+      c.totalMax = totalMax;
+      if (c.internals === '-' && total != null) c.internals = String(total);
+
+      marks.push({
+        code: c.code,
+        subject: c.name,
+        isLab,
+        sessional1: s1,
+        sessional1Max: s1Max,
+        sessional2: s2,
+        sessional2Max: s2Max,
+        assignment: aSum,
+        quiz: qSum,
+        total,
+        maxMarks: totalMax,
+        assessments: c.assessments
+      });
     }
 
-    c.isLab = isLab;
-    c.cie1 = s1;
-    c.cie1Max = s1Max;
-    c.cie2 = s2;
-    c.cie2Max = s2Max;
-    c.total = total;
-    c.totalMax = totalMax;
-    if (c.internals === '-' && total != null) c.internals = String(total);
-
-    marks.push({
-      code: c.code,
-      subject: c.name,
-      isLab,
-      sessional1: s1,
-      sessional1Max: s1Max,
-      sessional2: s2,
-      sessional2Max: s2Max,
-      assignment: aObj?.obtainedMarks ?? null,
-      quiz: qObj?.obtainedMarks ?? null,
-      total,
-      maxMarks: totalMax,
-      assessments: c.assessments
+    return res.status(200).json({
+      success: true,
+      academicPerformance: {
+        stats,
+        backlogs,
+        semester: resolvedSemNo || (semesterQuery ? Number(semesterQuery) : null),
+        availableSemesters,
+        courses: performanceCourses
+      },
+      subjects: marks,
+      availableSemesters,
+      semester: resolvedSemNo || (semesterQuery ? Number(semesterQuery) : null),
+      totalCount: marks.length
     });
   }
-
-  return res.status(200).json({
-    success: true,
-    academicPerformance: {
-      stats,
-      backlogs,
-      semester: resolvedSemNo || (semesterQuery ? Number(semesterQuery) : null),
-      availableSemesters,
-      courses: performanceCourses
-    },
-    subjects: marks,
-    availableSemesters,
-    semester: resolvedSemNo || (semesterQuery ? Number(semesterQuery) : null),
-    totalCount: marks.length
-  });
-}

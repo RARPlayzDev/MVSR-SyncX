@@ -452,6 +452,127 @@ export default async function(req, res) {
     }
   }
 
+  // ---- GET ?action=fees (CampX Fee Ledger, Pending Dues & Exam Fees) ----
+  if (action === 'fees') {
+    try {
+      const [dueRes, dueAltRes, ledgersRes, paymentsRes, regRes, supRes, extRes, intRes] = await Promise.allSettled([
+        campxGet(`${CAMPX_BASE}/student-api/ledgers/total-due`, token, { timeout: 12000, retries: 0, cookieString }),
+        campxGet(`${CAMPX_BASE}/ledgers/total-due`, token, { timeout: 10000, retries: 0, cookieString }),
+        campxGet(`${CAMPX_BASE}/student-api/ledgers/my-ledgers`, token, { timeout: 12000, retries: 0, cookieString })
+          .catch(() => campxGet(`${CAMPX_BASE}/student-api/ledgers`, token, { timeout: 10000, retries: 0, cookieString })),
+        campxGet(`${CAMPX_BASE}/student-api/payments/my-payments`, token, { timeout: 10000, retries: 0, cookieString })
+          .catch(() => campxGet(`${CAMPX_BASE}/student-api/student-payments`, token, { timeout: 10000, retries: 0, cookieString })),
+        campxGet(`${CAMPX_BASE}/student-api/exam-fee/get-student-external-exams?examType=REGULAR`, token, { timeout: 12000, retries: 0, cookieString }),
+        campxGet(`${CAMPX_BASE}/student-api/exam-fee/get-student-external-exams?examType=SUPPLY`, token, { timeout: 10000, retries: 0, cookieString }),
+        campxGet(`${CAMPX_BASE}/student-api/exam-fee/external-exams`, token, { timeout: 10000, retries: 0, cookieString }),
+        campxGet(`${CAMPX_BASE}/student-api/exam-fee/get-student-internal-exams`, token, { timeout: 10000, retries: 0, cookieString })
+      ]);
+
+      const unwrap = (r) => (r && r.status === 'fulfilled' && r.value != null) ? (r.value?.data ?? r.value) : null;
+      const dueRaw = unwrap(dueRes) ?? unwrap(dueAltRes);
+      const ledgersRaw = unwrap(ledgersRes);
+      const paymentsRaw = unwrap(paymentsRes);
+
+      const parseNum = (v) => {
+        if (v == null || v === '') return null;
+        const n = Number(String(v).replace(/[^\d.-]/g, ''));
+        return Number.isFinite(n) ? n : null;
+      };
+
+      let totalDue = null;
+      let totalFee = null;
+      let totalPaid = null;
+      if (dueRaw && typeof dueRaw === 'object' && !Array.isArray(dueRaw)) {
+        totalDue = parseNum(dueRaw.totalDue ?? dueRaw.dueAmount ?? dueRaw.pendingAmount ?? dueRaw.balance ?? dueRaw.due ?? dueRaw.amount);
+        totalFee = parseNum(dueRaw.totalFee ?? dueRaw.totalAmount ?? dueRaw.feeAmount ?? dueRaw.demand);
+        totalPaid = parseNum(dueRaw.totalPaid ?? dueRaw.paidAmount ?? dueRaw.paid);
+      } else if (typeof dueRaw === 'number' || typeof dueRaw === 'string') {
+        totalDue = parseNum(dueRaw);
+      }
+
+      const ledgerListRaw = pickList(ledgersRaw || dueRaw);
+      const ledgers = ledgerListRaw.map((l) => {
+        if (!l || typeof l !== 'object') return null;
+        const amt = parseNum(l.totalAmount ?? l.amount ?? l.demand ?? l.feeAmount ?? l.totalFee);
+        const paid = parseNum(l.paidAmount ?? l.paid ?? l.amountPaid);
+        const due = parseNum(l.dueAmount ?? l.pendingAmount ?? l.balance ?? l.due) ?? (amt != null && paid != null ? Math.max(0, amt - paid) : null);
+        return {
+          id: l.id ?? l.ledgerId ?? null,
+          title: str(pick(l, ['feeName', 'feeHead', 'title', 'name', 'headName', 'description', 'particulars'], 'Fee Item')),
+          category: str(pick(l, ['feeType', 'category', 'academicYear', 'semNo', 'semester'], '')),
+          dueDate: str(pick(l, ['dueDate', 'lastDate', 'endDate'], '')),
+          amount: amt,
+          paid,
+          due,
+          status: str(pick(l, ['status', 'paymentStatus'], '')) || (due != null && due <= 0 ? 'Paid' : (due != null && due > 0 ? 'Pending' : ''))
+        };
+      }).filter(Boolean);
+
+      if (totalDue == null && ledgers.length) {
+        const dues = ledgers.map(l => l.due).filter(v => v != null);
+        if (dues.length) totalDue = dues.reduce((a, b) => a + b, 0);
+      }
+      if (totalFee == null && ledgers.length) {
+        const amts = ledgers.map(l => l.amount).filter(v => v != null);
+        if (amts.length) totalFee = amts.reduce((a, b) => a + b, 0);
+      }
+      if (totalPaid == null && ledgers.length) {
+        const paids = ledgers.map(l => l.paid).filter(v => v != null);
+        if (paids.length) totalPaid = paids.reduce((a, b) => a + b, 0);
+      }
+
+      const extractExams = (r, kind) => {
+        const b = unwrap(r);
+        if (!b) return [];
+        const arr = Array.isArray(b) ? b : (Array.isArray(b?.exams) ? b.exams : (Array.isArray(b?.data) ? b.data : []));
+        return arr.map(e => ({
+          id: e.id || e.examId || e.examGroupId || null,
+          title: str(pick(e, ['examName', 'groupName', 'title', 'name'], 'Examination')),
+          examType: str(e.examType || kind),
+          semNo: e.semNo ?? e.semester ?? null,
+          dueDate: str(pick(e, ['lastDate', 'dueDate', 'feeLastDate', 'endDate', 'examMonthYear'], '')),
+          amount: parseNum(e.feeAmount ?? e.amount ?? e.examFee ?? e.totalAmount),
+          isPaid: Boolean(e.isPaid ?? e.feePaid ?? e.paid ?? false)
+        })).filter(x => x.title);
+      };
+
+      const seenEx = new Set();
+      const examFees = [];
+      for (const item of [
+        ...extractExams(regRes, 'REGULAR'),
+        ...extractExams(supRes, 'SUPPLY'),
+        ...extractExams(extRes, 'EXTERNAL'),
+        ...extractExams(intRes, 'INTERNAL')
+      ]) {
+        const k = `${item.id || ''}:${item.title}:${item.examType}`;
+        if (seenEx.has(k)) continue;
+        seenEx.add(k);
+        examFees.push(item);
+      }
+
+      const payments = pickList(paymentsRaw).slice(0, 20).map((p) => ({
+        id: p.id ?? p.receiptNo ?? p.transactionId ?? null,
+        title: str(pick(p, ['feeName', 'description', 'title', 'receiptNo', 'paymentMode'], 'Fee Payment')),
+        amount: parseNum(p.amount ?? p.paidAmount ?? p.totalAmount),
+        date: str(pick(p, ['paymentDate', 'paidAt', 'createdAt', 'date'], '')),
+        receiptNo: str(pick(p, ['receiptNo', 'transactionId', 'challanNo'], '')),
+        status: str(pick(p, ['status', 'paymentStatus'], 'Paid'))
+      }));
+
+      return res.status(200).json({
+        success: true,
+        totalDue: totalDue ?? 0,
+        totalFee,
+        totalPaid,
+        ledgers,
+        examFees,
+        payments
+      });
+    } catch (error) {
+      return assignmentError(res, error);
+    }
+  }
+
   // ---- GET ?action=halltickets (CampX Exam Hall Tickets list) ----
   if (action === 'halltickets') {
     try {
