@@ -1,2 +1,0 @@
-/*! For license information please see 86597.d00a48e3.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["86597"],{59492:function(t,e,n){n.r(e),n.d(e,{__iconNode:()=>d,default:()=>o});var c=n(26203);let d=[["path",{d:"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8",key:"1357e3"}],["path",{d:"M3 3v5h5",key:"1xhq8a"}]],o=(0,c.A)("rotate-ccw",d)}}]);

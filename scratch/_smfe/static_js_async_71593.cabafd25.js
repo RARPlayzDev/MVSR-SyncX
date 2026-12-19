@@ -1,2 +1,0 @@
-/*! For license information please see 71593.cabafd25.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["71593"],{20528:function(e,t,n){n.r(t),n.d(t,{__iconNode:()=>o,default:()=>u});var d=n(26203);let o=[["path",{d:"M4 10h12",key:"1y6xl8"}],["path",{d:"M4 14h9",key:"1loblj"}],["path",{d:"M19 6a7.7 7.7 0 0 0-5.2-2A7.9 7.9 0 0 0 6 12c0 4.4 3.5 8 7.8 8 2 0 3.8-.8 5.2-2",key:"1j6lzo"}]],u=(0,d.A)("euro",o)}}]);

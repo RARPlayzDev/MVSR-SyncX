@@ -1,2 +1,0 @@
-/*! For license information please see 56915.47ed3e0a.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["56915"],{73566:function(e,t,c){c.r(t),c.d(t,{__iconNode:()=>n,default:()=>d});var r=c(26203);let n=[["circle",{cx:"12",cy:"12",r:"10",key:"1mglay"}],["rect",{x:"9",y:"9",width:"6",height:"6",rx:"1",key:"1ssd4o"}]],d=(0,r.A)("circle-stop",n)}}]);

@@ -1,2 +1,0 @@
-/*! For license information please see 22014.7a817ad9.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["22014"],{41261:function(t,e,n){n.r(e),n.d(e,{__iconNode:()=>d,default:()=>r});var c=n(26203);let d=[["rect",{width:"18",height:"18",x:"3",y:"3",rx:"2",key:"afitv7"}],["path",{d:"M12 3v18",key:"108xh3"}]],r=(0,c.A)("columns-2",d)}}]);

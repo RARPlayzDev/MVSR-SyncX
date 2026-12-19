@@ -1,2 +1,0 @@
-/*! For license information please see 62106.4e5b2289.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["62106"],{76737:function(e,n,t){t.r(n),t.d(n,{__iconNode:()=>o,default:()=>d});var c=t(26203);let o=[["path",{d:"m7 7 10 10-5 5V2l5 5L7 17",key:"1q5490"}],["line",{x1:"18",x2:"21",y1:"12",y2:"12",key:"1rsjjs"}],["line",{x1:"3",x2:"6",y1:"12",y2:"12",key:"11yl8c"}]],d=(0,c.A)("bluetooth-connected",o)}}]);

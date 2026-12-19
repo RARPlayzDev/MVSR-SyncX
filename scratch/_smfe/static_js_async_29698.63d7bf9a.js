@@ -1,2 +1,0 @@
-/*! For license information please see 29698.63d7bf9a.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["29698"],{8249:function(e,c,t){t.r(c),t.d(c,{__iconNode:()=>r,default:()=>d});var n=t(26203);let r=[["path",{d:"M12 7v4",key:"xawao1"}],["path",{d:"M7.998 9.003a5 5 0 1 0 8-.005",key:"1pek45"}],["circle",{cx:"12",cy:"12",r:"10",key:"1mglay"}]],d=(0,n.A)("circle-power",r)}}]);

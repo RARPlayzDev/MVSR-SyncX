@@ -1,2 +1,0 @@
-/*! For license information please see 20509.fca68665.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["20509"],{40972:function(e,c,n){n.r(c),n.d(c,{__iconNode:()=>r,default:()=>d});var t=n(26203);let r=[["path",{d:"M4.929 4.929 19.07 19.071",key:"196cmz"}],["circle",{cx:"12",cy:"12",r:"10",key:"1mglay"}]],d=(0,t.A)("ban",r)}}]);

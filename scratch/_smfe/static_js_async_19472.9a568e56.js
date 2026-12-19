@@ -1,2 +1,0 @@
-/*! For license information please see 19472.9a568e56.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["19472"],{96243:function(t,e,n){n.r(e),n.d(e,{__iconNode:()=>u,default:()=>d});var o=n(26203);let u=[["path",{d:"m7 7 10 10-5 5V2l5 5L7 17",key:"1q5490"}]],d=(0,o.A)("bluetooth",u)}}]);

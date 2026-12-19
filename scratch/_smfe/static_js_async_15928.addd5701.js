@@ -1,2 +1,0 @@
-/*! For license information please see 15928.addd5701.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["15928"],{64683:function(t,e,n){n.r(e),n.d(e,{__iconNode:()=>d,default:()=>r});var u=n(26203);let d=[["path",{d:"M6 11h8a4 4 0 0 0 0-8H9v18",key:"18ai8t"}],["path",{d:"M6 15h8",key:"1y8f6l"}]],r=(0,u.A)("russian-ruble",d)}}]);

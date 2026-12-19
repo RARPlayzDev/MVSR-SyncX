@@ -1,2 +1,0 @@
-/*! For license information please see 69692.22018a92.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["69692"],{50839:function(t,e,n){n.r(e),n.d(e,{__iconNode:()=>h,default:()=>c});var d=n(26203);let h=[["path",{d:"M22 9a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h1l2 2h12l2-2h1a1 1 0 0 0 1-1Z",key:"2128wb"}],["path",{d:"M7.5 12h9",key:"1t0ckc"}]],c=(0,d.A)("hdmi-port",h)}}]);

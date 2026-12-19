@@ -1,2 +1,0 @@
-/*! For license information please see 90811.f55b1140.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["90811"],{27798:function(e,t,r){r.r(t),r.d(t,{__iconNode:()=>n,default:()=>i});var c=r(26203);let n=[["circle",{cx:"15",cy:"12",r:"3",key:"1afu0r"}],["rect",{width:"20",height:"14",x:"2",y:"5",rx:"7",key:"g7kal2"}]],i=(0,c.A)("toggle-right",n)}}]);

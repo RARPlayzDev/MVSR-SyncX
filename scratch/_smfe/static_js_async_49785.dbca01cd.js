@@ -1,2 +1,0 @@
-/*! For license information please see 49785.dbca01cd.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["49785"],{93152:function(t,e,r){r.r(e),r.d(e,{__iconNode:()=>n,default:()=>o});var d=r(26203);let n=[["path",{d:"M2 8V2h6",key:"hiwtdz"}],["path",{d:"m2 2 10 10",key:"1oh8rs"}],["path",{d:"M12 2A10 10 0 1 1 2 12",key:"rrk4fa"}]],o=(0,d.A)("circle-arrow-out-up-left",n)}}]);

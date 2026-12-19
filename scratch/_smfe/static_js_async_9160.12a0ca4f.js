@@ -1,2 +1,0 @@
-/*! For license information please see 9160.12a0ca4f.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["9160"],{90523:function(t,e,n){n.r(e),n.d(e,{__iconNode:()=>d,default:()=>h});var r=n(26203);let d=[["rect",{width:"18",height:"18",x:"3",y:"3",rx:"2",key:"afitv7"}],["path",{d:"M12 8v8",key:"napkw2"}],["path",{d:"m8 12 4 4 4-4",key:"k98ssh"}]],h=(0,r.A)("square-arrow-down",d)}}]);

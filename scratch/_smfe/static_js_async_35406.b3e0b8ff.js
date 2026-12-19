@@ -1,2 +1,0 @@
-/*! For license information please see 35406.b3e0b8ff.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["35406"],{86589:function(e,n,t){t.r(n),t.d(n,{__iconNode:()=>o,default:()=>r});var d=t(26203);let o=[["line",{x1:"12",x2:"12",y1:"2",y2:"22",key:"7eqyqh"}],["path",{d:"M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6",key:"1b0p4s"}]],r=(0,d.A)("dollar-sign",o)}}]);

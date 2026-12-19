@@ -1,2 +1,0 @@
-/*! For license information please see 93253.8b88fd63.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["93253"],{41316:function(e,t,c){c.r(t),c.d(t,{__iconNode:()=>d,default:()=>f});var n=c(26203);let d=[["path",{d:"M18 6 7 17l-5-5",key:"116fxf"}],["path",{d:"m22 10-7.5 7.5L13 16",key:"ke71qq"}]],f=(0,n.A)("check-check",d)}}]);

@@ -1,2 +1,0 @@
-/*! For license information please see 11716.0f627daf.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["11716"],{58543:function(t,e,n){n.r(e),n.d(e,{__iconNode:()=>d,default:()=>o});var c=n(26203);let d=[["path",{d:"M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z",key:"c7niix"}]],o=(0,c.A)("droplet",d)}}]);

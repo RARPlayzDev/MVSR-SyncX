@@ -1,2 +1,0 @@
-/*! For license information please see 36157.8eaf1bbc.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["36157"],{57900:function(t,e,n){n.r(e),n.d(e,{__iconNode:()=>u,default:()=>c});var d=n(26203);let u=[["path",{d:"M4 4v16",key:"6qkkli"}],["path",{d:"M9 4v16",key:"81ygyz"}]],c=(0,d.A)("tally-2",u)}}]);

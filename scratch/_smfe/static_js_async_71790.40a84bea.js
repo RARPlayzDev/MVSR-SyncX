@@ -1,2 +1,0 @@
-/*! For license information please see 71790.40a84bea.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["71790"],{70461:function(t,e,r){r.r(e),r.d(e,{__iconNode:()=>h,default:()=>c});var n=r(26203);let h=[["rect",{width:"20",height:"6",x:"2",y:"4",rx:"2",key:"qdearl"}],["rect",{width:"20",height:"6",x:"2",y:"14",rx:"2",key:"1xrn6j"}]],c=(0,n.A)("stretch-horizontal",h)}}]);

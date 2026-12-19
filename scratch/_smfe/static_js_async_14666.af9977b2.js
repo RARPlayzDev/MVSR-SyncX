@@ -1,2 +1,0 @@
-/*! For license information please see 14666.af9977b2.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["14666"],{38865:function(t,e,n){n.r(e),n.d(e,{__iconNode:()=>c,default:()=>i});var d=n(26203);let c=[["path",{d:"M4 10a8 8 0 1 1 8 8H4",key:"svv66n"}],["path",{d:"m8 22-4-4 4-4",key:"6g7gki"}]],i=(0,d.A)("iteration-cw",c)}}]);

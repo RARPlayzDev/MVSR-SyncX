@@ -1,2 +1,0 @@
-/*! For license information please see 58265.6f323a22.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["58265"],{47552:function(e,n,t){t.r(n),t.d(n,{__iconNode:()=>d,default:()=>r});var o=t(26203);let d=[["path",{d:"M2 20h.01",key:"4haj6o"}]],r=(0,o.A)("signal-zero",d)}}]);

@@ -1,2 +1,0 @@
-/*! For license information please see 42285.0828f8ec.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["42285"],{55228:function(e,r,t){t.r(r),t.d(r,{__iconNode:()=>n,default:()=>u});var c=t(26203);let n=[["ellipse",{cx:"12",cy:"11",rx:"3",ry:"2",key:"1b2qxu"}],["ellipse",{cx:"12",cy:"12.5",rx:"10",ry:"8.5",key:"h8emeu"}]],u=(0,c.A)("torus",n)}}]);

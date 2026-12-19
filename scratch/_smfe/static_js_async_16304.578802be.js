@@ -1,2 +1,0 @@
-/*! For license information please see 16304.578802be.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["16304"],{54067:function(t,n,e){e.r(n),e.d(n,{__iconNode:()=>d,default:()=>i});var c=e(26203);let d=[["path",{d:"M11.767 19.089c4.924.868 6.14-6.025 1.216-6.894m-1.216 6.894L5.86 18.047m5.908 1.042-.347 1.97m1.563-8.864c4.924.869 6.14-6.025 1.215-6.893m-1.215 6.893-3.94-.694m5.155-6.2L8.29 4.26m5.908 1.042.348-1.97M7.48 20.364l3.126-17.727",key:"yr8idg"}]],i=(0,c.A)("bitcoin",d)}}]);

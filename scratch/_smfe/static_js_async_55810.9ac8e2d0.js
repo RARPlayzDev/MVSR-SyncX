@@ -1,2 +1,0 @@
-/*! For license information please see 55810.9ac8e2d0.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["55810"],{66713:function(e,t,n){n.r(t),n.d(t,{__iconNode:()=>d,default:()=>o});var r=n(26203);let d=[["path",{d:"M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z",key:"17jzev"}]],o=(0,r.A)("thermometer",d)}}]);

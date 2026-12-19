@@ -1,2 +1,0 @@
-/*! For license information please see 12794.7468acca.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["12794"],{79585:function(e,d,t){t.r(d),t.d(d,{__iconNode:()=>c,default:()=>u});var n=t(26203);let c=[["path",{d:"m15 18-.722-3.25",key:"1j64jw"}],["path",{d:"M2 8a10.645 10.645 0 0 0 20 0",key:"1e7gxb"}],["path",{d:"m20 15-1.726-2.05",key:"1cnuld"}],["path",{d:"m4 15 1.726-2.05",key:"1dsqqd"}],["path",{d:"m9 18 .722-3.25",key:"ypw2yx"}]],u=(0,n.A)("eye-closed",c)}}]);

@@ -1,2 +1,0 @@
-/*! For license information please see 30835.a4250cef.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["30835"],{30718:function(t,e,h){h.r(e),h.d(e,{__iconNode:()=>r,default:()=>u});var n=h(26203);let r=[["rect",{width:"18",height:"14",x:"3",y:"5",rx:"2",ry:"2",key:"12ruh7"}],["path",{d:"M7 15h4M15 15h2M7 11h2M13 11h4",key:"1ueiar"}]],u=(0,n.A)("captions",r)}}]);

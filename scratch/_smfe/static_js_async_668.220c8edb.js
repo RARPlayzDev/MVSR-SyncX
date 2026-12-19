@@ -1,2 +1,0 @@
-/*! For license information please see 668.220c8edb.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["668"],{45207:function(e,t,d){d.r(t),d.d(t,{__iconNode:()=>u,default:()=>c});var n=d(26203);let u=[["path",{d:"m12 17-5-5 5-5",key:"1s3y5u"}],["path",{d:"M22 18v-2a4 4 0 0 0-4-4H7",key:"1fcyog"}],["path",{d:"m7 17-5-5 5-5",key:"1ed8i2"}]],c=(0,n.A)("reply-all",u)}}]);

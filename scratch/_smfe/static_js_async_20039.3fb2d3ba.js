@@ -1,2 +1,0 @@
-/*! For license information please see 20039.3fb2d3ba.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["20039"],{59514:function(t,e,r){r.r(e),r.d(e,{__iconNode:()=>n,default:()=>u});var i=r(26203);let n=[["rect",{width:"12",height:"20",x:"6",y:"2",rx:"2",key:"1oxtiu"}],["rect",{width:"20",height:"12",x:"2",y:"6",rx:"2",key:"9lu3g6"}]],u=(0,i.A)("ratio",n)}}]);

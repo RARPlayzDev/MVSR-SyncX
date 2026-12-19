@@ -1,2 +1,0 @@
-/*! For license information please see 33090.ec0f3159.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["33090"],{44985:function(e,t,n){n.r(t),n.d(t,{__iconNode:()=>a,default:()=>r});var d=n(26203);let a=[["path",{d:"M5 15a6.5 6.5 0 0 1 7 0 6.5 6.5 0 0 0 7 0",key:"yrdkhy"}],["path",{d:"M5 9a6.5 6.5 0 0 1 7 0 6.5 6.5 0 0 0 7 0",key:"gzkvyz"}]],r=(0,d.A)("equal-approximately",a)}}]);

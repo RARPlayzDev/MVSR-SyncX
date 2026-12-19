@@ -1,2 +1,0 @@
-/*! For license information please see 81943.0f525a64.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["81943"],{63210:function(e,t,n){n.r(t),n.d(t,{__iconNode:()=>a,default:()=>h});var d=n(26203);let a=[["path",{d:"M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z",key:"q3az6g"}],["path",{d:"M10 17V7h5",key:"k7jq18"}],["path",{d:"M10 11h4",key:"1i0mka"}],["path",{d:"M8 15h5",key:"vxg57a"}]],h=(0,d.A)("receipt-swiss-franc",a)}}]);

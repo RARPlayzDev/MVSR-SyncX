@@ -1,2 +1,0 @@
-/*! For license information please see 21195.defcdc67.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["21195"],{19334:function(t,e,n){n.r(e),n.d(e,{__iconNode:()=>r,default:()=>l});var d=n(26203);let r=[["path",{d:"m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z",key:"wa1lgi"}],["path",{d:"m8.5 8.5 7 7",key:"rvfmvr"}]],l=(0,d.A)("pill",r)}}]);

@@ -1,2 +1,0 @@
-/*! For license information please see 3336.55edf0db.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["3336"],{3208:function(e,n,t){t.r(n),t.d(n,{__iconNode:()=>c,default:()=>d});var r=t(26203);let c=[["ellipse",{cx:"12",cy:"5",rx:"9",ry:"3",key:"msslwz"}],["path",{d:"M3 5v14a9 3 0 0 0 18 0V5",key:"aqi0yr"}]],d=(0,r.A)("cylinder",c)}}]);

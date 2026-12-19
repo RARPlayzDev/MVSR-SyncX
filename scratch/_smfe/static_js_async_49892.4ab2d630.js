@@ -1,2 +1,0 @@
-/*! For license information please see 49892.4ab2d630.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["49892"],{14991:function(t,e,n){n.r(e),n.d(e,{__iconNode:()=>h,default:()=>i});var r=n(26203);let h=[["rect",{width:"18",height:"18",x:"3",y:"3",rx:"2",ry:"2",key:"1m3agn"}],["rect",{width:"3",height:"9",x:"7",y:"7",key:"14n3xi"}],["rect",{width:"3",height:"5",x:"14",y:"7",key:"s4azjd"}]],i=(0,r.A)("trello",h)}}]);

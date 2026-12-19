@@ -1,2 +1,0 @@
-/*! For license information please see 46213.833575eb.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["46213"],{68548:function(n,t,e){e.r(t),e.d(t,{__iconNode:()=>c,default:()=>i});var o=e(26203);let c=[["polygon",{points:"12 2 19 21 12 17 5 21 12 2",key:"x8c0qg"}]],i=(0,o.A)("navigation-2",c)}}]);

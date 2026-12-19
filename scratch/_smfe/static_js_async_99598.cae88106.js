@@ -1,2 +1,0 @@
-/*! For license information please see 99598.cae88106.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["99598"],{54237:function(e,t,d){d.r(t),d.d(t,{__iconNode:()=>h,default:()=>a});var n=d(26203);let h=[["path",{d:"M10 5h11",key:"1hkqpe"}],["path",{d:"M10 12h11",key:"6m4ad9"}],["path",{d:"M10 19h11",key:"14g2nv"}],["path",{d:"m3 10 3-3-3-3",key:"i7pm08"}],["path",{d:"m3 20 3-3-3-3",key:"20gx1n"}]],a=(0,n.A)("list-collapse",h)}}]);

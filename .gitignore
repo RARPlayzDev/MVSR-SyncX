@@ -1,7 +1,21 @@
-node_modules
-dist
+# Dependencies & build
+node_modules/
+dist/
+.vercel/
+vercel/.vercel/
+
+# Environment & secrets
 .env
-.DS_Store
+.env.*
+!.env.example
+
+# Logs & OS artifacts
 *.log
-vercel/.vercel
-campx-data
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Local CampX dump & scratch artifacts (keep wiring check)
+campx-data/
+scratch/*
+!scratch/_check_wiring.mjs

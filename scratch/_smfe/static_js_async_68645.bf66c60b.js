@@ -1,2 +1,0 @@
-/*! For license information please see 68645.bf66c60b.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["68645"],{68:function(e,c,t){t.r(c),t.d(c,{__iconNode:()=>n,default:()=>d});var r=t(26203);let n=[["circle",{cx:"18",cy:"18",r:"3",key:"1xkwt0"}],["circle",{cx:"6",cy:"6",r:"3",key:"1lh9wr"}],["path",{d:"M6 21V9a9 9 0 0 0 9 9",key:"7kw0sc"}]],d=(0,r.A)("git-merge",n)}}]);

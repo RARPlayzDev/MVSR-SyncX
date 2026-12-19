@@ -1,2 +1,0 @@
-/*! For license information please see 97245.3c83fab2.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["97245"],{77068:function(e,t,d){d.r(t),d.d(t,{__iconNode:()=>o,default:()=>c});var n=d(26203);let o=[["path",{d:"m2 2 20 20",key:"1ooewy"}],["path",{d:"M20 14.347V14c0-6-4-12-8-12-1.078 0-2.157.436-3.157 1.19",key:"13g2jy"}],["path",{d:"M6.206 6.21C4.871 8.4 4 11.2 4 14a8 8 0 0 0 14.568 4.568",key:"1581id"}]],c=(0,n.A)("egg-off",o)}}]);

@@ -1,2 +1,0 @@
-/*! For license information please see 33976.be86cbaf.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["33976"],{98059:function(e,t,n){n.r(t),n.d(t,{__iconNode:()=>h,default:()=>u});var d=n(26203);let h=[["path",{d:"M12 9.5V21m0-11.5L6 3m6 6.5L18 3",key:"2ej80x"}],["path",{d:"M6 15h12",key:"1hwgt5"}],["path",{d:"M6 11h12",key:"wf4gp6"}]],u=(0,d.A)("japanese-yen",h)}}]);

@@ -1,2 +1,0 @@
-/*! For license information please see 40077.2de53475.js.LICENSE.txt */
-"use strict";(self.chunk_StudentMicrofrontend=self.chunk_StudentMicrofrontend||[]).push([["40077"],{59676:function(e,t,n){n.r(t),n.d(t,{__iconNode:()=>c,default:()=>f});var d=n(26203);let c=[["path",{d:"M20 4L9 15",key:"1qkx8z"}],["path",{d:"M21 19L3 19",key:"100sma"}],["path",{d:"M9 15L4 10",key:"9zxff7"}]],f=(0,d.A)("check-line",c)}}]);
