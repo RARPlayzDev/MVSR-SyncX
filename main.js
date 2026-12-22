@@ -606,7 +606,56 @@ function updateBooster() {
       chip.className = 'bm-chip ' + (delta > 0 ? 'good' : 'warn');
     }
   }
+  updateBoosterTarget();
 }
+
+function updateBoosterTarget() {
+  const o = state.attendance?.overall;
+  const out = $('booster-target-out');
+  if (!out) return;
+  if (!o || !o.held) {
+    out.innerHTML = '<span>Attendance data not loaded yet.</span>';
+    return;
+  }
+  const raw = parseFloat($('booster-target')?.value);
+  document.querySelectorAll('.booster-preset').forEach(b => {
+    b.classList.toggle('active', parseFloat(b.textContent) === raw);
+  });
+  if (!Number.isFinite(raw) || raw <= 0 || raw > 100) {
+    out.innerHTML = '<span>Enter a valid target between <strong>1%</strong> and <strong>100%</strong>.</span>';
+    return;
+  }
+  const T = raw / 100;
+  const A = o.attended;
+  const H = o.held;
+  const curPct = (A / H) * 100;
+
+  if (raw === 100) {
+    if (A === H) {
+      out.innerHTML = `<span>You are already at <strong>100%</strong>!</span><span class="bm-chip good">On target</span>`;
+    } else {
+      out.innerHTML = `<span><strong>100%</strong> is unreachable after missing ${H - A} class(es).</span><span class="bm-chip warn">Max &lt; 100%</span>`;
+    }
+    return;
+  }
+
+  if (curPct >= raw) {
+    const canSkip = Math.max(0, Math.floor((A - T * H) / T));
+    out.innerHTML = `<span>Already at <strong>${fmtPct(curPct)}%</strong> (≥ ${raw}%)</span><span class="bm-chip good">Can skip ${canSkip} class(es)</span>`;
+    return;
+  }
+
+  const need = Math.max(1, Math.ceil((T * H - A) / (1 - T)));
+  const approxDays = Math.ceil(need / 6);
+  out.innerHTML = `<span>Attend <strong>${need}</strong> consecutive class(es) <small style="color:var(--text-faint)">(≈${approxDays} day${approxDays > 1 ? 's' : ''})</small></span><span class="bm-chip warn">To reach ${raw}%</span>`;
+}
+
+function setBoosterTarget(pct) {
+  const inp = $('booster-target');
+  if (inp) inp.value = pct;
+  updateBoosterTarget();
+}
+window.setBoosterTarget = setBoosterTarget;
 
 function renderPredictions(overall) {
   const box = $('prediction-boxes');
@@ -3459,6 +3508,7 @@ window.switchAttendanceSeg = switchAttendanceSeg;
 
     $('booster-classes')?.addEventListener('input', updateBooster);
     $('booster-days')?.addEventListener('input', updateBooster);
+    $('booster-target')?.addEventListener('input', updateBoosterTarget);
 
     // Maintenance easter egg: tap the helmet — it grows, then BLASTS apart ðŸŽ‰
     // Pop threshold is random (3â€“16 taps) and never shown. On pop, an animated
