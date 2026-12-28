@@ -959,5 +959,30 @@
         </div>
     </div>
 
+    <!-- Floating Global Admin Countdown Widget (non-intrusive bottom-right pill + expandable card) -->
+    <div id="countdown-panel" class="countdown-float" style="display:none">
+        <div id="countdown-card" class="countdown-card glass" style="display:none">
+            <div class="countdown-card-head">
+                <span class="countdown-badge"><i class="fa-solid fa-sparkles"></i> LIVE COUNTDOWN</span>
+                <button type="button" class="icon-btn" onclick="toggleCountdownCard(false)" title="Minimize" style="width:26px;height:26px"><i class="fa-solid fa-chevron-down"></i></button>
+            </div>
+            <strong id="countdown-title" class="countdown-card-title">Upcoming Event</strong>
+            <div class="countdown-grid">
+                <div class="cd-box"><b id="cd-d">00</b><span>Days</span></div>
+                <div class="cd-box"><b id="cd-h">00</b><span>Hrs</span></div>
+                <div class="cd-box"><b id="cd-m">00</b><span>Min</span></div>
+                <div class="cd-box"><b id="cd-s">00</b><span>Sec</span></div>
+            </div>
+        </div>
+        <button type="button" id="countdown-pill" class="countdown-pill" onclick="toggleCountdownCard()" title="View event countdown">
+            <span class="countdown-pulse"></span>
+            <span id="countdown-pill-title" class="countdown-pill-title">Event</span>
+            <span id="countdown-pill-time" class="countdown-pill-time">00d 00h</span>
+            <i class="fa-solid fa-chevron-up" style="font-size:0.65rem;opacity:0.7"></i>
+        </button>
+    </div>
+
+    <canvas id="festive-snow-canvas" class="festive-snow-canvas" aria-hidden="true"></canvas>
+
 </body>
 </html>

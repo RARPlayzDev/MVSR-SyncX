@@ -132,6 +132,19 @@ function applyMaintenance() {
   t._timer = setInterval(tick, 1000);
 }
 
+function toggleCountdownCard(forceState = null) {
+  const card = $('countdown-card');
+  const pill = $('countdown-pill');
+  if (!card) return;
+  const open = forceState != null ? forceState : (card.style.display === 'none');
+  card.style.display = open ? 'block' : 'none';
+  if (pill) {
+    const icon = pill.querySelector('i');
+    if (icon) icon.className = open ? 'fa-solid fa-chevron-down' : 'fa-solid fa-chevron-up';
+  }
+}
+window.toggleCountdownCard = toggleCountdownCard;
+
 function startCountdown() {
   const box = $('countdown-panel');
   if (!box) return;
@@ -141,22 +154,105 @@ function startCountdown() {
     if (box._timer) clearInterval(box._timer);
     return;
   }
-  box.style.display = '';
+  box.style.display = 'flex';
+  const label = c.countdown_title || 'Upcoming Event';
   const title = $('countdown-title');
-  if (title) title.textContent = c.countdown_title || 'Upcoming Event';
+  const pillTitle = $('countdown-pill-title');
+  if (title) title.textContent = label;
+  if (pillTitle) pillTitle.textContent = label;
+
   const target = Date.parse(c.countdown_target);
   if (box._timer) clearInterval(box._timer);
+  const pad2 = (n) => String(Math.max(0, n)).padStart(2, '0');
   const tick = () => {
     const diff = target - Date.now();
-    if (diff <= 0) { box.style.display = 'none'; clearInterval(box._timer); box._timer = null; return; }
+    if (diff <= 0) {
+      box.style.display = 'none';
+      clearInterval(box._timer);
+      box._timer = null;
+      return;
+    }
+    const d = Math.floor(diff / 864e5);
+    const h = Math.floor(diff % 864e5 / 3.6e6);
+    const m = Math.floor(diff % 3.6e6 / 6e4);
+    const s = Math.floor(diff % 6e4 / 1e3);
     const set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
-    set('cd-d', Math.floor(diff / 864e5));
-    set('cd-h', Math.floor(diff % 864e5 / 3.6e6));
-    set('cd-m', Math.floor(diff % 3.6e6 / 6e4));
-    set('cd-s', Math.floor(diff % 6e4 / 1e3));
+    set('cd-d', pad2(d));
+    set('cd-h', pad2(h));
+    set('cd-m', pad2(m));
+    set('cd-s', pad2(s));
+    const pillTime = $('countdown-pill-time');
+    if (pillTime) {
+      pillTime.textContent = d > 0 ? `${d}d ${pad2(h)}h ${pad2(m)}m` : `${pad2(h)}:${pad2(m)}:${pad2(s)}`;
+    }
   };
   tick();
   box._timer = setInterval(tick, 1000);
+  try { updateFestiveSeason(); } catch (_) {}
+}
+
+let _snowRaf = null;
+function isFestiveSeasonWindow() {
+  const now = new Date();
+  const m = now.getMonth();
+  const d = now.getDate();
+  if ((m === 11 && d >= 20) || (m === 0 && d <= 5)) return true;
+  const title = (state.config?.countdown_title || '').toLowerCase();
+  return Boolean(state.config?.countdown_enabled && /(new\s*year|winter|xmas|christmas|festive|2027)/.test(title));
+}
+
+function updateFestiveSeason() {
+  const canvas = $('festive-snow-canvas');
+  if (!canvas) return;
+  const active = isFestiveSeasonWindow();
+  document.body.classList.toggle('festive-season', active);
+  canvas.classList.toggle('active', active);
+  if (!active) {
+    if (_snowRaf) { cancelAnimationFrame(_snowRaf); _snowRaf = null; }
+    return;
+  }
+  if (_snowRaf) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  let w = 0, h = 0;
+  const resize = () => {
+    w = canvas.width = window.innerWidth;
+    h = canvas.height = window.innerHeight;
+  };
+  resize();
+  window.addEventListener('resize', resize, { passive: true });
+
+  const count = window.innerWidth <= 640 ? 22 : 38;
+  const flakes = Array.from({ length: count }, () => ({
+    x: Math.random() * w,
+    y: Math.random() * h,
+    r: 1.1 + Math.random() * 2.1,
+    vy: 0.35 + Math.random() * 0.65,
+    vx: (Math.random() - 0.5) * 0.35,
+    a: 0.18 + Math.random() * 0.35,
+    gold: Math.random() < 0.16
+  }));
+
+  const step = () => {
+    if (!canvas.classList.contains('active')) { _snowRaf = null; return; }
+    if (!document.hidden) {
+      ctx.clearRect(0, 0, w, h);
+      for (const f of flakes) {
+        f.y += f.vy;
+        f.x += f.vx + Math.sin(f.y * 0.015) * 0.2;
+        if (f.y > h + 6) { f.y = -6; f.x = Math.random() * w; }
+        if (f.x > w + 6) f.x = -6;
+        if (f.x < -6) f.x = w + 6;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+        ctx.fillStyle = f.gold ? `rgba(251, 191, 36, ${f.a})` : `rgba(248, 250, 252, ${f.a})`;
+        ctx.fill();
+      }
+    }
+    _snowRaf = requestAnimationFrame(step);
+  };
+  _snowRaf = requestAnimationFrame(step);
 }
 
 function applyBunkGate() {
@@ -3769,6 +3865,7 @@ window.switchAttendanceSeg = switchAttendanceSeg;
 
     // Boot
     applyTheme(state.currentTheme);
+    try { updateFestiveSeason(); } catch (_) {}
     (async () => {
       const configPromise = loadAppConfig();
       // Physically logged out → stay on login (prefilled), never auto-restore
