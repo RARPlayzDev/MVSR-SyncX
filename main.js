@@ -341,6 +341,8 @@ function logout(manual = true) {
     localStorage.removeItem('campx_token');
     localStorage.removeItem('campx_profile');
     localStorage.removeItem('campx_cookie');
+    localStorage.removeItem('campx_cache_att');
+    localStorage.removeItem('campx_cache_tt');
     sessionStorage.removeItem('campx_token');
     sessionStorage.removeItem('campx_profile');
     sessionStorage.removeItem('campx_cookie');
@@ -415,6 +417,27 @@ async function bootDashboard() {
   buildDateSlider();
   applyBunkGate();
   applyMaintenance();
+
+  // Instant 0ms UI hydration from last known snapshot while live data fetches
+  try {
+    const cachedAtt = JSON.parse(localStorage.getItem('campx_cache_att') || 'null');
+    if (cachedAtt && !state.attendance) {
+      state.attendance = cachedAtt;
+      try { renderAttendanceHome(); } catch (_) {}
+      try { renderSubjectList(); } catch (_) {}
+      try { buildSemesterSelect(); } catch (_) {}
+      try { initBunkMeter(); } catch (_) {}
+    }
+    const todayKey = fmtDateKey(new Date());
+    const cachedTt = JSON.parse(localStorage.getItem('campx_cache_tt') || 'null');
+    if (cachedTt && cachedTt.date === todayKey && cachedTt.data?.success) {
+      state.ttMarks[todayKey] = cachedTt.data.marks || {};
+      state.timetableCache.set(todayKey, { data: cachedTt.data });
+      try { renderHomeTimetable(cachedTt.data); } catch (_) {}
+      try { renderTimetable(cachedTt.data); } catch (_) {}
+    }
+  } catch (_) {}
+
   loadAppConfig(true); // force reload config to verify whitelist for logged-in profile
   await Promise.allSettled([loadAttendance(), loadHomeTimetable(), loadTimetable(), loadAnnouncements(), loadLearning(), fetchSemesterResults()]);
   applyBunkGate();
@@ -458,28 +481,39 @@ function silentRelogin() {
   return reloginPromise;
 }
 
-async function api(path, opts = {}, _retried = false) {
+async function api(path, opts = {}, _retried = false, _netRetried = false) {
   const headers = { ...(opts.headers || {}) };
   if (state.token && !['/api/login', '/api/sem-results'].includes(path)) {
     headers['x-campx-token'] = state.token;
     if (state.cookieString) headers['x-campx-cookies'] = state.cookieString;
   }
-  // Hard timeout: a hung backend must never wedge the UI
+  const method = (opts.method || 'GET').toUpperCase();
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 90000);
+  const timer = setTimeout(() => ctrl.abort(), 35000);
   let res;
   try {
     res = await fetch(path, { ...opts, headers, signal: ctrl.signal });
+  } catch (err) {
+    clearTimeout(timer);
+    if (method === 'GET' && !_netRetried && err?.name !== 'AbortError') {
+      await new Promise(r => setTimeout(r, 400));
+      return api(path, opts, _retried, true);
+    }
+    throw err;
   } finally {
     clearTimeout(timer);
   }
   if (res.status === 401 && !_retried && loadCreds()) {
     const ok = await silentRelogin();
-    if (ok) return api(path, opts, true);   // retry once with the fresh session
+    if (ok) return api(path, opts, true, _netRetried);   // retry once with the fresh session
   }
   if (res.status === 401) {
     sessionExpired();
     throw new Error('Session expired');
+  }
+  if (method === 'GET' && res.status >= 502 && res.status <= 504 && !_netRetried) {
+    await new Promise(r => setTimeout(r, 400));
+    return api(path, opts, _retried, true);
   }
   return res.json();
 }
@@ -515,6 +549,7 @@ async function loadAttendance(force = false) {
     return;
   }
   state.attendance = json.data;
+  try { localStorage.setItem('campx_cache_att', JSON.stringify(json.data)); } catch (_) {}
   // Isolate every render surface: one broken element must never fake a load error
   try { renderAttendanceHome(); } catch (e) { console.error('renderAttendanceHome', e); }
   try { renderSubjectList(); } catch (e) { console.error('renderSubjectList', e); }
@@ -909,6 +944,9 @@ window.switchAttendanceSeg = switchAttendanceSeg;
               state.subjectHistories = { ...(state.subjectHistories || {}), ...json.subjectHistories };
               if (typeof attachSubjectHistories === 'function') attachSubjectHistories();
             }
+            if (dateKey === fmtDateKey(new Date())) {
+              try { localStorage.setItem('campx_cache_tt', JSON.stringify({ date: dateKey, data: json })); } catch (_) {}
+            }
             // Whole-month payload → pre-cache every date so switching is instant
             if (json.month && typeof json.month === 'object') {
               for (const [ds, day] of Object.entries(json.month)) {
@@ -1031,25 +1069,30 @@ window.switchAttendanceSeg = switchAttendanceSeg;
       }
       return idx;
     }
-    function attendanceBadge(dateKey, subjectName, slot) {
+    function isSlotNotEndedYet(dateKey, slot) {
       const todayKey = fmtDateKey(new Date());
-      // If viewing a future date, no class has been conducted yet!
+      if (dateKey > todayKey) return true;
+      if (dateKey !== todayKey || !slot) return false;
+      const m = String(slot).match(/(\d{1,2}):(\d{2})\s*(?:-|to)\s*(\d{1,2}):(\d{2})/);
+      if (!m) return false;
+      const now = new Date();
+      const curMin = now.getHours() * 60 + now.getMinutes();
+      const endMin = parseInt(m[3], 10) * 60 + parseInt(m[4], 10);
+      return curMin < endMin;
+    }
+
+    function attendanceBadge(dateKey, subjectName, slot, periodStatus = null) {
+      const todayKey = fmtDateKey(new Date());
       if (dateKey > todayKey) {
         return '<span class="att-mark" title="Upcoming class"><i class="fa-solid fa-minus"></i></span>';
       }
+      // Prefer explicit per-slot status from CampX session when available
+      if (periodStatus === 'present') return '<span class="att-mark att-present" title="Present"><i class="fa-solid fa-circle-check"></i></span>';
+      if (periodStatus === 'absent') return '<span class="att-mark att-absent" title="Absent"><i class="fa-solid fa-circle-xmark"></i></span>';
 
-      // If viewing today, check if the slot has passed
-      if (dateKey === todayKey && slot) {
-        const m = String(slot).match(/(\d{1,2}):(\d{2})\s*(?:-|to)\s*(\d{1,2}):(\d{2})/);
-        if (m) {
-          const now = new Date();
-          const curMin = now.getHours() * 60 + now.getMinutes();
-          const endMin = parseInt(m[3], 10) * 60 + parseInt(m[4], 10);
-          // Class has not ended yet
-          if (curMin < endMin) {
-            return '<span class="att-mark" title="Scheduled / Class not conducted yet"><i class="fa-regular fa-clock" style="color:var(--text-faint);font-size:0.8rem"></i></span>';
-          }
-        }
+      // If viewing today and this specific slot hasn't ended yet, don't bleed an earlier slot's mark
+      if (isSlotNotEndedYet(dateKey, slot)) {
+        return '<span class="att-mark" title="Scheduled / Class not conducted yet"><i class="fa-regular fa-clock" style="color:var(--text-faint);font-size:0.8rem"></i></span>';
       }
 
       // Look up confirmed marks from CampX
@@ -1228,7 +1271,7 @@ window.switchAttendanceSeg = switchAttendanceSeg;
       cont.innerHTML = keys.map(k => {
         const p = periods[k];
         if (!p) return '';
-        const mark = attendanceBadge(dateKey, p.subject, k);
+        const mark = attendanceBadge(dateKey, p.subject, k, p.status || null);
         return `
     <div class="period-card glass${p.examName ? ' exam' : ''}">
       <div class="period-time">${escapeHtml(k)}</div>
@@ -1279,11 +1322,14 @@ window.switchAttendanceSeg = switchAttendanceSeg;
         } else if (!keys.length) {
           home.innerHTML = '<div class="clean-empty-row"><i class="fa-solid fa-calendar-check" style="color: #10b981; margin-right: 8px;"></i>No classes scheduled today</div>';
         } else {
+          const todayKey = fmtDateKey(new Date());
           home.innerHTML = keys.map(k => {
             const p = periods[k];
             const markKey = normSub(p.subject);
-            const todayKey = fmtDateKey(new Date());
-            const status = state.ttMarks[todayKey]?.[markKey] || p.status;
+            let status = p.status || null;
+            if (!status && !isSlotNotEndedYet(todayKey, k)) {
+              status = state.ttMarks[todayKey]?.[markKey] || (buildAttendanceIndex()[todayKey] || {})[markKey] || null;
+            }
             let statusHtml = '<span class="clean-class-status scheduled">Scheduled</span>';
             if (status === 'absent') {
               statusHtml = '<span class="clean-class-status absent">Absent</span>';
@@ -3587,11 +3633,18 @@ window.switchAttendanceSeg = switchAttendanceSeg;
         showScreen('login-screen');
         return;
       }
-      // Instant restore: saved session → dashboard first, network later (no login flash)
+      // Instant restore: saved session → dashboard first, refresh token quietly, re-sync if token changed or data missing
       if (state.token && state.profile) {
+        const prevToken = state.token;
         bootDashboard();
         if (loadCreds()) {
-          silentRelogin().then(ok => { if (ok) rerenderTimetables(); }).catch(() => { });
+          silentRelogin().then(ok => {
+            if (ok && (state.token !== prevToken || !state.attendance)) {
+              Promise.allSettled([loadAttendance(true), loadHomeTimetable(), loadTimetable(true), loadLearning(true)]);
+            } else if (ok) {
+              rerenderTimetables();
+            }
+          }).catch(() => {});
         }
         return;
       }

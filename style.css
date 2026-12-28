@@ -2460,6 +2460,9 @@ input, select { font-family: inherit; }
   border: 1px solid #1f212f;
   transition: all 0.15s ease;
   gap: 12px;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 .hp-period-row.bunked {
   border-color: rgba(239, 68, 68, 0.4);
@@ -2587,7 +2590,30 @@ input, select { font-family: inherit; }
   }
   .hp-period-right {
     width: 100%;
+    flex-wrap: wrap;
     justify-content: space-between;
+    gap: 8px;
+  }
+  .hp-tri-toggle {
+    width: 100%;
+    display: flex;
+    gap: 6px;
+  }
+  .hp-tri-btn {
+    flex: 1 1 0;
+    justify-content: center;
+    padding: 6px 6px;
+    font-size: 0.72rem;
+    min-width: 0;
+  }
+  #hp-day-actions {
+    width: 100%;
+  }
+  .btn-day-bulk {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding: 6px 8px;
+    font-size: 0.7rem;
   }
 }
 
@@ -3206,7 +3232,9 @@ input, select { font-family: inherit; }
 }
 .hp-tri-toggle {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 6px;
+  max-width: 100%;
 }
 .hp-tri-btn {
   padding: 6px 11px;

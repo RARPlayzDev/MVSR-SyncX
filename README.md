@@ -2,96 +2,191 @@
 
 # ⚡ MVSR Sync v4.0
 
-**The modern academic companion for MVSR Engineering College — powered by CampX, Skolo, and Supabase.**
+**The complete academic companion for MVSR Engineering College — unifying CampX, Skolo, and Supabase into one fast, obsidian-themed workspace.**
 
 [![Version](https://img.shields.io/badge/version-v4.0-f59e0b)]()
-[![Built with](https://img.shields.io/badge/built%20with-Vanilla%20JS%20%2B%20Vite-38bdf8)]()
-[![Backend](https://img.shields.io/badge/backend-Vercel%20Serverless-09090d)]()
+[![Frontend](https://img.shields.io/badge/frontend-Vanilla%20JS%20%2B%20Vite-38bdf8)]()
+[![Backend](https://img.shields.io/badge/backend-Vercel%20Serverless%20(11%20fns)-09090d)]()
 [![Database](https://img.shields.io/badge/database-Supabase%20Postgres-10b981)]()
+[![Android](https://img.shields.io/badge/Android-WebView%20%2B%203%20Widgets-34d399)]()
 
 </div>
 
 ---
 
+## 📖 Table of Contents
+
+- [Overview](#-overview)
+- [Features in Detail](#-features-in-detail)
+- [System Architecture](#-system-architecture)
+- [Serverless API Reference (`api/`)](#-serverless-api-reference-api)
+- [Android App & Home Screen Widgets](#-android-app--home-screen-widgets)
+- [Local Development & Testing](#-local-development--testing)
+- [Deployment (Vercel + Supabase)](#-deployment-vercel--supabase)
+- [Project Structure](#-project-structure)
+- [Security & Session Lifecycle](#-security--session-lifecycle)
+
+---
+
 ## ✨ Overview
 
-MVSR Sync v4.0 is a fast, obsidian-themed single-page web app (and companion Android wrapper) built for MVSR Engineering College students. It unifies live **CampX** attendance, timetables, internal marks, assignments, fee ledgers, and **Skolo** semester results into a clean, mobile-first workspace.
+MVSR Sync v4.0 replaces slow, fragmented college portals with a responsive single-page application (SPA) and native Android companion. On boot, it hydrates instantly from a local snapshot while refreshing live data in the background, silently recovers expired CampX sessions when "Remember me" is enabled, and retries transient upstream errors automatically.
 
-## 🚀 Features
+---
 
-| Area | Highlights |
-|---|---|
-| 🏠 **Home** | Live attendance ring, today's classes, next-class card, class average delta, event countdown, and quick jump shortcuts |
-| 📅 **Timetable** | Live CampX sessions with ✅/❌ attendance marks, CampX Academic Calendar + Supabase holiday/exam overrides, **blue** exam days & **green** holidays in both the slider and calendar modal |
-| 📊 **Attendance** | Strict latest-semester tracking, Overall / Subjects / Semester-wise selector (`Sem 1`–`Sem N`), 75% cutoff bars, predictions, and **Attendance Booster** |
-| 🔥 **Bunk Meter** | Safe-skip calculator, subject breakdown, and **What-If Simulator** (including 65% medical condonation mode) |
-| 🗓 **Holiday Planner** | 3-state per-class simulator (`Nil` / `Attend` / `Bunk`) with live projected attendance delta (`▲` / `▼`) |
-| 🎓 **Results** | **Semester End Marks** from Skolo (all available semesters, SGPA, credits, grades) + **Internal Marks (CIE)** from CampX with semester selector, lab-aware grading, and eye-icon Quiz/Assignment/Mid breakdown |
-| 📚 **Learning Management** | Semester-scoped courses with live attendance overlay, **Assignments & Assessments** (upload/submit/remove submissions, view question papers & uploaded PDFs via Android-compatible proxy download) |
-| 💳 **Fee Ledger & Dues** | Live CampX fee ledger, total pending due, exam fee notices, and recent payment receipts |
-| 🎫 **Exam Hall Tickets** | Coming soon in Tools |
-| 🧮 **GPA Calculator** | Semester & cumulative SGPA/CGPA planner |
-| 🛠 **Admin Console** | `/admin` dashboard for maintenance mode, countdowns, announcements, timetable/holiday/exam overrides, and user/tool access control |
-| 📱 **Android App Bridge** | Syncs live attendance, next class, and CIE summary directly to MVSR Sync native home screen widgets (`window.AndroidBridge`) |
+## 🚀 Features in Detail
 
-## 🏗 Architecture
+### 1. 🏠 Home Dashboard
+- **Live Attendance Ring**: Circular progress indicator showing overall percentage, attended/held ratio, and class-average comparison delta.
+- **Today's Classes**: Real-time class list with slot-aware status badges (`Present`, `Absent`, `Scheduled`) — multiple periods of the same subject on the same day are evaluated per time slot so upcoming afternoon sessions never inherit earlier morning marks.
+- **Next Class Hero**: Automatically resolves the currently ongoing or next upcoming class (or shows Holiday / Examination / Done-for-today state).
+- **Announcements & Event Countdown**: Admin-managed campus banners and live countdown timer.
+
+### 2. 📅 Timetable & Academic Calendar
+- **Primary Source**: Fetches live CampX classroom timetables and Academic Calendar events (`fromDate`–`toDate`), never falling back to stale weekday schedules when no classes exist.
+- **Supabase Backup & Overrides**: Supports admin-pushed schedule overrides, sudden holidays, and exam schedules stored in Supabase.
+- **Color-Coded Date Slider & Calendar Modal**:
+  - **Exam Days**: Highlighted in **blue** (`#38bdf8`) with exam paper details.
+  - **Holidays**: Highlighted in **green** (`#34d399`).
+  - **Per-Slot Attendance**: Displays confirmed Present/Absent icons once a class slot has concluded.
+
+### 3. 📊 Attendance & Target Booster
+- **Strict Latest-Semester Scoping**: Tracks your current active semester accurately without merging older semesters.
+- **3 Views**:
+  - **Overall**: Conducted, Attended, Missed counts, 75% & 85% requirement predictions, and **Attendance Booster**.
+  - **Subjects**: Per-subject progress bars with a visual **75% cutoff marker** and click-through session history.
+  - **Semester**: Switch between `Semester 1` through `Semester N` with per-semester caching.
+- **Attendance Booster + Target % Goal**:
+  - Simulate attending upcoming classes or full days (`≈ 6 classes/day`).
+  - Enter any **Target %** (or tap `75%`, `80%`, `85%`, `90%` presets) to calculate the exact number of consecutive classes needed to reach your goal (or safe skips remaining if already above target).
+
+### 4. 🔥 Bunk Meter & 🗓 Holiday Planner
+- **Bunk Meter**: Safe-skip calculator (`75%` regular and `65%` medical condonation mode) with subject-level impact simulation.
+- **Holiday Planner (Whitelist-Gated)**: Interactive calendar with a **3-state per-class simulator** (`Nil` / `Attend` / `Bunk`), bulk day actions (`Attend All`, `Bunk All`, `Reset`), and live net percentage delta (`▲` gain / `▼` drop) matched strictly by subject type (Theory vs Lab).
+
+### 5. 🎓 Results (Skolo + CampX)
+- **Semester End Marks (Skolo)**: Parallel fetching across all available semesters showing SGPA, credits, grades, and Pass/Fail status.
+- **Internal Marks / CIE (CampX)**:
+  - Semester selector (`#internal-sem-select`) with automatic fallback on initial load to the latest semester containing published marks.
+  - Clean table (`Code | Subject | CIE-1 | CIE-2 | Total | Details`) with `LAB` badges and lab-specific max-mark grading.
+  - Eye-icon modal displaying full **Quiz**, **Assignment**, and **Internal Examination** breakdowns.
+
+### 6. 📚 Learning Management & Assignments
+- **Semester-Scoped Courses**: Live course cards with faculty names, credits, Theory/Practical tags, and live attendance overlays.
+- **Assignments & Assessments**:
+  - Separates **Question Paper** (faculty attachment) from **Your Submission** (student upload).
+  - Supports in-app PDF preview and Android WebView-compatible **Download PDF** via `/api/learning?action=proxy-pdf&download=1`.
+  - Direct file upload, submission, and submission deletion against CampX.
+
+### 7. 💳 Fee Ledger, 🎫 Hall Tickets & 🧮 GPA Calculator
+- **Fee Ledger & Pending Dues**: Live integration with CampX `/ledgers/total-due`, `/ledgers/my-ledgers`, `/payments/my-payments`, and `/exam-fee/*` endpoints showing total due (`₹`), fee heads, exam fees, and recent payment receipts.
+- **Exam Hall Tickets**: Listed in Tools (`COMING SOON`).
+- **SGPA / CGPA Calculator**: Weighted credit-grade planner with local persistence.
+
+### 8. 🛠 Admin Console (`/admin`)
+- Manage Maintenance Mode (with animated mobile-friendly maintenance overlay & whitelist), event count-downs, Holiday Planner whitelist (`bunk_meter_restricted_to`), announcements, timetable overrides, holidays, exam schedules, and user access control.
+
+---
+
+## 🏗 System Architecture
 
 ```
-┌─────────────┐     REST/JSON     ┌──────────────────┐
-│  Vite SPA   │ ────────────────► │ Vercel Serverless│
-│ (vanilla JS)│                   │  /api/* (11 fns) │
-└─────────────┘                   └───────┬──────────┘
-                                          │
-                  ┌───────────────────────┼───────────────────────┐
-                  ▼                       ▼                       ▼
-             CampX API                Skolo API               Supabase
-     (auth, attendance, marks,     (sem-end results)     (holidays, exams,
-      timetable, LMS, fees)                              announcements, config)
+┌───────────────────┐     HTTPS / JSON      ┌──────────────────────────────┐
+│   Vite SPA        │ ────────────────────► │  Vercel Serverless Functions │
+│ (index / main.js) │                       │  /api/* (11 of 12 Hobby cap) │
+└────────┬──────────┘                       └──────────────┬───────────────┘
+         │                                                 │
+         │ JS AndroidBridge               ┌────────────────┼────────────────┐
+         ▼                                ▼                ▼                ▼
+┌───────────────────┐                CampX API         Skolo API         Supabase
+│ Android Wrapper   │             (Auth, Attend,    (Sem-End Results)  (Config, Holidays,
+│ + 3 Home Widgets  │              TT, Marks, LMS,                      Exams, Overrides,
+└───────────────────┘              Fees Ledger)                         Announcements)
 ```
 
-## 📡 Serverless API Routes (`api/` — 11 / 12 Hobby Cap)
+---
 
-| Route | Purpose |
-|---|---|
-| `POST /api/login` | CampX login, normalized student profile, and access control |
-| `GET /api/attendance` | Latest-semester or explicit `?semNo=` attendance + `semNos` list |
-| `GET /api/timetable` | CampX timetable + Academic Calendar with Supabase backup overrides |
-| `GET /api/holidays` | Merged CampX Academic Calendar + Supabase holidays & exam schedules |
-| `GET /api/marks` | CampX Internal Marks (CIE-1, CIE-2, Quiz, Assignment, Labs) with `?semNo=` support |
-| `POST /api/sem-results` | Official Semester End Results from Skolo |
-| `GET/POST /api/learning` | Courses, assignments (`upload`/`submit`/`delete`/`detail`), `proxy-pdf`, `fees` ledger, and `halltickets` |
-| `GET /api/app-config` | Maintenance mode, countdown, and whitelist configuration |
-| `/api/profile`, `/api/workspace`, `/api/secondary-attendance` | Supporting CampX endpoints |
+## 📡 Serverless API Reference (`api/`)
 
-## 🛠 Local Development
+> **Note:** Vercel Hobby plan limits deployments to **12** serverless functions. `api/` uses **11** function files (`api/_lib/campx.js` is excluded via the leading underscore).
+
+| Endpoint | Method | Purpose |
+|---|---|---|
+| `/api/login` | `POST` | CampX authentication, profile normalization, and ban/whitelist enforcement |
+| `/api/attendance` | `GET` | Strict latest-semester or explicit `?semNo=` attendance + `semNos` list |
+| `/api/timetable` | `GET` | CampX classroom timetable & academic calendar + Supabase overrides |
+| `/api/holidays` | `GET` | Merged CampX Academic Calendar + Supabase holidays and exam dates |
+| `/api/marks` | `GET` | CampX Internal Marks (CIE-1, CIE-2, Quiz, Assignment, Labs) with `?semNo=` |
+| `/api/sem-results` | `POST` | Official Semester End Results fetched in parallel from Skolo |
+| `/api/learning` | `GET/POST` | Courses, assignments (`upload`/`submit`/`delete`/`detail`), `proxy-pdf`, `fees`, `halltickets` |
+| `/api/app-config` | `GET` | Maintenance mode, countdowns, and Holiday Planner whitelist config |
+| `/api/profile` | `GET` | CampX student profile |
+| `/api/workspace` | `GET` | CampX workspace metadata |
+| `/api/secondary-attendance` | `GET` | Per-classroom attendance fallback |
+
+---
+
+## 📱 Android App & Home Screen Widgets
+
+The companion Android app (`mvsrmapp`) wraps the deployed web app in a native WebView with:
+- **File Chooser Support**: Upload assignment PDFs directly from Android storage.
+- **`window.AndroidBridge`**: Pushes live attendance %, exact counts, safe bunks, next class, and CIE averages to SharedPreferences.
+- **3 Customizable Home Screen Widgets**: `MVSR Dashboard` (switchable Attendance / Timetable / Internal Marks), `MVSR Timetable`, and `MVSR Attendance` with auto-refresh and `WidgetConfigActivity`.
+
+---
+
+## 🛠 Local Development & Testing
 
 ```bash
+# Install dependencies
 npm install
-npm run test:wiring   # verify frontend/backend contracts & 12-function limit
-npm run dev           # Vite dev server
-npm run build         # production build (dist/)
+
+# Run frontend/backend wiring checks & verify the 12-function Vercel cap
+npm run test:wiring
+
+# Start Vite dev server (frontend with hot reload)
+npm run dev
+
+# Build production bundle into dist/
+npm run build
 ```
+
+---
+
+## ☁️ Deployment (Vercel + Supabase)
+
+1. Push to GitHub and import the repository in Vercel.
+2. Execute `supabase_schema.sql` once in your Supabase SQL Editor.
+3. Configure any environment overrides if needed (see `.env.example`).
+4. Access the admin console at `/admin` to manage holidays, overrides, maintenance mode, and whitelists.
+
+---
 
 ## 📁 Project Structure
 
 ```
-├── index.html          # Main SPA shell (v4.0 login + dashboard)
-├── main.js             # Frontend state, views, simulators & Android bridge
-├── style.css           # Obsidian glassmorphic design system
-├── admin.html/.js      # Admin console & login
-├── public/             # App icons & SVG favicon
+├── index.html                 # Main SPA shell (v4.0 login + dashboard)
+├── main.js                    # Application state, views, simulators, caching & Android bridge
+├── style.css                  # Obsidian glassmorphic design system & responsive mobile rules
+├── admin.html / admin.js      # Admin console
+├── admin-login.html / .js     # Admin authentication
+├── public/                    # App icons (192/512/apple-touch-icon) & SVG favicon
 ├── api/
-│   ├── _lib/campx.js   # Shared CampX HTTP client (excluded from function count)
-│   └── *.js            # 11 Vercel serverless functions
-├── scratch/_check_wiring.mjs
-├── supabase_schema.sql
-└── vite.config.js
+│   ├── _lib/campx.js          # Shared CampX HTTP client & session helpers
+│   └── *.js                   # 11 Vercel serverless functions
+├── scratch/_check_wiring.mjs  # Automated contract & wiring verification script
+├── supabase_schema.sql        # Supabase database schema
+├── vercel.json                # Vercel routing & headers
+└── vite.config.js             # Vite build configuration
 ```
 
-## 🔒 Security Notes
+---
 
-- Credentials are never stored server-side; "Remember me" stays strictly on-device.
-- Access control (bans, maintenance mode, and Holiday Planner whitelist) is enforced via Supabase configuration.
+## 🔒 Security & Session Lifecycle
+
+- **Zero Server-Side Password Storage**: "Remember me" stores encoded credentials only on the user's own device (`localStorage`) for silent token refresh when CampX tokens expire.
+- **Transient Error Resilience**: `api()` automatically retries transient `502–504` / network errors once and triggers single-flight `silentRelogin()` on `401` responses.
+- **Clean Logout**: Manual logout clears session tokens and cached snapshots (`campx_cache_att`, `campx_cache_tt`) while preserving prefill convenience unless overwritten.
 
 ---
 
