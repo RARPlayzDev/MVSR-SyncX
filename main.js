@@ -3542,13 +3542,157 @@ window.switchAttendanceSeg = switchAttendanceSeg;
     }
 
     // ---------- Events & init ----------
-    $('refresh-btn')?.addEventListener('click', async (e) => {
-      const icon = e.currentTarget.querySelector('i');
+    async function refreshAllData(btnEl) {
+      const icon = btnEl?.querySelector('i');
       icon?.classList.add('fa-spin');
-      await Promise.allSettled([loadAttendance(true), loadTimetable(true), loadHomeTimetable(), loadAnnouncements()]);
-      toast('Data refreshed');
-      setTimeout(() => icon?.classList.remove('fa-spin'), 500);
-    });
+      try {
+        await Promise.allSettled([
+          loadAttendance(true),
+          loadTimetable(true),
+          loadHomeTimetable(),
+          loadAnnouncements(),
+          state.learning ? loadLearning(true) : Promise.resolve()
+        ]);
+        toast('Data refreshed');
+      } finally {
+        setTimeout(() => icon?.classList.remove('fa-spin'), 450);
+      }
+    }
+    $('refresh-btn')?.addEventListener('click', (e) => refreshAllData(e.currentTarget));
+    $('desktop-refresh-btn')?.addEventListener('click', (e) => refreshAllData(e.currentTarget));
+
+    // ---------- Mobile Keyboard-Friendly Viewport & Auto-Scroll ----------
+    (function setupMobileKeyboardSupport() {
+      const isEditable = (el) => el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !['checkbox', 'radio', 'button', 'submit', 'file'].includes(el.type);
+      let kbTimer = null;
+
+      const scrollFocusedIntoView = (el) => {
+        if (!isEditable(el)) return;
+        clearTimeout(kbTimer);
+        kbTimer = setTimeout(() => {
+          try {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          } catch (_) {}
+        }, 220);
+      };
+
+      document.addEventListener('focusin', (e) => {
+        if (!isEditable(e.target)) return;
+        if (window.innerWidth <= 900) {
+          document.body.classList.add('keyboard-open');
+          scrollFocusedIntoView(e.target);
+        }
+      });
+
+      document.addEventListener('focusout', () => {
+        setTimeout(() => {
+          if (!isEditable(document.activeElement)) {
+            document.body.classList.remove('keyboard-open');
+          }
+        }, 120);
+      });
+
+      if (window.visualViewport) {
+        let baseH = window.innerHeight;
+        window.visualViewport.addEventListener('resize', () => {
+          if (window.innerWidth > 900) {
+            document.body.classList.remove('keyboard-open');
+            return;
+          }
+          if (window.innerHeight > baseH) baseH = window.innerHeight;
+          const kbVisible = window.visualViewport.height < baseH * 0.78;
+          document.body.classList.toggle('keyboard-open', kbVisible);
+          if (kbVisible && isEditable(document.activeElement)) {
+            scrollFocusedIntoView(document.activeElement);
+          }
+        });
+      }
+    })();
+
+    // ---------- Touch Gestures: Pull-to-Refresh, Tab Swipe, Modal Swipe-Down ----------
+    (function setupTouchGestures() {
+      const TAB_ORDER = ['view-home', 'view-timetable', 'view-attendance', 'view-results', 'view-more'];
+      let sx = 0, sy = 0, st = 0, pullEligible = false, ptrFired = false;
+
+      const ptrPill = document.createElement('div');
+      ptrPill.className = 'ptr-pill';
+      ptrPill.innerHTML = '<i class="fa-solid fa-rotate"></i><span>Pull to refresh</span>';
+      document.body.appendChild(ptrPill);
+
+      const hasModalOpen = () =>
+        Array.from(document.querySelectorAll('.modal, .cal-modal-overlay')).some(m => m.style.display === 'flex' || m.style.display === 'block');
+
+      document.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        const t = e.touches[0];
+        sx = t.clientX;
+        sy = t.clientY;
+        st = Date.now();
+        ptrFired = false;
+        const tag = e.target?.tagName;
+        const inScroller = Boolean(e.target?.closest?.('.date-slider, table, .cal-grid, .hp-calendar-grid, input, select, textarea'));
+        pullEligible = !inScroller && !hasModalOpen() && window.scrollY <= 2 && $('dashboard-screen')?.classList.contains('active');
+      }, { passive: true });
+
+      document.addEventListener('touchmove', (e) => {
+        if (!pullEligible || e.touches.length !== 1) return;
+        const dy = e.touches[0].clientY - sy;
+        const dx = Math.abs(e.touches[0].clientX - sx);
+        if (dy > 24 && dx < 45) {
+          const offset = Math.min(20, (dy - 24) * 0.45);
+          ptrPill.style.transform = `translate(-50%, ${offset}px)`;
+          ptrPill.classList.add('visible');
+          ptrPill.querySelector('span').textContent = dy > 82 ? 'Release to refresh' : 'Pull to refresh';
+          ptrFired = dy > 82;
+        } else if (dy <= 10) {
+          ptrPill.classList.remove('visible');
+          ptrPill.style.transform = 'translate(-50%, -70px)';
+          ptrFired = false;
+        }
+      }, { passive: true });
+
+      document.addEventListener('touchend', (e) => {
+        if (ptrPill.classList.contains('visible')) {
+          ptrPill.classList.remove('visible');
+          ptrPill.style.transform = 'translate(-50%, -70px)';
+          if (ptrFired) {
+            refreshAllData($('refresh-btn') || $('desktop-refresh-btn'));
+            pullEligible = false;
+            ptrFired = false;
+            return;
+          }
+        }
+        pullEligible = false;
+        ptrFired = false;
+
+        if (!e.changedTouches?.length) return;
+        const dt = Date.now() - st;
+        if (dt > 550) return;
+        const dx = e.changedTouches[0].clientX - sx;
+        const dy = e.changedTouches[0].clientY - sy;
+
+        // Swipe down on open modal to close
+        if (hasModalOpen()) {
+          if (dy > 85 && Math.abs(dx) < 50 && !e.target?.closest?.('table, .modal-body, .pdf-canvas-wrap')) {
+            closeModals();
+            if (typeof closeCalModal === 'function') closeCalModal();
+          }
+          return;
+        }
+
+        // Horizontal swipe across main bottom tabs
+        if (!$('dashboard-screen')?.classList.contains('active')) return;
+        if (e.target?.closest?.('.date-slider, table, .cal-grid, .hp-calendar-grid, input, select, textarea, .hp-tri-toggle')) return;
+        if (Math.abs(dx) > 78 && Math.abs(dy) < 44) {
+          const activeId = document.querySelector('.view.active')?.id;
+          const idx = TAB_ORDER.indexOf(activeId);
+          if (idx >= 0) {
+            const nextIdx = dx < 0 ? Math.min(TAB_ORDER.length - 1, idx + 1) : Math.max(0, idx - 1);
+            if (nextIdx !== idx) switchView(TAB_ORDER[nextIdx]);
+          }
+        }
+      }, { passive: true });
+    })();
 
     $('logout-btn')?.addEventListener('click', logout);
 

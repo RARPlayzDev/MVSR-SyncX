@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content">
     <title>MVSR Sync — CampX Edition</title>
     <meta name="description" content="The premium academic companion for MVSR Engineering College — powered by CampX.">
     <meta name="theme-color" content="#07070d">
@@ -107,7 +107,7 @@
                     <div class="topbar-brand">MVSR Sync</div>
                 </div>
                 <div class="topbar-right">
-                    <button class="icon-btn" id="refresh-btn" title="Refresh data" style="display:none"><i class="fa-solid fa-rotate"></i></button>
+                    <button class="icon-btn" id="refresh-btn" title="Refresh data" aria-label="Refresh data"><i class="fa-solid fa-rotate"></i></button>
                     <button class="icon-btn" id="theme-toggle" title="Toggle theme" style="display:none"><i class="fa-solid fa-moon"></i></button>
                     <button class="icon-btn" id="logout-btn" title="Log out" style="display:none"><i class="fa-solid fa-right-from-bracket"></i></button>
                     <div class="mobile-avatar" id="mobile-avatar-btn" onclick="switchView('view-profile')">
@@ -127,6 +127,7 @@
                 </div>
             </div>
 
+            <button class="icon-btn desktop-refresh-btn" id="desktop-refresh-btn" title="Refresh data" aria-label="Refresh data"><i class="fa-solid fa-rotate"></i></button>
             <nav class="side-nav" id="side-nav">
                 <div class="side-brand-wrap">
                     <div class="side-brand-tag">

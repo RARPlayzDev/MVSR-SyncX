@@ -3306,6 +3306,64 @@ input, select { font-family: inherit; }
   vertical-align: middle;
 }
 
+/* ==================== DESKTOP TOP REFRESH, GESTURES & MOBILE KEYBOARD ==================== */
+.desktop-refresh-btn {
+  display: none;
+}
+@media (min-width: 901px) {
+  .desktop-refresh-btn {
+    display: inline-flex;
+    position: fixed;
+    top: 18px;
+    right: 24px;
+    z-index: 90;
+    background: rgba(16, 17, 25, 0.85);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+  }
+  .desktop-refresh-btn:hover {
+    border-color: rgba(245, 158, 11, 0.45);
+    color: var(--accent);
+  }
+}
+
+.ptr-pill {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translate(-50%, -70px);
+  z-index: 6000;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(15, 16, 23, 0.94);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  color: #f8fafc;
+  font-size: 0.76rem;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+.ptr-pill.visible {
+  opacity: 1;
+}
+
+body.keyboard-open .bottom-nav {
+  display: none !important;
+}
+body.keyboard-open .main-content,
+body.keyboard-open .content {
+  padding-bottom: 42vh !important;
+}
+body.keyboard-open .login-screen,
+body.keyboard-open .login-card-cool {
+  padding-bottom: 36vh !important;
+}
+
 .lab-pill {
   display: inline-block;
   margin-left: 6px;
