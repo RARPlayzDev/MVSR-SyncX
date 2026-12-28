@@ -223,27 +223,173 @@ function updateFestiveSeason() {
   resize();
   window.addEventListener('resize', resize, { passive: true });
 
-  const count = window.innerWidth <= 640 ? 22 : 38;
-  const flakes = Array.from({ length: count }, () => ({
-    x: Math.random() * w,
-    y: Math.random() * h,
-    r: 1.1 + Math.random() * 2.1,
-    vy: 0.35 + Math.random() * 0.65,
-    vx: (Math.random() - 0.5) * 0.35,
-    a: 0.18 + Math.random() * 0.35,
-    gold: Math.random() < 0.16
-  }));
+  const isMobile = window.innerWidth <= 640;
+  const flakeCount = isMobile ? 42 : 76;
+  const makeFlake = (randomY = false) => {
+    const fg = Math.random() < 0.68;
+    return {
+      x: Math.random() * (w || 400),
+      y: randomY ? Math.random() * (h || 700) : -8 - Math.random() * 40,
+      r: fg ? (1.4 + Math.random() * 2.0) : (0.9 + Math.random() * 1.4),
+      vy: fg ? (0.55 + Math.random() * 0.75) : (0.3 + Math.random() * 0.45),
+      vx: (Math.random() - 0.5) * 0.35,
+      a: fg ? (0.45 + Math.random() * 0.45) : (0.15 + Math.random() * 0.25),
+      fg,
+      gold: fg && Math.random() < 0.1
+    };
+  };
+  const flakes = Array.from({ length: flakeCount }, () => makeFlake(true));
+  const sliders = []; // snow tufts slipping off heavy boxes
 
-  const step = () => {
+  const boxMap = new WeakMap();
+  let visibleBoxes = [];
+  let lastScan = 0;
+  const BIN_W = 10;
+  const MAX_PILE = 11;
+
+  const scanBoxes = () => {
+    const els = document.querySelectorAll(
+      '.screen.active .panel, .screen.active .login-card-cool, .screen.active .tool-card, .screen.active .subject-card, .screen.active .lm-card, #countdown-pill, #countdown-card'
+    );
+    const next = [];
+    for (const el of els) {
+      if (el.offsetParent === null) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 50 || r.height < 26 || r.top < 14 || r.top > h - 18) continue;
+      const binsCount = Math.max(4, Math.floor((r.width - 16) / BIN_W));
+      let rec = boxMap.get(el);
+      if (!rec || rec.bins.length !== binsCount) {
+        rec = { bins: new Float32Array(binsCount), el };
+        boxMap.set(el, rec);
+      }
+      next.push({ el, left: r.left + 8, right: r.right - 8, top: r.top, bins: rec.bins });
+    }
+    visibleBoxes = next;
+  };
+  window.addEventListener('scroll', () => { lastScan = 0; }, { passive: true });
+  scanBoxes();
+
+  let frame = 0;
+  const step = (now) => {
     if (!canvas.classList.contains('active')) { _snowRaf = null; return; }
     if (!document.hidden) {
+      frame++;
+      if (now - lastScan > 280) {
+        scanBoxes();
+        lastScan = now;
+      }
+
       ctx.clearRect(0, 0, w, h);
-      for (const f of flakes) {
+
+      // 1. Update & draw cozy accumulated snow caps on top of boxes
+      for (const b of visibleBoxes) {
+        const bins = b.bins;
+        const len = bins.length;
+
+        // Smooth snow drift & trigger slow slipping when pile gets heavy
+        if (frame % 3 === 0) {
+          for (let i = 1; i < len - 1; i++) {
+            const avg = (bins[i - 1] + bins[i] * 2 + bins[i + 1]) * 0.25;
+            bins[i] = avg;
+            // Heavy snow slowly slips off toward nearest edge
+            if (bins[i] > 7.4 && Math.random() < 0.045 && sliders.length < 36) {
+              const dir = i < len * 0.5 ? -1 : 1;
+              const dropAmt = 2.4 + Math.random() * 1.6;
+              bins[i] = Math.max(1.5, bins[i] - dropAmt);
+              if (bins[i - 1] > 1) bins[i - 1] -= 0.7;
+              if (bins[i + 1] > 1) bins[i + 1] -= 0.7;
+              sliders.push({
+                x: b.left + i * BIN_W + BIN_W * 0.5,
+                y: b.top - bins[i] * 0.5,
+                vx: dir * (0.45 + Math.random() * 0.55),
+                vy: 0.15,
+                r: 2.0 + Math.random() * 1.8,
+                edgeX: dir < 0 ? b.left - 4 : b.right + 4,
+                sliding: true,
+                a: 0.85
+              });
+            }
+          }
+          // Taper corners cleanly
+          bins[0] *= 0.75;
+          bins[len - 1] *= 0.75;
+        }
+
+        // Draw smooth snow cap curve along top of box
+        let hasSnow = false;
+        for (let i = 0; i < len; i++) { if (bins[i] > 0.35) { hasSnow = true; break; } }
+        if (hasSnow) {
+          ctx.beginPath();
+          ctx.moveTo(b.left, b.top + 1);
+          for (let i = 0; i < len; i++) {
+            const cx = b.left + i * BIN_W + BIN_W * 0.5;
+            const cy = b.top - bins[i];
+            ctx.lineTo(cx, cy);
+          }
+          ctx.lineTo(b.right, b.top + 1);
+          ctx.closePath();
+          const grad = ctx.createLinearGradient(0, b.top - MAX_PILE, 0, b.top + 2);
+          grad.addColorStop(0, 'rgba(248, 250, 252, 0.88)');
+          grad.addColorStop(1, 'rgba(203, 213, 225, 0.42)');
+          ctx.fillStyle = grad;
+          ctx.fill();
+        }
+      }
+
+      // 2. Update & draw slipping snow tufts
+      for (let i = sliders.length - 1; i >= 0; i--) {
+        const s = sliders[i];
+        if (s.sliding) {
+          s.x += s.vx;
+          s.y += 0.08;
+          if ((s.vx < 0 && s.x <= s.edgeX) || (s.vx > 0 && s.x >= s.edgeX)) {
+            s.sliding = false;
+            s.vy = 0.7;
+          }
+        } else {
+          s.vy = Math.min(2.6, s.vy + 0.06);
+          s.y += s.vy;
+          s.x += s.vx * 0.35;
+          s.a -= 0.008;
+        }
+        if (s.y > h + 10 || s.a <= 0.05) {
+          sliders.splice(i, 1);
+          continue;
+        }
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(248, 250, 252, ${s.a})`;
+        ctx.fill();
+      }
+
+      // 3. Update & draw falling snowflakes + box landing collisions
+      for (let i = 0; i < flakes.length; i++) {
+        const f = flakes[i];
+        const prevY = f.y;
         f.y += f.vy;
-        f.x += f.vx + Math.sin(f.y * 0.015) * 0.2;
-        if (f.y > h + 6) { f.y = -6; f.x = Math.random() * w; }
+        f.x += f.vx + Math.sin(f.y * 0.016 + i) * 0.25;
         if (f.x > w + 6) f.x = -6;
         if (f.x < -6) f.x = w + 6;
+
+        let landed = false;
+        if (f.fg && visibleBoxes.length) {
+          for (const b of visibleBoxes) {
+            if (f.x >= b.left && f.x <= b.right && prevY <= b.top + 3 && f.y >= b.top - 3) {
+              const idx = Math.min(b.bins.length - 1, Math.max(0, Math.floor((f.x - b.left) / BIN_W)));
+              b.bins[idx] = Math.min(MAX_PILE, b.bins[idx] + 0.95);
+              if (idx > 0) b.bins[idx - 1] = Math.min(MAX_PILE, b.bins[idx - 1] + 0.45);
+              if (idx < b.bins.length - 1) b.bins[idx + 1] = Math.min(MAX_PILE, b.bins[idx + 1] + 0.45);
+              landed = true;
+              break;
+            }
+          }
+        }
+
+        if (landed || f.y > h + 8) {
+          flakes[i] = makeFlake(false);
+          continue;
+        }
+
         ctx.beginPath();
         ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
         ctx.fillStyle = f.gold ? `rgba(251, 191, 36, ${f.a})` : `rgba(248, 250, 252, ${f.a})`;
