@@ -97,6 +97,26 @@ export default async function(req, res) {
           });
         }
 
+        // Invite-only gate for the Native Android App
+        const isNativeApp = String(req.headers['x-app-platform'] || '').toLowerCase() === 'android-native';
+        if (isNativeApp) {
+          const rollKey = (profile.roll || username).trim();
+          const { data: appReq } = await supabase
+            .from('app_access_requests')
+            .select('status')
+            .ilike('roll_number', rollKey)
+            .maybeSingle()
+            .catch(() => ({ data: null }));
+          const hasNativeAccess = Boolean(userAccess?.app_access === true || appReq?.status === 'allowed');
+          if (!hasNativeAccess) {
+            return res.status(403).json({
+              error: 'NO_APP_ACCESS',
+              code: 'NO_APP_ACCESS',
+              message: 'You do not have invite access to MVSR Sync Native yet. Submit your Roll Number and College Email ID to request access.'
+            });
+          }
+        }
+
         // Auto-register/update user info (no passwords stored)
         await supabase.from('users_access').upsert({
           roll_number: profile.roll || username,

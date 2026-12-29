@@ -44,11 +44,31 @@ CREATE TABLE IF NOT EXISTS public.users_access (
     roll_number VARCHAR(100) PRIMARY KEY,
     name VARCHAR(255),
     section VARCHAR(255),
+    email VARCHAR(255),
+    app_access BOOLEAN DEFAULT false,
     status VARCHAR(50) DEFAULT 'allowed', -- 'allowed', 'banned', 'restricted'
     timeout_until TIMESTAMPTZ,
     last_login TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
+ALTER TABLE public.users_access ADD COLUMN IF NOT EXISTS email VARCHAR(255);
+ALTER TABLE public.users_access ADD COLUMN IF NOT EXISTS app_access BOOLEAN DEFAULT false;
+
+-- 4b. Invite-only Native App Access Requests
+CREATE TABLE IF NOT EXISTS public.app_access_requests (
+    roll_number VARCHAR(100) PRIMARY KEY,
+    email VARCHAR(255) NOT NULL,
+    name VARCHAR(255),
+    status VARCHAR(50) DEFAULT 'pending', -- 'pending', 'allowed', 'rejected'
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+ALTER TABLE public.app_access_requests ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "public insert app_access_requests" ON public.app_access_requests;
+CREATE POLICY "public insert app_access_requests" ON public.app_access_requests FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS "public read app_access_requests" ON public.app_access_requests;
+CREATE POLICY "public read app_access_requests" ON public.app_access_requests FOR SELECT USING (true);
+DROP POLICY IF EXISTS "public update app_access_requests" ON public.app_access_requests;
+CREATE POLICY "public update app_access_requests" ON public.app_access_requests FOR UPDATE USING (true);
 
 -- 5. Classes / sections (used by timetable + schedule exceptions)
 CREATE TABLE IF NOT EXISTS public.classes (

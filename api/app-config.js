@@ -12,11 +12,44 @@ try {
   console.warn('[supabase] init failed in app-config:', e.message);
 }
 
-// Public: global app configuration managed by the Admin console
+// Public: global app configuration managed by the Admin console + Native App Access requests
 export default async function(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, x-app-platform');
   if (req.method === 'OPTIONS') return res.status(200).end();
+
+  if (req.method === 'POST') {
+    try {
+      const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+      if (body.action === 'request-access') {
+        const roll = String(body.roll_number || body.roll || '').trim().toUpperCase();
+        const email = String(body.email || '').trim().toLowerCase();
+        const name = String(body.name || '').trim();
+        if (!roll || !email || !email.includes('@')) {
+          return res.status(400).json({ error: 'Valid Roll Number and College Email ID are required.' });
+        }
+        if (!supabase) {
+          return res.status(503).json({ error: 'Access request service unavailable.' });
+        }
+        const { error } = await supabase
+          .from('app_access_requests')
+          .upsert({ roll_number: roll, email, name: name || null, status: 'pending' }, { onConflict: 'roll_number' });
+        if (error) {
+          // Fallback to users_access if app_access_requests table hasn't been created yet
+          await supabase.from('users_access').upsert({ roll_number: roll, email, name: name || null, app_access: false }, { onConflict: 'roll_number' });
+        }
+        return res.status(200).json({
+          success: true,
+          message: 'Access request submitted! You will be able to sign in once the admin approves your Roll Number.'
+        });
+      }
+      return res.status(400).json({ error: 'Unknown action' });
+    } catch (e) {
+      return res.status(500).json({ error: e.message || 'Failed to submit access request' });
+    }
+  }
+
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' });
 
   try {

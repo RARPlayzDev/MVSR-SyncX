@@ -38,6 +38,7 @@ const SCHEMAS = {
     exam_schedules: ['exam_name', 'date', 'subject', 'start_time', 'end_time', 'room', 'target_sections'],
     almanacs: ['title', 'type', 'start_date', 'end_date'],
     users_access: ['roll_number', 'name', 'section', 'status'],
+    app_access_requests: ['roll_number', 'email', 'name', 'status'],
     feedback_reports: ['created_at', 'user_roll', 'type', 'message', 'status']
 };
 
@@ -303,6 +304,11 @@ async function renderTable() {
             return;
         }
 
+        if (currentTable === 'app_access_requests') {
+            renderAppAccessTable(sortedData, container);
+            return;
+        }
+
         if (!sortedData || sortedData.length === 0) {
             container.innerHTML = `<div class="rec-empty"><i class="fa-regular fa-folder-open"></i><strong>No records yet</strong><span>Hit <b>Manual Add</b> to create the first entry in ${currentTable}.</span></div>`;
             return;
@@ -496,6 +502,53 @@ window.searchUsers = (val) => {
 
 window.renderTableProxy = (filter) => {
     activeFilter = filter;
+    renderTable();
+};
+
+function renderAppAccessTable(data, container) {
+    let html = `
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Roll Number</th>
+                    <th>College Email</th>
+                    <th>Name</th>
+                    <th>Status</th>
+                    <th>Requested</th>
+                    <th style="width:140px">Actions</th>
+                </tr>
+            </thead>
+            <tbody>`;
+    if (!data || data.length === 0) {
+        html += `<tr><td colspan="6" style="text-align:center; padding:40px; color:var(--text-dim);">No native app access requests yet.</td></tr>`;
+    }
+    (data || []).forEach(r => {
+        const st = (r.status || 'pending').toLowerCase();
+        const badgeCls = st === 'allowed' ? 'tag-do' : st === 'rejected' ? 'tag-dont' : 'tag-warn';
+        const dt = r.created_at ? new Date(r.created_at).toLocaleDateString() : '—';
+        html += `
+            <tr>
+                <td style="font-family:monospace; font-weight:700;">${r.roll_number}</td>
+                <td>${r.email || '—'}</td>
+                <td>${r.name || '—'}</td>
+                <td><span class="guide-tag ${badgeCls}" style="font-size:0.65rem">${st.toUpperCase()}</span></td>
+                <td style="font-size:0.75rem; color:var(--text-dim)">${dt}</td>
+                <td>
+                    <div style="display:flex; gap:6px;">
+                        <button class="icon-btn" onclick="setAppAccessStatus('${r.roll_number}', 'allowed')" title="Approve App Access" style="color:var(--success)"><i class="fa-solid fa-check"></i></button>
+                        <button class="icon-btn" onclick="setAppAccessStatus('${r.roll_number}', 'rejected')" title="Reject App Access" style="color:var(--danger)"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                </td>
+            </tr>`;
+    });
+    container.innerHTML = html + `</tbody></table>`;
+}
+
+window.setAppAccessStatus = async (roll, status) => {
+    const { error } = await supabase.from('app_access_requests').update({ status }).eq('roll_number', roll);
+    if (error) { showToast("Failed to update app access", true); return; }
+    await supabase.from('users_access').upsert({ roll_number: roll, app_access: status === 'allowed', status: status === 'allowed' ? 'allowed' : 'restricted' }, { onConflict: 'roll_number' });
+    showToast(`App access ${status} for ${roll}`);
     renderTable();
 };
 
