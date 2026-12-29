@@ -44,26 +44,25 @@ export default async function(req, res) {
     // 1. CampX JSON Login
     const { token, raw, cookieString } = await campxLogin(username, password);
 
-    // 2. Fetch workspace context (classroom resolution)
+    // 2 & 3. Fetch workspace context & my-profile in parallel (fast, non-fatal)
     let workspaceInfo = null;
     let classRoomId = null;
-    try {
-      const ws = await campxGet(CAMPX_ENDPOINTS.workspaces, token, { timeout: 20000, cookieString });
-      workspaceInfo = ws;
-      const classroom = extractClassroom(ws);
-      if (classroom) classRoomId = classroom.classroomId || classroom.classRoomId || classroom.classId || classroom.id;
-    } catch (wsErr) {
-      // Non-fatal: fall back to profile-only context
-      console.warn('[campx] Could not fetch workspaces:', wsErr.message);
-    }
-
-    // 3. Fetch my-profile for rich profile info (best-effort)
     let profileRaw = null;
-    try {
-      const profileRes = await campxGet(CAMPX_ENDPOINTS.myProfile, token, { timeout: 20000, cookieString });
-      profileRaw = profileRes.data || profileRes;
-    } catch (profErr) {
-      console.warn('[campx] Could not fetch profile:', profErr.message);
+    const [wsRes, profRes] = await Promise.allSettled([
+      campxGet(CAMPX_ENDPOINTS.workspaces, token, { timeout: 8000, cookieString }),
+      campxGet(CAMPX_ENDPOINTS.myProfile, token, { timeout: 8000, cookieString })
+    ]);
+    if (wsRes.status === 'fulfilled') {
+      workspaceInfo = wsRes.value;
+      const classroom = extractClassroom(workspaceInfo);
+      if (classroom) classRoomId = classroom.classroomId || classroom.classRoomId || classroom.classId || classroom.id;
+    } else {
+      console.warn('[campx] Could not fetch workspaces:', wsRes.reason?.message);
+    }
+    if (profRes.status === 'fulfilled') {
+      profileRaw = profRes.value?.data || profRes.value;
+    } else {
+      console.warn('[campx] Could not fetch profile:', profRes.reason?.message);
     }
     const profile = normalizeProfile(profileRaw, username);
     if (!profile.classRoomId && classRoomId) profile.classRoomId = classRoomId;
@@ -101,12 +100,15 @@ export default async function(req, res) {
         const isNativeApp = String(req.headers['x-app-platform'] || '').toLowerCase() === 'android-native';
         if (isNativeApp) {
           const rollKey = (profile.roll || username).trim();
-          const { data: appReq } = await supabase
-            .from('app_access_requests')
-            .select('status')
-            .ilike('roll_number', rollKey)
-            .maybeSingle()
-            .catch(() => ({ data: null }));
+          let appReq = null;
+          try {
+            const reqLookup = await supabase
+              .from('app_access_requests')
+              .select('status')
+              .ilike('roll_number', rollKey)
+              .maybeSingle();
+            appReq = reqLookup?.data || null;
+          } catch (_) {}
           const hasNativeAccess = Boolean(userAccess?.app_access === true || appReq?.status === 'allowed');
           if (!hasNativeAccess) {
             return res.status(403).json({
@@ -118,12 +120,14 @@ export default async function(req, res) {
         }
 
         // Auto-register/update user info (no passwords stored)
-        await supabase.from('users_access').upsert({
-          roll_number: profile.roll || username,
-          name: profile.name,
-          section: profile.section,
-          last_login: new Date().toISOString()
-        }, { onConflict: 'roll_number' }).catch(() => {});
+        try {
+          await supabase.from('users_access').upsert({
+            roll_number: profile.roll || username,
+            name: profile.name,
+            section: profile.section,
+            last_login: new Date().toISOString()
+          }, { onConflict: 'roll_number' });
+        } catch (_) {}
       } catch (dbErr) {
         // Non-fatal: don't lock everyone out if Supabase is briefly unavailable
         console.error('DB Access Control Error:', dbErr.message);
