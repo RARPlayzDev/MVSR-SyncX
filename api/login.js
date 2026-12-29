@@ -89,14 +89,6 @@ export default async function(req, res) {
           });
         }
 
-        if (settings?.whitelist_enabled && (!userAccess || userAccess.status !== 'allowed')) {
-          return res.status(403).json({
-            error: 'RANGE RESTRICTED 🛡️',
-            tip: 'You are currently not in the active range pool or you are restricted. Contact the admin to allow your roll number.'
-          });
-        }
-
-        // Invite-only gate for the Native Android App
         const isNativeApp = String(req.headers['x-app-platform'] || '').toLowerCase() === 'android-native';
         if (isNativeApp) {
           const rollKey = (profile.roll || username).trim();
@@ -109,7 +101,8 @@ export default async function(req, res) {
               .maybeSingle();
             appReq = reqLookup?.data || null;
           } catch (_) {}
-          const hasNativeAccess = Boolean(userAccess?.app_access === true || appReq?.status === 'allowed');
+          const inGlobalWhitelist = !settings?.whitelist_enabled || (userAccess && userAccess.status === 'allowed');
+          const hasNativeAccess = Boolean((userAccess?.app_access === true || appReq?.status === 'allowed') && inGlobalWhitelist);
           if (!hasNativeAccess) {
             return res.status(403).json({
               error: 'NO_APP_ACCESS',
@@ -117,6 +110,11 @@ export default async function(req, res) {
               message: 'You do not have invite access to MVSR Sync Native yet. Submit your Roll Number and College Email ID to request access.'
             });
           }
+        } else if (settings?.whitelist_enabled && (!userAccess || userAccess.status !== 'allowed')) {
+          return res.status(403).json({
+            error: 'RANGE RESTRICTED 🛡️',
+            tip: 'You are currently not in the active range pool or you are restricted. Contact the admin to allow your roll number.'
+          });
         }
 
         // Auto-register/update user info (no passwords stored)
