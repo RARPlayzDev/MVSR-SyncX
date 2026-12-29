@@ -73,7 +73,18 @@ export default async function(req, res) {
       try {
         const [settingsRes, userAccessRes] = await dbCheckPromise;
         const settings = settingsRes?.data;
-        const userAccess = userAccessRes?.data;
+        let userAccess = userAccessRes?.data;
+        const rollKey = (profile.roll || username).trim();
+        if (!userAccess && rollKey) {
+          try {
+            const byRoll = await supabase
+              .from('users_access')
+              .select('*')
+              .ilike('roll_number', rollKey)
+              .maybeSingle();
+            if (byRoll?.data) userAccess = byRoll.data;
+          } catch (_) {}
+        }
 
         if (userAccess?.status === 'banned') {
           return res.status(403).json({
