@@ -3507,8 +3507,8 @@ window.switchAttendanceSeg = switchAttendanceSeg;
     }
 
     // ---------- CGPA/SGPA calculator ----------
-    const GPA_GRADES = ['O(10)', 'A+(9)', 'A(8)', 'B+(7)', 'B(6)', 'C(5)', 'P(4)', 'F(0)'];
-    const GPA_POINTS = { 'O(10)': 10, 'A+(9)': 9, 'A(8)': 8, 'B+(7)': 7, 'B(6)': 6, 'C(5)': 5, 'P(4)': 4, 'F(0)': 0 };
+    const GPA_GRADES = ['A+(10)', 'A(9)', 'B(8)', 'C(7)', 'D(6)', 'E(5)', 'F(0)'];
+    const GPA_POINTS = { 'O(10)': 10, 'S(10)': 10, 'A+(10)': 10, 'A(9)': 9, 'B(8)': 8, 'C(7)': 7, 'D(6)': 6, 'E(5)': 5, 'F(0)': 0 };
 
     function gpaLoad() {
       try { return JSON.parse(localStorage.getItem('campx_gpa') || '{}'); } catch { return {}; }

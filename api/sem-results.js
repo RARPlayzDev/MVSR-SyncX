@@ -20,10 +20,14 @@ export default async function(req, res) {
         return res.status(405).json({ error: 'Method not allowed' });
     }
 
-    const { username, password } = req.body || {};
+    let body = req.body;
+    if (typeof body === 'string') {
+        try { body = JSON.parse(body); } catch {}
+    }
+    const { username, password } = body || {};
 
-    if (!username || !password) {
-        return res.status(400).json({ error: 'Username and password required' });
+    if (!username) {
+        return res.status(400).json({ error: 'Username required' });
     }
 
     const api = axios.create({
@@ -42,25 +46,29 @@ export default async function(req, res) {
     let currentBase = API_BASES[0];
 
     try {
-        // 1. Login to Skolo
+        // 1. Login to Skolo (try provided password first, then roll/username as password since Skolo uses roll number)
         let loggedIn = false;
+        const passCandidates = [...new Set([password, username].filter(Boolean))];
         for (const base of API_BASES) {
-            try {
-                const loginRes = await api.post(`${base}/api/auth/login`, {
-                    usernameOrEmail: username,
-                    password: password,
-                    isMobile: false
-                });
+            for (const pwd of passCandidates) {
+                try {
+                    const loginRes = await api.post(`${base}/api/auth/login`, {
+                        usernameOrEmail: username,
+                        password: pwd,
+                        isMobile: false
+                    });
 
-                if (loginRes.data.success && loginRes.data.data) {
-                    currentBase = base;
-                    token = loginRes.data.data;
-                    loggedIn = true;
-                    break;
+                    if (loginRes.data.success && loginRes.data.data) {
+                        currentBase = base;
+                        token = loginRes.data.data;
+                        loggedIn = true;
+                        break;
+                    }
+                } catch (e) {
+                    // Keep trying other passwords/bases
                 }
-            } catch (e) {
-                // Keep trying other bases
             }
+            if (loggedIn) break;
         }
 
         if (!loggedIn || !token) {
