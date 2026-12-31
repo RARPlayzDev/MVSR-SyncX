@@ -324,6 +324,14 @@ export default async function (req, res) {
       c.totalMax = totalMax;
       if (c.internals === '-' && total != null) c.internals = String(total);
 
+      c.isLab = isLab;
+      c.cie1 = s1;
+      c.cie1Max = s1Max;
+      c.cie2 = s2;
+      c.cie2Max = s2Max;
+      c.total = total;
+      c.totalMax = totalMax;
+
       marks.push({
         code: c.code,
         subject: c.name,

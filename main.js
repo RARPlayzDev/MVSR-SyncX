@@ -3375,8 +3375,9 @@ window.switchAttendanceSeg = switchAttendanceSeg;
     <div class="sem-card glass">
       <div class="sem-card-head">
         <h4>${escapeHtml(r.semester)}</h4>
-        <div style="display:flex;gap:8px;align-items:center">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <span class="sub">SGPA <b>${escapeHtml(r.sgpa)}</b></span>
+          ${r.cgpa && r.cgpa !== '-' ? `<span class="sub">CGPA <b>${escapeHtml(r.cgpa)}</b></span>` : ''}
           <span class="sem-badge ${status === 'fail' ? 'fail' : 'pass'}">${status.toUpperCase()}</span>
         </div>
       </div>
